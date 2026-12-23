@@ -40,12 +40,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t)
 /** Share of the way covered in dt with this time constant. Same result at any frame rate. */
 const toward = (dt: number, time: number) => 1 - Math.exp(-dt / time)
 const ahead = (yaw: number): P2 => [-Math.sin(yaw), -Math.cos(yaw)]
-const { body, lens, walk, look, use, scroll, pointer } = FEEL
-/** How fast the pointer turns the view from here, -1 to 1 of the most. */
-const speedAt = (x: number) => Math.sign(x) * clamp((Math.abs(x) - pointer.calm) / (pointer.full - pointer.calm), 0, 1) ** pointer.curve
-/** How far up (or down, below 0) the pointer looks from here. Flat in the middle. */
-const riseAt = (y: number) => { const s = clamp(Math.abs(y) / pointer.full, 0, 1); return (y < 0 ? pointer.up : -pointer.down) * s * s * (3 - 2 * s) }
-
+const { body, lens, walk, look, use, scroll } = FEEL
 /** A person in the room. No scene, no browser and no clock of its own: inputs go in, step(dt) moves, pose() says where the eyes are. */
 export class Walker {
   readonly map: WalkMap
@@ -57,13 +52,6 @@ export class Walker {
   private turning = 0
   /** Where the drag wants to look. */
   private want: { yaw: number; pitch: number }
-  /** The mouse, if the view follows it: where it is, and the pitch and shift it started from. */
-  private mouse: { x: number; y: number; level: number; shift: number } | null = null
-  private mouseTurn = 0
-  /** How far the mouse went since the last step, and how settled it is, 0 to 1. */
-  private mouseWent = 0
-  private settled = 0
-  private slow = 1
   /** A walk may turn the head until the visitor turns it. */
   private guided = false
   private goal: Goal | null = null
@@ -113,7 +101,7 @@ export class Walker {
   }
 
   // ------------------------------------------------------------------ inputs
-  setReduced(on: boolean) { this.reduced = on; if (on) this.rest(); if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
+  setReduced(on: boolean) { this.reduced = on; if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
   /** The window changed shape. `frame` is what a panel would leave free in it. */
   setAspect(aspect: number, frame: Frame = WHOLE) {
     if (aspect === this.aspect && frame.x1 === this.frame.x1 && frame.y0 === this.frame.y0 && frame.y1 === this.frame.y1) return
@@ -147,31 +135,6 @@ export class Walker {
     if (this.guided) { this.guided = false; this.want = { yaw: this.p.yaw, pitch: this.p.pitch } }
     this.want.yaw += yaw
     this.want.pitch = clamp(this.want.pitch + pitch, -look.down, look.up)
-  }
-  /**
-   * The mouse moved without pressing, -1 to 1 from the middle, right and down. Looking follows it until rest() is called; the first move after that
-   * only takes up from there, so nothing ever jumps.
-   */
-  point(x: number, y: number) {
-    if (this.reduced || this.mode === 'focus' || this.mode === 'settle' || (this.goal?.exact ?? false)) return
-    this.enter()
-    const shift = -clamp(x / pointer.calm, -1, 1) * pointer.shift, m = this.mouse
-    if (!m) { this.mouse = { x, y, level: this.want.pitch - riseAt(y), shift }; return }
-    // a height that a drag left behind wears off as the mouse moves, never by itself
-    m.level += (0 - m.level) * (1 - Math.exp(-Math.abs(y - m.y) * 1.5))
-    this.want.yaw += shift - m.shift
-    this.mouseWent += Math.hypot(x - m.x, y - m.y)
-    m.x = x; m.y = y; m.shift = shift
-    if (this.goal) this.guided = false
-  }
-  /** The mouse is over a control, outside, or being dragged: nothing turns until point() is called again. */
-  rest() { this.mouse = null; this.settled = 0; this.mouseWent = 0 }
-  /** Slows the turning while the mouse is on something: 1 not at all, 0 holds it. */
-  hold(share: number) { this.slow = share }
-  /** Degrees do not matter to the caller: how much of the turn is left over this thing. */
-  shareOver(thing: Thing) {
-    const { x, z } = this.p, a = thing.boxes.flatMap((b) => b.poly.map(([px, pz]) => wrap(Math.atan2(x - px, z - pz) - this.p.yaw)))
-    return Math.max(...a) - Math.min(...a) >= pointer.big ? pointer.overBig : pointer.over
   }
   /** Walks to a spot on the floor, or as near to it as somebody can stand. */
   walkTo(at: P2) {
@@ -280,13 +243,13 @@ export class Walker {
     if (dt <= 0) return
     this.sinceSpent += dt
     if (this.mode === 'settle') this.settle(dt)
-    else if (this.mode === 'focus') this.lie(dt)
+    else if (this.mode === 'focus') this.rest(dt)
     else this.stroll(dt)
     this.publish()
   }
 
-  /** `alive` is the pointer, -1 to 1 from the middle, right and down. It only matters while using something. */
-  pose(still = false, alive: P2 = [0, 0]): Pose {
+  /** Where the eyes are. `still` leaves out the sway of walking. */
+  pose(still = false): Pose {
     const p = { ...this.p }
     if (this.mode === 'focus' && this.thing) {
       const k = this.lean.shown / scroll.letGo, [dx, dz] = ahead(p.yaw), run = Math.cos(p.pitch), out = k * scroll.out
@@ -295,7 +258,6 @@ export class Walker {
       // easing out also starts to stand up and to widen, so that letting go carries on from there
       const s = clamp(-k, 0, 1) * 0.3, up = this.standing()
       p.eye += out * Math.sin(p.pitch) + (up.eye - p.eye) * s; p.fov += (up.fov - p.fov) * s
-      if (!still && !this.reduced) { p.yaw -= alive[0] * use.alive[0]; p.pitch -= alive[1] * use.alive[1] }
       return p
     }
     if (!this.reduced && !still) p.eye += Math.sin(this.walked * walk.stepsPerMetre * Math.PI * 2) * walk.sway * this.swaying
@@ -305,7 +267,7 @@ export class Walker {
   place(x: number, z: number, yaw: number, pitch = 0) {
     if (this.mode === 'focus') this.open(null)
     this.goal = this.tween = null; this.thing = null; this.mode = 'free'; this.v = [0, 0]; this.stored = 0; this.entered = true; this.home = null
-    this.p = { ...this.standing(), x, z, yaw, pitch }; this.want = { yaw, pitch }; this.guided = false; this.rest(); this.mouseTurn = 0
+    this.p = { ...this.standing(), x, z, yaw, pitch }; this.want = { yaw, pitch }; this.guided = false
     this.publish()
   }
 
@@ -326,7 +288,6 @@ export class Walker {
   }
   private cut(to: Pose, thing: Thing | null) {
     this.goal = this.tween = null; this.way = []; this.v = [0, 0]; this.p = { ...to }; this.turning = 0; this.stored = 0
-    this.mouseTurn = 0
     this.arrive(thing)
   }
   private arrive(thing: Thing | null) {
@@ -335,8 +296,7 @@ export class Walker {
     this.publish()
   }
   private set(goal: Goal, thing: Thing | null, pace: number) {
-    this.goal = goal; this.tween = null; this.thing = thing; this.pace = pace; this.mode = 'travel'; this.stored = 0; this.skipWanted = false; this.guided = goal.exact || !this.mouse
-    if (goal.exact) this.rest()
+    this.goal = goal; this.tween = null; this.thing = thing; this.pace = pace; this.mode = 'travel'; this.stored = 0; this.skipWanted = false; this.guided = true
     this.stuck = { at: [this.p.x, this.p.z], time: 0, tries: 0 }
     const here: P2 = [this.p.x, this.p.z], to: P2 = goal.exact ? [goal.pose.x, goal.pose.z] : goal.at
     this.way = this.map.route(here, to) ?? []
@@ -403,14 +363,6 @@ export class Walker {
 
     this.turning += (keys.turn * look.turn - this.turning) * toward(dt, 0.09)
     this.want.yaw += this.turning * dt
-    const m = this.mouse, calm = 1 / (1 + (this.mouseWent / dt / pointer.swift) ** 2)
-    this.mouseWent = 0
-    this.settled = calm < this.settled ? calm : this.settled + (calm - this.settled) * toward(dt, pointer.settle)
-    const speed = m ? -speedAt(m.x) * pointer.most * this.slow * this.settled : 0
-    this.mouseTurn += (speed - this.mouseTurn) * toward(dt, pointer.ease)
-    if (!m && Math.abs(this.mouseTurn) < 0.002) this.mouseTurn = 0
-    if (!this.guided) this.want.yaw += this.mouseTurn * dt
-    if (m) this.want.pitch += (clamp(m.level + riseAt(m.y), -look.down, look.up) - this.want.pitch) * toward(dt, pointer.rise)
     if (!this.guided) { const f = toward(dt, look.follow); p.yaw += (this.want.yaw - p.yaw) * f; p.pitch += (this.want.pitch - p.pitch) * f }
     if (this.entered) { const up = this.standing(), f = toward(dt, 1 / lens.settle); p.eye += (up.eye - p.eye) * f; p.fov += (up.fov - p.fov) * f; p.shift = [p.shift[0] * (1 - f), p.shift[1] * (1 - f)] }
   }
@@ -427,7 +379,7 @@ export class Walker {
     if (t >= 1) this.cut(to, w.thing)
   }
 
-  private lie(dt: number) {
+  private rest(dt: number) {
     const l = this.lean
     if (!l.held) { l.idle += dt; if (l.idle > scroll.rest && l.px < 0) l.px += -l.px * toward(dt, scroll.back); if (l.px < 0 && l.px > -0.5) l.px = 0 }
     // with reduced motion the picture holds still until it lets go
