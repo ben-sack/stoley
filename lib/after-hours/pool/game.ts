@@ -102,7 +102,7 @@ export class PoolGame {
   }
   private finish() {
     if (!this.launched) this.launch()
-    while (tick(this.balls)) { /* same ticks, without animation or effects */ }
+    while (tick(this.balls, undefined, false)) { /* same ticks, without animation or effects */ }
     this.settle()
   }
 

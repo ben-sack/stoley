@@ -3,6 +3,8 @@
 import { useCallback, useRef } from 'react'
 import { ThreeEvent, useThree } from '@react-three/fiber'
 import { Group, Mesh } from 'three'
+import { sampleDrop } from '@/lib/after-hours/pool/drop'
+import { step } from '@/lib/after-hours/pool/physics'
 import { ballHeight, corner, cue, cushion, halfLength as l, halfWidth as w,
   pocket, pockets, radius, side, table } from '@/lib/after-hours/pool/table'
 import { colorOf, PoolProps, usePoolDriver } from './driver'
@@ -61,9 +63,11 @@ export function PoolScene(props: PoolProps & { plainTable?: boolean }) {
     if (!balls.current || !stick.current || !guide.current) return
     for (const group of balls.current.children) {
       const b = game.balls[group.userData.index]
-      group.visible = !b.down
-      group.position.set(b.x, ballHeight, b.z)
+      const drop = b.drop && sampleDrop(b.drop, step)
+      group.visible = !b.down || !!drop
+      group.position.set(drop?.x ?? b.x, drop?.y ?? ballHeight, drop?.z ?? b.z)
       group.children[0].quaternion.fromArray(b.rotation)
+      group.children[1].visible = !drop
     }
     const pose = game.frame.nodes.pool_cue
     stick.current.visible = !!pose.visible

@@ -4,6 +4,8 @@ import { useCallback, useRef, type PointerEvent } from 'react'
 import { corner, cue, cushion, direction, halfLength as l, halfWidth as w,
   pocket, pockets, radius, side, table } from '@/lib/after-hours/pool/table'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
+import { sampleDrop } from '@/lib/after-hours/pool/drop'
+import { step } from '@/lib/after-hours/pool/physics'
 import { colorOf, PoolProps, usePoolDriver } from './driver'
 import styles from './pool.module.css'
 
@@ -76,6 +78,11 @@ function draw(canvas: HTMLCanvasElement, game: PoolGame) {
     ctx.restore()
   }
   for (const a of game.balls) {
+    if (a.drop) {
+      const drop = sampleDrop(a.drop, step)
+      disc(drop.x, drop.z, radius * drop.scale, colorOf(a.id))
+      continue
+    }
     if (a.down) continue
     disc(a.x, a.z, radius, colorOf(a.id))
     if (a.id > 8) {

@@ -2,10 +2,12 @@ import { ball, ballHeight, corner, direction, halfLength, halfWidth, pocket, rad
 import type { Point } from './table'
 import type { V3 } from '../scene-manifest'
 import type { Quat } from '../timeline'
+import { Drop, dropDuration, enterCup } from './drop'
 
 export interface Ball extends Point {
   id: number
   down: boolean
+  drop?: Drop
   vx: number
   vz: number
   // Surface speeds (m/s). Pure roll when rollX = vx, rollZ = vz.
@@ -165,6 +167,7 @@ function boundary(b: Ball, emit?: Emit) {
   const nearest = Math.min(z, dz)
   if (dx <= 0 || dz <= 0 || dx * dx + nearest * nearest <= pocket.dropRadius ** 2) {
     contact(emit, 'pocket', Math.hypot(b.vx, b.vz), b.x, b.z)
+    b.drop = enterCup(b)
     b.down = true
     b.vx = b.vz = b.rollX = b.rollZ = b.spin = 0
     return false
@@ -205,15 +208,18 @@ function replaceCue(balls: Ball[]) {
   }
 }
 
-/** One fixed tick. Returns false once settled, including scratch replacement. */
-export function tick(balls: Ball[], emit?: Emit) {
+function moving(b: Ball) {
+  return b.vx || b.vz || b.rollX || b.rollZ || b.spin
+}
+
+function simulate(balls: Ball[], emit?: Emit) {
   // Max launch energy bounds any one speed to ~10.65 m/s. At most 9 mm
   // travel per substep at that speed, well under a radius even head-on.
   const count = balls.some(b => b.vx ** 2 + b.vz ** 2 > 25) ? 2 : 1
   const dt = step / count
   for (let i = 0; i < count; i++) {
     for (const b of balls) {
-      if (b.down || !(b.vx || b.vz || b.rollX || b.rollZ || b.spin)) continue
+      if (b.down || !moving(b)) continue
       cloth(b, dt)
       rotate(b, dt)
       b.x += b.vx * dt
@@ -221,7 +227,19 @@ export function tick(balls: Ball[], emit?: Emit) {
     }
     resolve(balls, emit)
   }
-  if (balls.some(b => b.vx || b.vz || b.rollX || b.rollZ || b.spin)) return true
+}
+
+/** One fixed tick. Returns false once settled, including scratch replacement. */
+export function tick(balls: Ball[], emit?: Emit, animate = true) {
+  for (const b of balls) {
+    if (b.drop && ++b.drop.ticks * step >= dropDuration) delete b.drop
+  }
+  // Once only drops remain, never project the resting balls again.
+  if (balls.some(moving)) simulate(balls, emit)
+  if (!animate) {
+    for (const b of balls) if (b.drop) delete b.drop
+  }
+  if (balls.some(b => moving(b) || b.drop)) return true
   if (balls[0].down) replaceCue(balls)
   return false
 }
