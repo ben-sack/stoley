@@ -58,7 +58,8 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     arrive(); await ready(p); must((await states(p)).beyond === 'ready', 'ready without beyond')
   })
   test('television and balls are not downloaded with the first view', async (p) => {
-    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?stats=1'); await ready(p); const early = urls.slice(); must(!early.some((u) => /zones\/(bar|lounge|pool)\//.test(u)) || (await states(p)).bar === 'loading', 'on-demand zone in the first view'); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 })
+    const urls = []; let asked = null; p.on('request', (r) => urls.push(r.url())); await p.route('**/zones/bar/model.glb', async (r) => { asked = await states(p); await r.continue() })
+    await p.goto(lab + '?stats=1'); await ready(p); await p.waitForFunction(() => window.__afterHoursZones.states().bar, null, { timeout: 15000 }); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 }); must(asked && ['corner', 'beyond', 'shelf', 'posters'].every((z) => asked[z] === 'ready'), `the bar was asked for before the first view was there: ${JSON.stringify(asked)}`); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 })
     must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'television or balls loaded unasked'); const s = await states(p); must(s.beyond === 'ready' && s.shelf === 'ready' && s.posters === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
   })
   test('walking freely: the bar is asked for first, and one that comes late fades in without stopping anybody', async (p) => {
@@ -66,6 +67,38 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 45000 }); must(order[0] === 'bar', `asked for ${order}`)
     await p.evaluate(() => window.__afterHoursFree.place(0.2, -4.6, 0.6, -0.1)); const op = () => p.evaluate(() => window.__afterHoursOpacity('static_bar')); must((await op()) === null, 'the bar is there already'); arrive()
     const seen = []; const t = Date.now(); while (Date.now() - t < 20000) { const o = await op(); if (o !== null) seen.push(o); if (o === 1) break; await p.waitForTimeout(25) } must(seen.at(-1) === 1 && seen.some((v) => v > 0 && v < 1), `opacity went ${seen.slice(0, 12)}`)
+  })
+  const never = () => {} // a request nobody answers
+  test('the corner fails while one of its pictures stalls: simple view with a message, at once', async (p) => {
+    await p.route('**/zones/corner/lightmap-shell.webp', never); await p.route('**/zones/corner/model.glb', (r) => r.abort())
+    await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 15000 }); await p.getByRole('heading', { name: 'Records' }).waitFor()
+  })
+  test('the corner stalls: simple view with a message, not endless loading', async (p) => {
+    await p.route('**/zones/corner/model.glb', never); await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 60000 })
+  })
+  test('the reflection picture stalls: simple view with a message', async (p) => {
+    await p.route('**/*.hdr', never); await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 60000 })
+  })
+  test('the back room fails: nothing of it hangs in the air, and pool and television are the flat ones', async (p) => {
+    await p.route('**/zones/beyond/model.glb', (r) => r.abort()); await p.goto(lab + '?stats=1&view=pool'); await ready(p); await p.getByLabel('Pool table from above').waitFor({ timeout: 8000 })
+    await p.waitForTimeout(1500); const s = await states(p); for (const z of ['pool', 'lounge', 'bar', 'shelf', 'posters']) must(s[z] !== 'ready', `${z} is drawn without its room`)
+    await p.getByRole('button', { name: 'Shoot', exact: true }).click(); await p.getByText('Shot in play').waitFor(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
+    await p.getByRole('button', { name: 'Television', exact: true }).click(); await p.getByRole('button', { name: 'Skip walk', exact: true }).click().catch(() => {}); await p.locator('section[aria-label=Television] > div').first().waitFor(); must(await p.evaluate(() => !!document.querySelector('section[aria-label=Television] [class*=screen]')), 'no flat television')
+  })
+  test('walking freely, the back room fails: nobody gets into the emptiness, and its buttons open the flat ones', async (p) => {
+    const button = (n) => p.getByRole('button', { name: n, exact: true }), z = () => p.evaluate(() => window.__afterHoursFree.pose(true).z), warn = p.getByText('Opening the back room')
+    await p.route('**/zones/beyond/model.glb', (r) => r.abort()); await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForTimeout(3500); must(await p.evaluate(() => window.__afterHoursFree.map.gated), 'the opening is open')
+    await p.evaluate(() => window.__afterHoursFree.place(2.4, 0, 0, 0)); await p.keyboard.down('w'); await p.waitForTimeout(4000); await p.keyboard.up('w'); must((await z()) > -1.8, `walked in, z ${await z()}`)
+    await button('Pool table').click(); await p.getByLabel('Pool table from above').waitFor({ timeout: 5000 }); must((await z()) > -1.8 && !(await warn.count()), 'waits for a room that never comes')
+    await button('Television').click(); await p.locator('section[aria-label=Television] [class*=screen]').waitFor({ timeout: 5000 }); await button('Back').click(); await p.waitForSelector('[data-mode=free]'); must((await z()) > -1.8, 'left into the emptiness')
+    await p.goto(lab + '?stats=1&move=free&view=pool'); await ready(p); await p.getByLabel('Pool table from above').waitFor({ timeout: 8000 }); must((await z()) > -1.8, 'a link leads into the emptiness')
+  })
+  test('the balls are slow: Shoot says so and waits, then works', async (p) => {
+    let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/pool/model.glb', async (r) => { await held; await r.continue() })
+    await p.goto(lab + '?stats=1'); await ready(p); await p.getByRole('button', { name: 'Pool table', exact: true }).click(); await p.getByRole('button', { name: 'Skip walk', exact: true }).click(); const shoot = p.getByRole('button', { name: 'Shoot', exact: true }); await shoot.waitFor()
+    must((await shoot.getAttribute('aria-disabled')) === 'true', 'Shoot offered without balls'); must(await p.getByText('Setting up the balls').isVisible(), 'no word about the wait'); must(await p.getByLabel(/^Power/).isDisabled(), 'the sliders work without balls')
+    await shoot.click({ force: true }); must(!(await p.getByText('Shot in play').count()), 'a shot nobody can finish'); arrive()
+    await p.waitForFunction(() => window.__afterHoursZones.states().pool === 'ready', null, { timeout: 30000 }); await p.getByText('Tap the table to aim').waitFor(); await shoot.click(); await p.getByText('Shot in play').waitFor(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
   })
   test('television is slow: the camera waits in the opening, then walks on', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })

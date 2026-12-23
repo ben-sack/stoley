@@ -102,7 +102,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 | `fail(id, error)` | Same, but leaves the zone in `error` |
 
 - `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls for 20 s after the required zones are in counts as failed.
-- A `required` zone that fails sends the visitor to the simple view. Any other failure, in loading or in its component, removes only that zone.
+- A `required` zone that fails sends the visitor to the simple view. So does one that stalls: nothing of the room arriving for 20 s. Any other failure, in loading or in its component, removes that zone and those that stand in it (`within`).
 - An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in. If a view cannot do without a zone, name it in `NEEDS` in `registry.ts`: the camera then waits in the opening until the zone is ready or has failed. One that stalls for 20 s counts as failed.
 - If `lounge` or `pool` fails, the page shows the flat television or the flat table in its place.
 - A zone's `View` gets `ZoneViewProps`, draws `zone.root`, and moves only its own nodes. It must free anything it creates itself.
@@ -138,7 +138,7 @@ Two lightmap traps:
 
 Every lightmap is denoised after the bake (`scene/denoise.py`), because Cycles' own switch does nothing for bakes. Tested on the corner's three whole atlases at 512 px and 96 samples against 1024 samples: less error than the old median filter in every group, near the edges of islands as well as inside them, and brightness within about 1%.
 
-Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB.
+Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then `tvcorner`, then the rest.
 
 ## Commands
 
@@ -223,6 +223,7 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 - **A new thing to use** is one entry in `THINGS`: an id, a label, boxes to point at, where to stand, what opens. The comment on `Thing` shows a book. A new sort of panel is a new kind of `Opens`.
 - **Hooks** (`FreeHooks`): `onFocusPoster(id | null)` opens and closes `PosterPanel`, `onTurntablePov(active)` with `TURNTABLE_POV` for hands, `onOpen(opens | null)` for anything. They are connected in `Experience.tsx`.
 - While something is in use, `view` is that thing's view, so its controls, sounds and tests work as with the fixed views. Otherwise `view` is `overview` and `free` is true.
+- If `beyond` fails, `walker.shutGate()` keeps the opening closed for the rest of the visit. Its things cannot be pointed at, and their buttons open the flat versions where the visitor stands.
 - Something clicked returns you to where you stood. Something reached with a button lets you go one step back from it.
 - **Poster panels:** words and pictures are in `lib/after-hours/posters/content.ts`. The panel shows exactly as long as its poster is in use: the cross, Escape, Back and scrolling out are all `walker.leave()`. The lens shifts, so the poster stays square in the space the panel leaves free (`beside()` in `things.ts`; its sizes repeat those of `posters.module.css`). The simple view has the same content in `PosterList`.
 - Before launch: `npm run check:launch` fails while a date or credit is still to come.
@@ -230,6 +231,31 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 - One scroll gesture, with its momentum, does one thing. Over a panel, list or slider the wheel belongs to that.
 - All zones load right after the first view. Until they have, nobody can get to where the television could be seen (`GATE`).
 - With `?stats=1`: `__afterHoursFree` is the walker and `__afterHoursSpot(id or [x, z])` where something is on the page.
+
+## Baking a single zone, on any machine
+
+Nothing else has to be baked first: the zones in its `context` are built from their modules and only light it.
+
+1. **Needs:** the same commit; Blender 5.3.1 (a Mac, or Studio, see below); Node 22 with `npm ci` done; an `AH_ASSETS` folder with everything the zone and its context read, plus its `venv` with Pillow and numpy. If it is not at `~/Projects/stoley-assets`, set `AH_ASSETS` for both commands.
+2. **Bake,** from the worktree root. Trial 512 px, final 1024 px, both 96 samples. The build folder is taken from `art/after-hours/`:
+
+```
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python art/after-hours/bake_export.py -- lounge 512 96 build/trial
+```
+
+3. **Publish:** `art/after-hours/postprocess.sh lounge build/trial`. If the bake failed, do not run it: an older bake in that folder would be published.
+4. **Bring back** `public/after-hours/zones/<id>/`, `lib/after-hours/zones/<id>.json` and any new file in `public/after-hours/textures/shared/`. The model, its lightmaps and the JSON belong together: never mix two bakes. `build/` stays where it is.
+5. **Then bake the zones it lights or shades,** if a lamp or a shape changed: those with this zone in their `context` in `scene/zones.py`. After a change of material only, the zone itself is enough, unless it is large and close enough to colour its surroundings.
+
+**On Studio** (Windows, RTX 4080) step 2 goes through a wrapper that swaps Metal for OptiX and takes Studio's own GPU lock. The checkout stays as it is:
+
+```
+python ~/Projects/stoley-tools/ah-blender.py art/after-hours/bake_export.py -- lounge 512 96 build/trial
+```
+
+The wrapper replaces two exact pieces of `gpu()` in `scene/kit.py` and stops with an error if they have changed, so tell the orchestrator before touching those lines. `postprocess.sh` is a bash script and looks for `venv/bin/python`; set `PY` if Python is elsewhere, or bring `art/after-hours/build/<folder>/<id>/` to the Mac and publish there.
+
+The GPU lock is one per machine. Two machines may bake different zones at once, from the same commit. **The final bake stays on the Mac.** It is the integrator's, on the orchestrator's word.
 
 ## Interaction timeline
 

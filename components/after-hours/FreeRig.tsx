@@ -12,6 +12,8 @@ interface Props {
   reduced: boolean
   /** Every zone that can be seen from inside the room has loaded or failed. */
   open: boolean
+  /** The back room failed: nobody may walk into the emptiness. */
+  lost: boolean
   /** How many zones are there: each new one is drawn once out of sight, so that turning towards it does not stall. */
   zones: number
   /** Opens the room at one of its views, from the address. */
@@ -35,7 +37,7 @@ const RECORD = middle(thingOf('deck')!)
  * ?move=free: the room through somebody's eyes. Only inputs, camera and label live here; lib/after-hours/free/walker.ts does the walking.
  * While a thing is in use, clicks belong to the thing, as with the fixed views.
  */
-export default function FreeRig({ reduced, open, zones, start, playback, hooks, stats, onWalker, onMoved }: Props) {
+export default function FreeRig({ reduced, open, lost, zones, start, playback, hooks, stats, onWalker, onMoved }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
@@ -47,6 +49,7 @@ export default function FreeRig({ reduced, open, zones, start, playback, hooks, 
   useEffect(() => { onWalker(walker); return () => onWalker(null) }, [walker, onWalker])
   useEffect(() => { const t = start === 'overview' ? null : thingOf(start); if (t) walker.startAt(t) }, [walker, start])
   useEffect(() => { walker.setReduced(reduced) }, [walker, reduced])
+  useEffect(() => { if (lost) walker.shutGate() }, [walker, lost])
   useEffect(() => { const far = camera.far; camera.far = 20; camera.updateProjectionMatrix(); return () => { camera.far = far; camera.updateProjectionMatrix() } }, [camera])
   // The first sight of the back room must not stall: draw everything once, seen or not, before anybody can get there.
   useEffect(() => { r.warm = 3 }, [open, zones, r])

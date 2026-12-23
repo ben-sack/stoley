@@ -76,6 +76,8 @@ export class Walker {
   private swaying = 0
   private entered = false
   private skipWanted = false
+  /** The back room failed to load: its opening stays closed for the rest of the visit. */
+  private shut = false
   private reduced = false
   private aspect: number
   private frame: Frame = WHOLE
@@ -109,15 +111,31 @@ export class Walker {
     const before = this.entered
     this.aspect = aspect
     if (!before && this.mode === 'free') { this.p = arrival(aspect); this.want = { yaw: this.p.yaw, pitch: this.p.pitch } }
-    if (this.mode === 'focus' && this.thing) { this.base = standAt(this.thing, this.map, aspect, frame); this.p = { ...this.base } }
+    if (this.mode === 'focus' && this.thing && this.shut && this.behind(this.thing)) { this.base = { ...this.base, ...this.standing() }; this.p = { ...this.base } }
+    else if (this.mode === 'focus' && this.thing) { this.base = standAt(this.thing, this.map, aspect, frame); this.p = { ...this.base } }
     else if (this.goal?.exact && this.goal.thing) this.goal.pose = standAt(this.goal.thing, this.map, aspect, frame)
   }
   /** Keeps people out of the back room until it is there. */
   setGate(closed: boolean) {
+    if (this.shut) return
     this.map.setGate(closed ? GATE : null)
     if (!closed && this.skipWanted) { this.skipWanted = false; this.skip() }
     this.publish()
   }
+
+  /** There is no back room, and there will not be one. Whoever is in it, or on the way, stays in the listening room. */
+  shutGate() {
+    if (this.shut) return
+    this.shut = true; this.map.setGate(GATE)
+    const inside = this.p.z < GATE[0][1], lost = this.thing && this.behind(this.thing) ? this.thing : null
+    if (inside || lost || (this.goal && this.beyond())) this.stayHere(inside ? arrival(this.aspect) : this.here(), lost)
+    else this.publish()
+  }
+  private behind(t: Thing) { return middle(t)[2] < GATE[0][1] }
+  /** What can be pointed at. Things behind a shut opening are not drawn. */
+  private get usable() { return this.shut ? this.things.filter((t) => !this.behind(t)) : this.things }
+  /** Opens a thing without walking to it. The page then shows its flat version. */
+  private stayHere(at: Pose, thing: Thing | null) { this.cut(at, thing); this.home = thing && at }
 
   /** Held keys, each -1 to 1: ahead, side (right is 1), turn (left is 1). Stepping back lets go of a thing; any step ends a walk under way. */
   setKeys(k: Keys) {
@@ -140,7 +158,7 @@ export class Walker {
   walkTo(at: P2) {
     if (this.mode === 'focus') return
     this.enter()
-    const goal = this.map.nearest(at)
+    const goal = this.map.nearest(this.shut ? [at[0], Math.max(at[1], GATE[0][1] + body.radius)] : at)
     if (this.reduced) { this.p.x = goal[0]; this.p.z = goal[1]; this.v = [0, 0]; this.goal = null; this.mode = 'free'; this.thing = null; return this.publish() }
     this.set({ at: goal, exact: false }, null, walk.pace)
   }
@@ -152,6 +170,7 @@ export class Walker {
     else if (!this.thing) this.home = this.here()
     if (quick) this.home = null
     this.spent = true; this.sinceSpent = 0
+    if (this.shut && this.behind(thing)) return this.stayHere(this.here(), thing)
     this.set({ pose: standAt(thing, this.map, this.aspect, this.frame), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
   }
   /** Opens the room at a thing, for a link straight to it. */
@@ -162,7 +181,13 @@ export class Walker {
     const b = this.base, [dx, dz] = ahead(b.yaw)
     let to = this.home
     if (!to) {
-      const [x, z] = this.map.move([b.x, b.z], [-dx * use.stepBack, -dz * use.stepBack])
+      // Straight back if there is room. With the sofa behind you, as in front of the television, slantwise or to the side
+      const ways = [0, 45, -45, 90, -90].map((deg) => {
+        const a = (deg * Math.PI) / 180, c = -Math.cos(a) * use.stepBack, s = Math.sin(a) * use.stepBack
+        const at = this.map.move([b.x, b.z], [dx * c - dz * s, dz * c + dx * s])
+        return { at, far: Math.hypot(at[0] - b.x, at[1] - b.z) }
+      })
+      const [x, z] = (ways.find((w) => w.far > use.stepBack / 2) ?? ways.reduce((m, w) => (w.far > m.far ? w : m))).at
       to = { ...this.standing(), x, z, yaw: b.yaw, pitch: clamp(b.pitch, -0.3, 0.1) }
     }
     this.home = null; this.spent = true; this.sinceSpent = 0
@@ -213,14 +238,15 @@ export class Walker {
 
   // ------------------------------------------------------------------ looking
   /** What a ray from the eyes meets. */
-  see(dir: V3): Seen { return lookAt(this.eyes(), dir, this.things) }
+  see(dir: V3): Seen { return lookAt(this.eyes(), dir, this.usable) }
   private eyes(): V3 { return [this.p.x, this.p.eye, this.p.z] }
   /** The thing right in front, near enough to use. */
   near(): Thing | null {
     if (this.mode !== 'free' && !(this.mode === 'travel' && !this.goal?.exact)) return null
     let best: Thing | null = null, score = Infinity
     const o = this.eyes(), cp = Math.cos(this.p.pitch), f: V3 = [-Math.sin(this.p.yaw) * cp, Math.sin(this.p.pitch), -Math.cos(this.p.yaw) * cp]
-    for (const t of this.things) for (const b of t.boxes) {
+    const things = this.usable
+    for (const t of things) for (const b of t.boxes) {
       const m = middle({ ...t, boxes: [b] })
       // the closest upright line of a big thing counts, not its far middle
       const spots: V3[] = [m, ...b.poly.map(([x, z]): V3 => [x * 0.9 + m[0] * 0.1, m[1], z * 0.9 + m[2] * 0.1])]
@@ -231,7 +257,7 @@ export class Walker {
         // facing it is what counts; up and down there is more room, because close things are well below the eyes
         const facing = Math.abs(wrap(Math.atan2(-d[0], -d[2]) - this.p.yaw))
         if (facing > use.angle || angle > use.steep || angle + far * 0.08 >= score) continue
-        const seen = lookAt(o, [d[0] / far, d[1] / far, d[2] / far], this.things)
+        const seen = lookAt(o, [d[0] / far, d[1] / far, d[2] / far], things)
         if (seen?.kind === 'thing' && seen.thing === t) { best = t; score = angle + far * 0.08 }
       }
     }

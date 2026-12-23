@@ -21,7 +21,8 @@ GLASS = {   # outside, inside, both (radius, z)
 def glass(g, kind, x, y, z, segs=20, flip=False):
     h = GLASS[kind][0][-1][1]; m = at(x, y, z + h, rx=math.pi) if flip else at(x, y, z)
     if not flip: revolve(g, GLASS[kind][1], m, ('clear_inner', 0, h), segs)
-    revolve(g, GLASS[kind][0], m, ('clear_outer', 0, h), segs)
+    # upturned, the foot is seen flat from above: start a little up the cell, past its thick foot, or it looks like a grey lid
+    revolve(g, GLASS[kind][0], m, ('clear_outer', -.1 * h if flip else 0, h), segs)
 def coupe(g, x, y, z, segs=24):
     m = at(x, y, z); h = .150
     revolve(g, [(.0462, .150), (.0440, .134), (.032, .116), (0, .1075)], m, ('clear_inner', .10, h), segs); revolve(g, [(.0042, .098), (.012, .1035), (.034, .114), (.0455, .133), (.0475, .1492), (.0462, .150)], m, ('clear_outer', .09, h), segs)

@@ -41,14 +41,15 @@ class SharedTextures {
   }
 }
 
-async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number): Promise<LoadedZone> {
+/** `alive` is called whenever something of it arrives. */
+async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number, alive: () => void): Promise<LoadedZone> {
   const offs: (() => void)[] = []
   let disposed = false
   const own = (f: () => void) => { if (disposed) f(); else offs.push(f) } // something may still arrive after a failure
   const dispose = () => { if (!disposed) { disposed = true; offs.forEach((f) => f()) } }
   const image = async (url: string) => {
     const t = await new THREE.TextureLoader().loadAsync(url)
-    own(() => free(t))
+    own(() => free(t)); alive()
     t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.needsUpdate = true
     return t
   }
@@ -56,7 +57,7 @@ async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number): Pr
 
   try {
     const model = async () => {
-      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.data.model)
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(def.data.model, alive)
       const sources = new Set<THREE.MeshStandardMaterial>()
       gltf.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { own(() => m.geometry.dispose()); sources.add(m.material as THREE.MeshStandardMaterial) } })
       const embedded = new Set<THREE.Texture>()
@@ -66,7 +67,7 @@ async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number): Pr
       await Promise.all(Array.from(sources).map(async (s) => {
         const names = s.userData.sharedMaps as SharedMaps | undefined
         if (!names) return
-        const take = (n: string | undefined, srgb = false) => { if (!n) return null; own(() => shared.release(n)); return shared.acquire(n, srgb) }
+        const take = (n: string | undefined, srgb = false) => { if (!n) return null; const t = shared.acquire(n, srgb); own(() => shared.release(n)); t.then(alive, () => {}); return t }
         const [map, normal, arm] = await Promise.all([take(names.map, true), take(names.normalMap), take(names.armMap)])
         if (map) s.map = map
         if (normal) { const k = names.normalScale ?? 1; s.normalMap = normal; s.normalScale.set(k, k * Math.sign(s.normalScale.y)) } // the loader has already set the y sign
@@ -74,10 +75,8 @@ async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number): Pr
       }))
       return gltf.scene as THREE.Group
     }
-    // Wait for all of them even if one fails, so that everything which did arrive is freed.
-    const parts = await Promise.allSettled([model(), images(Object.entries(def.data.lightmaps).map(([g, l]) => [g, l.path])), images(Object.entries(def.textures ?? {}))])
-    for (const p of parts) if (p.status === 'rejected') throw p.reason
-    const [root, lightmaps, textures] = parts.map((p) => (p as PromiseFulfilledResult<unknown>).value) as [THREE.Group, Record<string, THREE.Texture>, Record<string, THREE.Texture>]
+    // The first failure ends it: another part may never answer. own() frees whatever still arrives afterwards.
+    const [root, lightmaps, textures] = await Promise.all([model(), images(Object.entries(def.data.lightmaps).map(([g, l]) => [g, l.path])), images(Object.entries(def.textures ?? {}))])
     Object.values(lightmaps).forEach((t) => { t.channel = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter })
 
     const made = new Map<string, THREE.Material>()
@@ -115,6 +114,9 @@ export class ZoneManager implements ZoneStore {
   private listeners = new Set<() => void>()
   private shared: SharedTextures
   private aniso: number
+  /** Goes up whenever something arrives, so that a stalled download can be told from a slow one. */
+  arrived = 0
+  alive = () => { this.arrived++ }
 
   constructor(gl: THREE.WebGLRenderer, private defs: Record<ZoneId, ZoneDef>) {
     this.aniso = Math.min(8, gl.capabilities.getMaxAnisotropy())
@@ -132,16 +134,23 @@ export class ZoneManager implements ZoneStore {
   load = async (id: ZoneId) => {
     const now = this.states[id]?.status
     if (now === 'loading' || now === 'ready') return
+    const room = this.defs[id].within
+    if (room && this.states[room]?.status === 'error') return this.fail(id, new Error(`${room} is missing`))
     const token = (this.tokens[id] = (this.tokens[id] ?? 0) + 1)
     this.set(id, { status: 'loading' })
     try {
-      const zone = await loadZone(this.defs[id], this.shared, this.aniso)
+      const zone = await loadZone(this.defs[id], this.shared, this.aniso, this.alive)
       if (token === this.tokens[id]) this.set(id, { status: 'ready', zone }); else zone.dispose()
     } catch (e) { if (token === this.tokens[id]) this.fail(id, e instanceof Error ? e : new Error(String(e))) }
   }
 
   dispose = (id: ZoneId) => this.end(id, undefined)
-  fail = (id: ZoneId, error: Error) => { console.warn(`Zone ${id} left out:`, error.message); this.end(id, { status: 'error', error }) }
+  fail = (id: ZoneId, error: Error) => {
+    console.warn(`Zone ${id} left out:`, error.message)
+    this.end(id, { status: 'error', error })
+    // what stands in it would hang in the air
+    for (const o of Object.keys(this.states) as ZoneId[]) if (this.defs[o].within === id && this.states[o]?.status !== 'error') this.fail(o, new Error(`${id} is missing`))
+  }
   disposeAll = () => (Object.keys(this.states) as ZoneId[]).forEach(this.dispose)
 
   private end(id: ZoneId, s: ZoneState | undefined) {

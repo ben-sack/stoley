@@ -15,6 +15,8 @@ const FIRST = IDS.filter((id) => ZONES[id].loadOn === 'first-view')
 const wanted = (view: ZoneViewProps['view']) => IDS.filter((id) => ZONES[id].loadOn !== 'first-view' && ZONES[id].loadOn.includes(view))
 /** How long to wait for an optional zone whose download has stalled: in the first view, once the required zones are in; later, from asking. */
 const STALL_MS = 20000
+/** Without its required zones and reflections there is no room. A slow line gets all the time it needs, but nothing arriving for STALL_MS ends it. */
+const CHECK_MS = 1000
 
 class ZoneBoundary extends Component<{ onError: (e: Error) => void; children: ReactNode }, { bad: boolean }> {
   state = { bad: false }
@@ -31,7 +33,7 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
   const gl = useThree((s) => s.gl)
   const [zones] = useState(() => new ZoneManager(gl, ZONES))
   const states = useSyncExternalStore(zones.subscribe, zones.get, zones.get)
-  const [lit, setLit] = useState(false)
+  const [lit, setLit] = useState(false), [stalled, setStalled] = useState(false)
 
   // First-view zones are asked for once: a failed one that came back later would pop into sight.
   useEffect(() => { FIRST.forEach((id) => void zones.load(id)); return () => zones.disposeAll() }, [zones])
@@ -58,6 +60,14 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
 
   const settled = (id: ZoneId) => states[id]?.status === 'ready' || states[id]?.status === 'error'
   const usable = lit && FIRST.filter((id) => ZONES[id].required).every(settled)
+  // Counted in checks, not on the clock, so that a frozen tab or a busy machine is not taken for a dead line.
+  useEffect(() => {
+    if (usable) return
+    let quiet = 0, last = zones.arrived
+    const t = setInterval(() => { if (zones.arrived !== last) { last = zones.arrived; quiet = 0 } else if (++quiet * CHECK_MS >= STALL_MS) setStalled(true) }, CHECK_MS)
+    return () => clearInterval(t)
+  }, [usable, zones])
+  if (stalled && !usable) throw new Error('The room stopped loading') // same way out as above
   // a link straight to the table or the television opens with it in place
   const complete = usable && FIRST.every(settled) && wanted(view.view).every(settled)
   useEffect(() => { if (complete) { onReady(); NEXT.forEach((id) => void zones.load(id)) } }, [complete, onReady, zones])
@@ -69,7 +79,7 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
 
   return (
     <>
-      <Suspense fallback={null}><Reflection onLit={setLit} /></Suspense>
+      <Suspense fallback={null}><Reflection onLit={setLit} alive={zones.alive} /></Suspense>
       {lit && IDS.map((id) => {
         const s = states[id]
         if (s?.status !== 'ready') return null
@@ -82,9 +92,9 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
 }
 
 /** The room's own reflections, shared by every zone. In its own Suspense so it downloads alongside the zones. */
-function Reflection({ onLit }: { onLit: (lit: boolean) => void }) {
+function Reflection({ onLit, alive }: { onLit: (lit: boolean) => void; alive: () => void }) {
   const { gl, scene } = useThree()
-  const hdr = useLoader(RGBELoader, REFLECTION)
+  const hdr = useLoader(RGBELoader, REFLECTION, undefined, alive)
   useEffect(() => {
     const pm = new THREE.PMREMGenerator(gl)
     const env = pm.fromEquirectangular(hdr)

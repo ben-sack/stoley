@@ -112,7 +112,7 @@ def panel(g, m, x0, x1, z0, z1, field=FIELD):
     for (d0, y0), (d1, y1) in zip(field, field[1:]):
         a, b = ring(d0, y0), ring(d1, y1)
         for i in range(4):
-            j = (i + 1) % 4; w = rot @ (Vector((0, -1, 0)) * (d1 - d0) + side[i] * (y0 - y1) * -1); q = [a[i], a[j], b[j], b[i]]; g.face([m @ p for p in q], [uv(p.x, p.z) for p in q], lambda c, w=w: w)
+            j = (i + 1) % 4; w = rot @ (Vector((0, -1, 0)) * (d1 - d0) + side[i] * (y0 - y1)); q = [a[i], a[j], b[j], b[i]]; g.face([m @ p for p in q], [uv(p.x, p.z) for p in q], lambda c, w=w: w)
     q = ring(*field[-1]); g.face([m @ p for p in q], [uv(p.x, p.z) for p in q], lambda c: rot @ Vector((0, -1, 0)))
 def panelled(g, m, w, z0, z1, bays, stile=.085, foot=.12, head=.11, field=FIELD):
     """Frame and panels, w wide from the origin of m to its +X, seen from -Y. Returns the middles of the stiles."""

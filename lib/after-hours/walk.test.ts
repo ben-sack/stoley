@@ -13,7 +13,7 @@ const solids: Solid[] = [
   box('back_wall', -2.6, 2, 1.32, 2.22), box('left_wall', -2.6, -4.1, -2.4, 2), box('right_wall', 4.5, -4, 4.7, 8.9), box('cabinet', -1.35, 1.47, 0.35, 1.95),
   box('speaker_l', -1.93, 1.5, -1.47, 1.9), box('speaker_r', 0.49, 1.5, 0.95, 1.9), round('chair', 1.187, 0.54, 0.61), round('side_table', 0.914, 1.048, 0.17),
   round('lamp_shade', 1.6, 1.38, 0.217), round('plant', -2.05, 0.91, 0.34), box('dj_booth', 3, -1.6, 3.7, 0.1), box('stand', -2.67, 2.24, -1.5, 2.83),
-  ...(layout.a.solids as unknown as (Solid & { z0: number })[]).filter((s) => s.z0 < 2 && !['tv', 'tv_stand', 'pool_lamp', 'story_table'].includes(s.id)),
+  ...(layout.a.solids as unknown as (Solid & { z0: number })[]).filter((s) => s.z0 < 2 && !['tv', 'tv_stand', 'pool_lamp'].includes(s.id)),
 ]
 const inside = ([x, y]: [number, number], q: [number, number][]) => q.reduce((r, [x1, y1], i) => { const [x0, y0] = q[(i + q.length - 1) % q.length]; return (y0 > y) !== (y1 > y) && x < ((x1 - x0) * (y - y0)) / (y1 - y0) + x0 ? !r : r }, false)
 function clearance(p: [number, number]) {
