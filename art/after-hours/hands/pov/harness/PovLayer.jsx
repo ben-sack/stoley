@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { createPov, povCamera, SPINDLE } from './pov.mjs'
 import { recordAt } from './track.mjs'
 import { reshape } from './shape.mjs'
-import track from './record-down-pov.json'
+import { STEPS } from './steps.mjs'
 
 const URL_ = '/after-hours/hands-pov/'
 /** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
@@ -114,15 +114,16 @@ export default function PovLayer() {
       old.forEach((t) => t.dispose())
       const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat); root.add(left.root, right.root); root.visible = false
       made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, mat.roughnessMap, detail, mat]) x.dispose() })
-      setRig({ root, left, right, pov: createPov(data, track), loadMs: performance.now() - t0 })
+      setRig({ root, left, right, all: Object.fromEntries(Object.entries(STEPS).map(([n, x]) => [n, createPov(data, x.track, x.plan)])), loadMs: performance.now() - t0 })
     })
     return () => { gone = true; made.forEach((f) => f()) }
   }, [on, go, prime, gl])
   useEffect(() => { if (on && new URLSearchParams(window.location.search).has('shadows')) window.__povShadows = catchShadows(scene) }, [on, scene])
-  const st = useMemo(() => ({ warm: 0, time: 0, playing: false, hands: true, camera: true, frame: null }), [])
+  const st = useMemo(() => ({ step: new URLSearchParams(window.location.search).get('step') ?? 'record-down', warm: 0, time: 0, playing: false, hands: true, camera: true, frame: null }), [])
   useFrame((_, dt) => {
     if (prime && prime.root.visible && ++prime.frames > 8) prime.root.visible = false
     // The record first, from its own track. It does not know whether there are hands: with their files missing it moves just the same.
+    const { track } = STEPS[st.step]
     if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= track.duration) { st.time = track.duration; st.playing = false } }
     const player = window.__afterHoursTimeline, disc = on && !st.still && player && scene.getObjectByName('record_' + player.get().goal)
     if (disc) { const r = recordAt(track, st.time); st.disc = disc; disc.position.set(...r.position); disc.quaternion.set(...r.rotation); disc.visible = true }
@@ -130,18 +131,18 @@ export default function PovLayer() {
     if (!rig) return
     if (st.warm < 4) {                     // drawn a few times under the floor first, so that nothing is compiled when the hands first appear
       st.warm++; rig.root.visible = true; rig.root.position.y = -5
-      if (st.warm === 4) window.__pov = { rig, st, THREE, camera, duration: rig.pov.duration, beats: rig.pov.beats, ready: true, seek: (t) => { st.time = t; st.playing = false }, play: () => { st.time = 0; st.playing = true }, still: (x) => { st.still = x } }
+      if (st.warm === 4) window.__pov = { rig, st, THREE, camera, get duration() { return STEPS[st.step].track.duration }, get beats() { return STEPS[st.step].track.beats }, ready: true, seek: (t) => { st.time = t; st.playing = false }, play: () => { st.time = 0; st.playing = true }, step: (n) => { st.step = n; st.time = 0; st.playing = false }, still: (x) => { st.still = x } }
       return
     }
     rig.root.position.y = 0
     if (st.still) {                        // storyboard: one arranged picture, nothing moves
-      const x = st.still, p = rig.pov.still(x); rig.root.visible = true
+      const x = st.still, p = rig.all['record-down'].still(x); rig.root.visible = true
       for (const s of ['left', 'right']) { rig[s].root.visible = !!p[s]; if (p[s]) for (const [n, b] of Object.entries(p[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) } }
       st.home ??= new Map(); for (const [o, h] of st.home) { o.position.copy(h.p); o.quaternion.copy(h.q); o.visible = h.v }      // what the last still moved goes home
       for (const [n, v] of Object.entries(x.nodes)) { const o = scene.getObjectByName(n); if (!st.home.has(o)) st.home.set(o, { p: o.position.clone(), q: o.quaternion.clone(), v: o.visible }); o.visible = !v.hide; if (v.angles) o.rotation.set(v.angles[0], v.angles[1], 0, 'YXZ'); else if (v.p) { o.position.set(...v.p); if (n.startsWith('record_')) o.position.sub(SPINDLE); o.quaternion.set(...v.q) } }
       camera.position.set(...x.eye); camera.lookAt(...x.look); camera.fov = x.fov; camera.updateProjectionMatrix(); return
     }
-    const f = (st.frame = rig.pov.at(st.time))
+    const f = (st.frame = rig.all[st.step].at(st.time))
     rig.root.visible = f.visible && st.hands
     for (const s of ['left', 'right']) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) }
     if (st.camera) {
