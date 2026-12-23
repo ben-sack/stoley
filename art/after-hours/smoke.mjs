@@ -24,6 +24,20 @@ const status = (p, s) => p.waitForSelector(`[data-status=${s}]`, { timeout: 1500
 const sounding = (p) => p.evaluate(() => window.__a.filter((a) => !a.paused).length)
 const btn = (p, n) => p.getByRole('button', { name: n, exact: true })
 
+/** Adds a silent clip that exists only in this page: green moving picture, red poster. `gone` gives it a file that is not there. */
+const standIn = (p, gone = false) => p.evaluate(async (gone) => {
+  const c = Object.assign(document.createElement('canvas'), { width: 320, height: 240 }), g = c.getContext('2d'); g.fillStyle = '#e01010'; g.fillRect(0, 0, 320, 240); const poster = c.toDataURL()
+  const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' }), parts = []; rec.ondataavailable = (e) => parts.push(e.data)
+  const over = new Promise((f) => { rec.onstop = f }); rec.start(); for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? '#10d020' : '#10c820'; g.fillRect(0, 0, 320, 240); await new Promise((f) => setTimeout(f, 50)) } rec.stop(); await over
+  window.__afterHoursStations.push({ kind: 'clip', title: 'Stand-in', clearance: 'test only', silent: true, poster, src: gone ? '/after-hours/video/not-there.mp4' : URL.createObjectURL(new Blob(parts, { type: 'video/webm' })) })
+}, gone)
+/** Average colour in the middle of the television's screen. */
+async function screen(p) {
+  const [x, y] = await p.evaluate(() => window.__afterHoursPoint('tv_screen')), shot = (await p.screenshot({ clip: { x: x - 25, y: y - 20, width: 50, height: 40 } })).toString('base64')
+  return p.evaluate(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), g = c.getContext('2d'); g.drawImage(i, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3) }, shot)
+}
+const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
+
 {
   test('homepage opens with 13 covers, does not load 3D files', async (p) => {
     const urls = []; p.on('request', (r) => urls.push(r.url()))
@@ -123,6 +137,23 @@ const btn = (p, n) => p.getByRole('button', { name: n, exact: true })
     await p.goto(lab + '?stats=1'); await ready(p); await btn(p, 'Pool table').click(); await p.waitForTimeout(300); must(Math.abs((await p.evaluate(() => window.__afterHoursCamera()))[2] + 3.55) < 0.05, 'did not cut')
     await btn(p, 'Shoot').click(); await p.waitForTimeout(300); must((await p.getByText('Shot in play').count()) === 0, 'still rolling')
   }, { reducedMotion: 'reduce' })
+  test('silent clip: starts by itself, the record plays on, rests when out of view', async (p) => {
+    await p.goto(lab + '?view=cabinet&stats=1'); await ready(p); await standIn(p); await btn(p, 'Play').click(); await status(p, 'playing')
+    await btn(p, 'Back').click(); await btn(p, 'Television').click(); await btn(p, 'Skip walk').click(); await p.waitForSelector('[data-walking=false]', { timeout: 20000 })
+    await btn(p, 'Power').click(); await btn(p, 'Previous channel').click(); await p.getByText('Stand-in · Silent').waitFor(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); await p.waitForTimeout(1500)
+    const seen = await screen(p); must(isGreen(seen), `no moving picture on the screen: ${seen}`); must((await p.getByRole('slider', { name: 'Volume' }).count()) === 0, 'volume offered for a silent clip'); must((await p.getByText('Placeholder').count()) === 0, 'labelled as a placeholder')
+    must((await sounding(p)) === 1 && (await p.locator('[data-status=playing]').count()) === 1, 'the record stopped')
+    await btn(p, 'Pause music').waitFor(); await btn(p, 'Pool table').click(); await btn(p, 'Skip walk').click(); await btn(p, 'Television').click(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 })
+    await btn(p, 'Simple view').click(); await p.getByText('Stand-in · Silent').scrollIntoViewIfNeeded(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); must((await sounding(p)) === 1, 'the record stopped in the simple view')
+  })
+  test('silent clip with reduced motion: poster until Play', async (p) => {
+    await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await standIn(p); await btn(p, 'Power').click(); await btn(p, 'Previous channel').click(); await btn(p, 'Play TV').waitFor(); await p.waitForTimeout(700)
+    const still = await screen(p); must(isRed(still), `no poster on the screen: ${still}`); await btn(p, 'Play TV').click(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); await p.waitForTimeout(700); const moving = await screen(p); must(isGreen(moving), `Play did not start it: ${moving}`)
+  }, { reducedMotion: 'reduce' })
+  test('clip whose file is missing: poster and a word about it, in both views', async (p) => {
+    await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await standIn(p, true); await btn(p, 'Power').click(); await btn(p, 'Previous channel').click(); await p.getByText('Stand-in · Unavailable').waitFor({ timeout: 8000 }); await p.waitForTimeout(1500)
+    const still = await screen(p); must(isRed(still), `no poster on the screen: ${still}`); must((await btn(p, 'Play TV').count()) === 0, 'Play offered'); await btn(p, 'Simple view').click(); await p.getByText('Stand-in').scrollIntoViewIfNeeded(); await p.getByText('Stand-in · Unavailable').waitFor({ timeout: 8000 }); return 'the 404 is deliberate'
+  })
 }
 // four rooms at a time: more and Chrome starts to drop graphics contexts
 await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift()); ) await j() }))

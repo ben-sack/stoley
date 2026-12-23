@@ -6,6 +6,35 @@ import { Television } from './player'
 import { cold, initial, tune } from './timeline'
 
 const names = { power: 'switch', channel: 'dial', volume: 'gain' }
+class FakeVideo {
+  muted = false; loop = false; playsInline = false; preload = ''; poster = ''; paused = true; error: unknown = null
+  private url = ''; readonly order: string[] = []; private on = new Map<string, (() => void)[]>()
+  constructor(private log: string[], private refuse?: string) {}
+  get src() { return this.url }
+  set src(v: string) { this.url = v; this.log.push('src'); this.order.push(`src after poster ${this.poster}`) }
+  addEventListener(n: string, f: () => void) { this.on.set(n, [...(this.on.get(n) ?? []), f]) }
+  fire(n: string) { this.on.get(n)?.forEach(f => f()) }
+  async play() {
+    this.log.push('start')
+    if (this.refuse) throw Object.assign(new Error(), { name: this.refuse })
+    this.paused = false; this.fire('playing')
+  }
+  pause() { if (this.paused) return; this.paused = true; this.log.push('rest'); this.fire('pause') }
+  removeAttribute() { this.log.push('clear') }
+  load() {}
+}
+/** A set with one silent clip, standing in for the real ones, on channel 2. */
+function silentSet(refuse?: string) {
+  const calls: string[] = [], touched: string[] = [], made: FakeVideo[] = []
+  const never = (what: string) => () => { touched.push(what); return () => {} }
+  const state: SoundState = { programme: 'record', id: 'annie', status: 'playing', muted: false, effectsMuted: false, error: null }
+  const sound = { get: () => state, subscribe: () => () => {}, unlock: () => {}, effects: { play: () => {}, setMuted: () => {} },
+    tv: { attach: never('attach'), play: never('play'), pause: never('pause'), setVolume: () => {} } } as unknown as SoundOwner
+  const tv = new Television(names, sound, [channels[0], channels[1], { kind: 'clip', title: 'Stand-in', src: '/after-hours/video/stand-in.mp4', poster: '/after-hours/video/stand-in.jpg', clearance: 'test double only', silent: true }],
+    () => { const v = new FakeVideo(calls, refuse); made.push(v); return v as unknown as HTMLVideoElement })
+  return { tv, calls, touched, made, settle: () => new Promise(r => setImmediate(r)) }
+}
+
 function fixture() {
   const calls: string[] = []
   const state: SoundState = { programme: 'record', id: '', status: 'playing', muted: true, effectsMuted: false, error: null }
@@ -149,4 +178,57 @@ test('fast retuning holds a single static field instead of flashing the picture 
   assert.equal(tv.get().frame.snow, 0)
   assert.equal(tv.get().frame.picture, 1)
   assert.deepEqual(calls, ['tv-switch', 'tv-static'])
+})
+
+test('a silent clip loads when chosen, starts muted by itself and leaves the record alone', async () => {
+  const { tv, calls, touched, made, settle } = silentSet()
+  tv.mount(false)
+  tv.toggle(); tv.step(1)
+  assert.equal(made.length, 0)
+  tv.step(1); await settle()
+  assert.equal(made.length, 1)
+  assert.ok(made[0].muted && made[0].loop && made[0].playsInline)
+  assert.deepEqual(made[0].order, ['src after poster /after-hours/video/stand-in.jpg'])
+  assert.equal(tv.clip(), 'playing')
+  tv.pauseClip(); assert.equal(tv.clip(), 'paused')
+  assert.equal(await tv.playClip(), true)
+  tv.toggle(); assert.equal(tv.video, null); assert.equal(tv.clip(), 'none'); assert.ok(made[0].paused)
+  tv.dispose()
+  assert.deepEqual(touched, [])
+  assert.equal(calls.filter(c => c === 'src').length, 1)
+})
+
+test('a refused start keeps the poster and waits for Play; a missing file is unavailable', async () => {
+  const refused = silentSet('NotAllowedError')
+  refused.tv.interrupt({ ...initial, power: true, channel: 2 }); await refused.settle()
+  assert.equal(refused.tv.clip(), 'waiting')
+  refused.tv.setSeen(false); refused.tv.setSeen(true); await refused.settle()
+  assert.equal(refused.calls.filter(c => c === 'start').length, 1)
+  const gone = silentSet('NotSupportedError')
+  gone.tv.interrupt({ ...initial, power: true, channel: 2 }); await gone.settle()
+  assert.equal(gone.tv.clip(), 'unavailable')
+  const late = silentSet()
+  late.tv.interrupt({ ...initial, power: true, channel: 2 }); await late.settle()
+  late.made[0].error = {}; late.made[0].fire('error')
+  assert.equal(late.tv.clip(), 'unavailable')
+  assert.deepEqual([...refused.touched, ...gone.touched, ...late.touched], [])
+})
+
+test('reduced motion holds the poster until Play', async () => {
+  const { tv, calls, made, settle } = silentSet()
+  tv.setReduced(true); tv.interrupt({ ...initial, power: true, channel: 2 }); await settle()
+  assert.equal(tv.clip(), 'waiting'); assert.equal(made[0].preload, 'none'); assert.ok(!calls.includes('start'))
+  assert.equal(await tv.playClip(), true); assert.equal(tv.clip(), 'playing')
+  tv.setReduced(true); assert.equal(tv.clip(), 'playing')
+})
+
+test('nobody looking: nothing loads, a running clip rests and goes on afterwards, unless the visitor stopped it', async () => {
+  const { tv, made, settle } = silentSet()
+  tv.setSeen(false); tv.interrupt({ ...initial, power: true, channel: 2 }); await settle()
+  assert.equal(made.length, 0); assert.equal(tv.clip(), 'idle')
+  tv.setSeen(true); await settle(); assert.equal(tv.clip(), 'playing')
+  tv.setSeen(false); assert.ok(made[0].paused); assert.equal(tv.clip(), 'paused')
+  tv.setSeen(true); await settle(); assert.equal(tv.clip(), 'playing')
+  tv.pauseClip(); tv.setSeen(false); tv.setSeen(true); await settle()
+  assert.equal(tv.clip(), 'paused'); assert.equal(made.length, 1)
 })

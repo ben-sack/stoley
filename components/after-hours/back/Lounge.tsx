@@ -18,7 +18,7 @@ export default function Lounge({ zone, view, reduced, tv }: ZoneViewProps) {
   return (
     <>
       <primitive object={zone.root} />
-      <TvSet tv={tv} position={[0, 0, 0]} screen={screen} knobs={knobs} reduced={reduced} />
+      <TvSet tv={tv} position={[0, 0, 0]} screen={screen} knobs={knobs} reduced={reduced} seen={view === 'lounge'} />
       <Spill tv={tv} />
     </>
   )

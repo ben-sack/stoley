@@ -53,6 +53,7 @@ export default function Experience() {
     const q = new URLSearchParams(window.location.search)
     const quality = q.get('quality')
     setOpts({ stats: q.has('stats'), bare: q.has('bare'), quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
+    if (q.has('stats')) (window as unknown as Record<string, unknown>).__afterHoursStations = tv.stations // tests add a stand-in clip here
     const v = q.get('view'); if (v && v in VIEWS) setView(v as ViewName)
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     const onMq = () => setReduced(mq.matches)
@@ -61,7 +62,7 @@ export default function Experience() {
     else if (hasWebGL2()) setMode('3d')
     else { setMode('simple'); setNotice('This browser can’t show the 3D room, so here is everything on a flat page.') }
     return () => mq.removeEventListener('change', onMq)
-  }, [])
+  }, [tv])
 
   useEffect(() => () => { tv.dispose(); playback.dispose() }, [playback, tv])
   useEffect(() => poolSounds(pool, sound.effects), [pool, sound])
@@ -100,7 +101,7 @@ export default function Experience() {
         <div className="mx-auto mb-4 aspect-[137/236] max-h-[75vh] w-full sm:aspect-[236/137] sm:max-h-none"><FlatPool game={pool} active reduced={reduced} /></div>
         <PoolControls game={pool} />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Television</h2>
-        <TvControls tv={tv} simple />
+        <TvControls tv={tv} simple reduced={reduced} />
       </div>
     </div>
   )
@@ -150,7 +151,7 @@ export default function Experience() {
             ) : view === 'lounge' ? (
               <div className="pointer-events-auto">
                 {zones.lounge === 'loading' && ready && <p role="status" className="mb-3 text-center text-sm text-[#F1E6D2]">Opening the television corner</p>}
-                <TvControls key={String(zones.lounge === 'error')} tv={tv} simple={zones.lounge === 'error'} />
+                <TvControls key={String(zones.lounge === 'error')} tv={tv} simple={zones.lounge === 'error'} reduced={reduced} />
               </div>
             ) : (
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
