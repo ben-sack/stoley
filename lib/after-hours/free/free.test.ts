@@ -138,6 +138,8 @@ test('momentum that a busy machine delivers in fits is still one flick; a new pu
   const w = new Walker(WIDE); w.place(1.2, -7.2, 0, 0); const home = w.pose(true); w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); run(w, 0.5)
   for (let i = 0; i < 70; i++) { const gap = i && i % 9 === 0 ? 0.5 : 1 / 60; run(w, gap); w.wheel(90 * Math.exp(-i / 18) + 1, i ? gap : 1) }
   until(w, () => w.get().mode === 'free'); same(w.pose(true), home, 'walked back')
+  // the same again, so late that strong events come after a gap too
+  w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); run(w, 0.5); for (let i = 0; i < 40; i++) { const gap = i < 4 ? frame : 0.35; run(w, gap); w.wheel(90 * Math.exp(-i / 18) + 1, i ? gap : 2) } until(w, () => w.get().mode === 'free'); same(w.pose(true), home, 'walked back late')
   run(w, 0.3); for (const px of [4, 12, 30, 40, 30]) wheel(w, px, px === 4 ? 0.3 : 1 / 60); run(w, 1); assert.ok(w.pose(true).z > home.z + 0.1, 'a new push does nothing')
 })
 test('a slow scroll lets go too, and two mouse notches do not', () => {
@@ -176,4 +178,39 @@ test('the sway is barely there', () => {
 test('the same walk at 30 and at 120 frames a second', () => {
   const go = (dt: number) => { const w = new Walker(WIDE); w.setKeys({ ahead: 1, side: 1, turn: 0 }); run(w, 2, undefined, dt); return at(w) }
   assert.ok(dist(go(1 / 30), go(1 / 120)) < 0.06)
+})
+
+const calm = FEEL.pointer.calm
+/** The mouse goes from the middle to a place in a few steps, and the rest of the time is spent there. */
+function glance(w: Walker, x: number, y: number, seconds: number, slow = 1) { w.hold(slow); for (let i = 0; i <= 10; i++) { w.point((x * i) / 10, (y * i) / 10); w.step(frame) } run(w, seconds) }
+test('the mouse in the calm middle only shifts the view a little, and nothing drifts', () => {
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0.3, 0); glance(w, calm * 0.9, 0, 1); const a = w.pose(true); assert.ok(a.yaw < 0.3 - 0.02 && a.yaw > 0.3 - FEEL.pointer.shift - 0.001, `${a.yaw}`); run(w, 20); same(w.pose(true), a, 'drifted')
+  for (let i = 10; i >= 0; i--) { w.point((calm * 0.9 * i) / 10, 0); w.step(frame) } run(w, 1); assert.ok(Math.abs(w.pose(true).yaw - 0.3) < 0.005, 'not back in the middle')
+})
+test('towards the edge the view turns, smoothly and faster and faster, all the way round', () => {
+  let last = 0; for (const x of [calm + 0.05, 0.5, 0.7, 0.95]) { const w = new Walker(WIDE); w.place(2.3, 0.5, 0, 0); glance(w, x, 0, 2); const a = w.pose(true).yaw; run(w, 1); const speed = a - w.pose(true).yaw; assert.ok(speed > last, `${speed} at ${x}`); last = speed } assert.ok(Math.abs(last - FEEL.pointer.most) < 0.05, `${last}`)
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0, 0); let yaw = 0, v = 0; w.point(0, 0); for (let i = 0; i < 300; i++) { w.point(Math.min(0.97, i / 20), 0); w.step(frame); const y = w.pose(true).yaw, now = (y - yaw) / frame; assert.ok(Math.abs(now - v) < 0.45, `jerk ${v} to ${now}`); v = now; yaw = y } assert.ok(yaw < -2 * Math.PI, 'not all the way round')
+  const l = new Walker(WIDE); l.place(2.3, 0.5, 0, 0); glance(l, -0.95, 0, 1); assert.ok(l.pose(true).yaw > 1, 'left is left')
+})
+test('up and down is a place: edges look up and down, the middle is level again', () => {
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0, 0); glance(w, 0, -0.95, 1.5); assert.ok(Math.abs(w.pose(true).pitch - FEEL.pointer.up) < 0.03, `${w.pose(true).pitch}`); const a = w.pose(true); run(w, 10); same(w.pose(true), a, 'drifted'); for (let i = 10; i >= -10; i--) { w.point(0, -0.095 * i); w.step(frame) } run(w, 1.5); assert.ok(Math.abs(w.pose(true).pitch + FEEL.pointer.down) < 0.03); for (let i = -10; i <= 0; i++) { w.point(0, -0.095 * i); w.step(frame) } run(w, 1.5); assert.ok(Math.abs(w.pose(true).pitch) < 0.02)
+})
+test('nothing turns before the first move, after the mouse has gone, or with reduced motion; coming back does not jump', () => {
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0, 0); run(w, 3); assert.equal(w.pose(true).yaw, 0); w.point(0.9, 0.9); w.step(frame); const j = w.pose(true); assert.ok(Math.abs(j.yaw) < 0.01 && Math.abs(j.pitch) < 0.02, 'the first move jumped')
+  run(w, 1); w.rest(); run(w, 1.5); const a = w.pose(true); run(w, 5); same(w.pose(true), a, 'went on turning'); w.point(-0.2, -0.9); w.step(frame); assert.ok(Math.abs(w.pose(true).yaw - a.yaw) < 0.02 && Math.abs(w.pose(true).pitch - a.pitch) < 0.03, 'came back with a jump')
+  const r = new Walker(WIDE); r.setReduced(true); r.place(2.3, 0.5, 0, 0); glance(r, 0.95, 0.9, 2); assert.equal(r.pose(true).yaw, 0)
+})
+test('over something to use the turn holds; over something that fills the view it only slows', () => {
+  const w = new Walker(WIDE); w.place(1.2, -6.9, 0, 0); assert.equal(w.shareOver(thing('poster-pinnacle')), FEEL.pointer.over); w.place(1.2, -5.8, -Math.PI / 2, 0); assert.equal(w.shareOver(thing('pool')), FEEL.pointer.overBig)
+  w.place(2.3, 0.5, 0, 0); glance(w, 0.95, 0, 0.5); w.hold(0); run(w, 0.8); const a = w.pose(true); run(w, 3); assert.ok(Math.abs(w.pose(true).yaw - a.yaw) < 0.01, 'still turning')
+})
+test('a drag, using a thing and coming back from it all leave the view at rest until the mouse moves again', () => {
+  const w = new Walker(WIDE); w.place(1.2, -7.2, 0, 0); glance(w, 0.9, 0, 0.3); w.rest(); w.turn(0.4, 0.2); run(w, 1); const a = w.pose(true); run(w, 2); same(w.pose(true), a, 'after a drag')
+  w.place(1.2, -7.2, 0, 0); glance(w, 0.95, 0, 0.1); const home = w.pose(true).yaw; w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); w.point(0.95, 0); w.leave(); until(w, () => w.get().mode === 'free'); const b = w.pose(true); assert.ok(Math.abs(b.yaw - home) < 0.2); run(w, 2); same(w.pose(true), b, 'after a thing')
+})
+test('a mouse on its way to something at the edge does not turn the view away from it', () => {
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0, 0); w.point(0, 0); w.step(frame); for (let i = 1; i <= 24; i++) { w.point(0.85 * (i / 24), 0); w.step(frame) } assert.ok(Math.abs(w.pose(true).yaw) < FEEL.pointer.shift + 0.05, `turned ${w.pose(true).yaw} on the way`)
+})
+test('turning with the mouse steers a walk', () => {
+  const w = new Walker(WIDE); w.place(-0.9, 1.0, 0, 0); w.setKeys({ ahead: 1, side: 0, turn: 0 }); w.point(0, 0); for (let i = 0; i < 90; i++) { w.point(-0.8, 0); w.step(frame); clear(w.pose(true)) } assert.ok(w.pose(true).yaw > 0.8 && w.pose(true).x < -1.1)
 })

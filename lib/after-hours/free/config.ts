@@ -34,7 +34,7 @@ export const FEEL = {
     stepsPerMetre: 1.35,
   },
   look: {
-    /** 1 keeps the spot under the finger or the mouse; above turns a little faster. The room follows the drag, as on a map. */
+    /** Dragging right turns right, dragging up looks up. 1 turns by as much as the drag covers of the picture; above is a little faster. */
     gain: 1.15,
     /** Time constant of following the drag. */
     follow: 0.055,
@@ -44,6 +44,36 @@ export const FEEL = {
     turn: 1.7,
     /** The head turning by itself towards where a click leads. */
     turnTo: 1.9,
+  },
+  /**
+   * Looking by moving the mouse, without pressing: the default with a mouse (?look=follow), off with ?look=drag, on touch and with reduced motion.
+   * Places are from the middle of the window, 0, to its edge, 1.
+   */
+  pointer: {
+    /** Inside this, moving the pointer only shifts the view a little, by at most `shift` at its border. */
+    calm: 0.3,
+    shift: 0.06,
+    /** Beyond it the view turns, faster and faster until `full`: radians per second there, and how gently it begins (1 is straight). */
+    full: 0.94,
+    most: 1.9,
+    curve: 1.8,
+    /** Up and down is a place, not a speed: this far at the top and the bottom edge, and back to where it was in the middle. */
+    up: 32 * deg,
+    down: 42 * deg,
+    /** Time constants of the turn starting or stopping, and of looking up and down. */
+    ease: 0.16,
+    rise: 0.18,
+    /** A mouse on its way somewhere does not turn the view, or what it is heading for would slip away. Halved at this speed (windows' halves per
+     *  second), and back this long after it has slowed down. */
+    swift: 0.7,
+    settle: 0.22,
+    /** Share of the turn that is left while the pointer is on something to use, so that it can be clicked. For things that fill much of the
+     *  view, `big` radians across or more, it only slows down, or nobody could turn away from the pool table. */
+    over: 0,
+    overBig: 0.4,
+    big: 0.85,
+    /** After a drag, a click on a thing or a pause, the pointer has to move this many px before the view follows it again. */
+    wake: 5,
   },
   use: {
     /** Within this distance and angle of the middle of the view, a thing shows its label and Enter uses it. */
@@ -81,8 +111,8 @@ export const FEEL = {
     store: 1,
     /** A flick and its momentum are one gesture until it has been this quiet. The gesture that lets go, or that arrives, does nothing else. */
     quiet: 0.24,
-    /** Late momentum: fading events weaker than a wheel notch still count as the same flick for this long. */
-    tail: 1,
+    /** Late momentum: events weaker than the one before, or weaker than a wheel notch, still count as the same flick for this long. */
+    tail: 1.5,
     notch: 60,
     /** Trackpad pinches arrive as very small wheel steps; two fingers on glass as px between them. */
     pinchWheel: 7,

@@ -5,7 +5,7 @@ Positions: docs/after-hours/plans/layout.json, option "a". Left empty on purpose
   story table  x -2.40 to -1.50, y 3.90 to 4.35, up to 0.42 high"""
 from ..kit import *
 from ..materials import *
-from .room_shell import FAR as Y1, through
+from .room_shell import FAR as Y1, WALL_END, through
 
 GROUP = 'beyond'
 KEEP = {'far_floor_': (0, 0, 1), 'far_ceiling_': (0, 0, -1), 'far_wall': (0, -1, 0), 'far_left': (1, 0, 0),
@@ -13,7 +13,6 @@ KEEP = {'far_floor_': (0, 0, 1), 'far_ceiling_': (0, 0, -1), 'far_wall': (0, -1,
 PREVIEW = dict(hide=('far_left', 'far_ceiling', 'far_right_wall', 'far_beam'), angle=(-18, 14))
 
 X0, X1, Y0 = -3.2, 4.5, 2.22         # inside faces; Y1, the far wall, comes with the ceiling
-WALL_END = 1.305                     # the corner's brick wall stops here
 
 def shell():
     # the wall behind the corner is the corner's; this is only its far side, which nothing else shows
@@ -22,8 +21,8 @@ def shell():
     box('far_left', (.2, Y1 - Y0 + .2, H), (X0 - .1, (Y0 + Y1) / 2, H / 2), PLASTER, 0, scale=3.2, grain='z')
 
 def floor():
-    # boards run on from the corner's floor, whose centre is x 1.1, y .15. The second piece is the strip beside it, behind the brick
-    for n, (x0, x1, y0, y1) in enumerate(((X0 - .1, X1 + .1, ZONE_Y, Y1 + .1), (X0 - .1, -2.6, Y0 - .1, ZONE_Y))):
+    # boards run on from the corner's floor, whose centre is x 1.1, y .15. The second piece is the strip along the brick
+    for n, (x0, x1, y0, y1) in enumerate(((X0 - .1, X1 + .1, ZONE_Y, Y1 + .1), (X0 - .1, WALL_END, Y0 - .1, ZONE_Y))):
         x, y = (x0 + x1) / 2, (y0 + y1) / 2
         box(f'far_floor_{n}', (x1 - x0, y1 - y0, .05), (x, y, -.025), FLOOR, 0, scale=2.0, grain='x', offs=((y - .15) / 2, (x - 1.1) / 2))
 
@@ -35,7 +34,8 @@ def skirting():
     m, t, h = WALNUT_D, .022, .12; mid = (Y0 + Y1) / 2; lx, ly = X1 - X0, Y1 - Y0
     box('far_skirt_near', (WALL_END - X0, t, h), ((WALL_END + X0) / 2, Y0 + t / 2, h / 2), m, .004)
     box('far_skirt_far', (lx, t, h), ((X0 + X1) / 2, Y1 - t / 2, h / 2), m, .004)
-    for n, x in (('left', X0 + t / 2), ('right', X1 - t / 2)): box('far_skirt_' + n, (t, ly - .1, h), (x, mid + .05, h / 2), m, .004, grain='y')
+    box('far_skirt_left', (t, ly - .1, h), (X0 + t / 2, mid + .05, h / 2), m, .004, grain='y')
+    box('far_skirt_right', (t, Y1 - ZONE_Y, h), (X1 - t / 2, (Y1 + ZONE_Y) / 2, h / 2), m, .004, grain='y')     # goes on from the listening room's
 
 def pendant(name, x, y, z, power, angle=140):
     """Dark metal shade on a cord, with its light. bar.py uses it too."""

@@ -4,9 +4,13 @@ from ..materials import *
 
 GROUP = 'shell'
 # Only the side a visitor can see is baked and exported.
-KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'ceiling': (0, 0, -1), 'right_wall': (-1, 0, 0)}
-BOUNCE_ONLY = ('front_wall', 'floor_front')          # behind every camera: they reflect light in the bake and are not exported
+KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'floor_': (0, 0, 1), 'ceiling': (0, 0, -1), 'right_wall': (-1, 0, 0), 'right_wall_front': (-1, 0, 0),
+        'front_wall_': lambda n: n.y > .5 or abs(n.x) > .5 or n.z < -.5}       # its face and the sides of the door opening
 PREVIEW = dict(hide=('front_wall', 'floor_front', 'ceiling', 'right_wall', 'beam_'), angle=(28, 24))
+FRONT = -4.0                                         # inside face of the front wall
+DOOR = (.05, 1.05, 2.13)                             # opening for modules/entrance.py: x from, x to, height
+CASING = (-.04, 1.14)                                # the skirting leaves room for its architrave
+WALL_END = 1.305                                     # the brick wall stops here; behind it the floor belongs to the back room
 
 FAR = 8.9                                           # inside face of the back room's far wall
 
@@ -18,6 +22,7 @@ def through(far):
         a = box('ceiling', (7.4, 10.2, .05), (1.1, 1.0, H + .025), TIMBER, 0, scale=2.0, grain='y', offs=(u, v))
         b = box('right_wall', (.2, 9.6, H), (4.6, 1.0, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s, t))
         for o in (a, b): trim_at(o, ZONE_Y, False)
+        box('right_wall_front', (.2, .4, H), (4.6, FRONT, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s + (FRONT - 1) / 3.2, t))      # the long piece ends at y -3.8
         return
     # the back room is wider and longer: same boards and plaster, carried on from the near halves' centres. The second piece of ceiling is
     # the strip beside the corner's, behind the brick
@@ -34,16 +39,30 @@ def walls():
     left = box('left_wall', (.2, 6.4, H), (-2.5, -.9, H / 2), PLASTER, 0, scale=3.2, grain='z')
     trim_at(left, 2.21, False)                       # or its end would stand 8 cm proud of the brick in the back room
     box('header', (1.5, .22, .42), (2.05, 2.11, H - .21), TIMBER, .006, scale=2.0, grain='z', rot=(0, 0, 0))
-    box('floor', (7.4, 4.3, .05), (1.1, .15, -.025), FLOOR, 0, scale=2.0, grain='x', offs=(0, 0))
-    box('floor_front', (7.4, 1.9, .05), (1.1, -2.95, -.025), FLOOR, 0, scale=2.0, grain='x')
+    # one floor in three pieces with the boards running through: the room, the way through the opening, and the part towards the entrance
+    for n, (x0, x1, y0, y1) in (('floor', (-2.6, 4.8, -2.0, 2.21)), ('floor_way', (WALL_END, 4.8, 2.21, ZONE_Y)), ('floor_front', (-2.6, 4.8, FRONT - .15, -2.0))):
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        box(n, (x1 - x0, y1 - y0, .05), (x, y, -.025), FLOOR, 0, scale=2.0, grain='x', offs=((y - .15) / 2, (x - 1.1) / 2))
 
 def beams():
     for i, y in enumerate((-1.75, -.55, .65, 1.72)):
         box(f'beam_{i}', (7.2, .14, .17), (1.1, y, H - .085), TIMBER, .008, scale=2.0, grain='y')
 
+def front():
+    """The wall behind the arrival camera, with the opening for the entrance. One plaster surface in three pieces."""
+    x0, x1, top = DOOR; u, v = rng.random(), rng.random()
+    for n, (a, b, c, d) in enumerate(((-2.6, x0, 0, H), (x1, 4.8, 0, H), (x0, x1, top, H))):
+        box(f'front_wall_{n}', (b - a, .2, d - c), ((a + b) / 2, FRONT - .1, (c + d) / 2), PLASTER, 0, scale=3.2, grain='z', offs=(u + (a + b) / 6.4, v + (c + d) / 6.4))
+
 def skirting():
     box('skirt_back', (3.68, .022, .12), (-.55, 1.99, .06), WALNUT_D, .004)
     box('skirt_left', (.022, 6.0, .12), (-2.39, -.9, .06), WALNUT_D, .004, grain='y')
+
+def more_skirting():
+    """What only somebody who turns round can see."""
+    box('skirt_left_front', (.022, .12, .12), (-2.39, FRONT + .05, .06), WALNUT_D, .004, grain='y')
+    box('skirt_right', (.022, ZONE_Y - FRONT, .12), (4.489, (ZONE_Y + FRONT) / 2, .06), WALNUT_D, .004, grain='y')
+    for n, (a, b) in enumerate(((-2.4, CASING[0]), (CASING[1], 4.5))): box(f'skirt_front_{n}', (b - a, .022, .12), ((a + b) / 2, FRONT + .011, .06), WALNUT_D, .004)
 
 def rug():
     w, l, t = 2.68, 1.94, .011; nx, ny = 67, 48
@@ -70,7 +89,8 @@ def fill():
 def build():
     with stream(0): walls()
     with stream(20): beams()
-    with stream(40): box('front_wall', (7.4, .2, H), (1.1, -4.1, H / 2), PLASTER, 0, scale=3.2, grain='z')
+    with stream(40): front()
     through(far=False)
     with stream(52): skirting()
+    more_skirting()
     rug(); fill()
