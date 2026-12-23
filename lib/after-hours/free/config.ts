@@ -45,36 +45,6 @@ export const FEEL = {
     /** The head turning by itself towards where a click leads. */
     turnTo: 1.9,
   },
-  /**
-   * Looking by moving the mouse, without pressing: the default with a mouse (?look=follow), off with ?look=drag, on touch and with reduced motion.
-   * Places are from the middle of the window, 0, to its edge, 1.
-   */
-  pointer: {
-    /** Inside this, moving the pointer only shifts the view a little, by at most `shift` at its border. */
-    calm: 0.3,
-    shift: 0.06,
-    /** Beyond it the view turns, faster and faster until `full`: radians per second there, and how gently it begins (1 is straight). */
-    full: 0.94,
-    most: 1.9,
-    curve: 1.8,
-    /** Up and down is a place, not a speed: this far at the top and the bottom edge, and back to where it was in the middle. */
-    up: 32 * deg,
-    down: 42 * deg,
-    /** Time constants of the turn starting or stopping, and of looking up and down. */
-    ease: 0.16,
-    rise: 0.18,
-    /** A mouse on its way somewhere does not turn the view, or what it is heading for would slip away. Halved at this speed (windows' halves per
-     *  second), and back this long after it has slowed down. */
-    swift: 0.7,
-    settle: 0.22,
-    /** Share of the turn that is left while the pointer is on something to use, so that it can be clicked. For things that fill much of the
-     *  view, `big` radians across or more, it only slows down, or nobody could turn away from the pool table. */
-    over: 0,
-    overBig: 0.4,
-    big: 0.85,
-    /** After a drag, a click on a thing or a pause, the pointer has to move this many px before the view follows it again. */
-    wake: 5,
-  },
   use: {
     /** Within this distance and angle of the middle of the view, a thing shows its label and Enter uses it. */
     reach: 2.3,
@@ -86,8 +56,6 @@ export const FEEL = {
     settleMin: 0.75,
     /** Leaving something reached with a button: this far back from it. Something clicked returns you to where you stood. */
     stepBack: 0.9,
-    /** Looking slightly alive while using something: share of the pointer's way from the middle, sideways and up. */
-    alive: [0.05, 0.028] as const,
     /** How much of the space beside its panel a poster (or a book, later) fills, and the lens for it, degrees. */
     fill: 0.86,
     fov: 42,
@@ -133,8 +101,9 @@ export const FEEL = {
     margin: 24,
   },
   click: {
-    /** More movement than this is a drag. */
+    /** More movement than this is a drag, in px. A finger is less steady than a mouse. */
     slop: 6,
+    slopTouch: 12,
   },
   sound: {
     /** The record is at full level this close to it and at its lowest this far away. */
