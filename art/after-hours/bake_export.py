@@ -2,7 +2,7 @@
   Blender -b --factory-startup --python bake_export.py -- <zone> <lightmap px> <samples> [outdir] [pano]
 The other zones listed as its context are in the scene for their light, but are not baked or exported.
 `pano` also renders the reflection panorama, which every zone shares; without it the published one stays.
-Writes <outdir>/<zone>/scene_raw.glb, lm_<group>.npy, scene-data.json, scans.json and, with pano, room.hdr. Then run postprocess.sh <zone>."""
+Writes <outdir>/<zone>/scene_raw.glb, lm_<group>.npy (denoised) and raw_<group>.npy, scene-data.json, scans.json and, with pano, room.hdr. Then run postprocess.sh <zone>."""
 import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scene.kit import *
@@ -107,7 +107,7 @@ for g, o in stat.items():
         n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; tmp.append((m, n))
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, use_clear=True)
-    px = np.empty(RES * RES * 4, np.float32); im.pixels.foreach_get(px); np.save(B + f'lm_{g}.npy', px.reshape(RES, RES, 4)[::-1, :, :3])
+    px = np.empty(RES * RES * 4, np.float32); im.pixels.foreach_get(px); np.save(B + f'raw_{g}.npy', px.reshape(RES, RES, 4)[::-1, :, :3])
     for m, n in tmp: m.node_tree.nodes.remove(n)
     log('baked', g)
 for m, a, b in cut: m.node_tree.links.new(a, b)
@@ -145,3 +145,8 @@ for o in list(bpy.data.objects):
     if o.name.startswith('src_') or (o.type == 'EMPTY' and not o.children): bpy.data.objects.remove(o)
 bpy.ops.export_scene.gltf(filepath=B + 'scene_raw.glb', export_format='GLB', export_yup=True, export_apply=False, export_animations=False, export_image_format='AUTO')
 log('exported', os.path.getsize(B + 'scene_raw.glb') // 1024, 'KB')
+
+# --- the bake is noisy at any affordable sample count: indirect light shows as blotches a few texels wide
+from scene.denoise import denoise
+for g in stat:
+    raw = np.load(B + f'raw_{g}.npy'); np.save(B + f'lm_{g}.npy', denoise(raw, B + 'dn_' + g)); log('denoised', g)

@@ -1,35 +1,49 @@
-"""The sketched space seen through the opening: bench, bottles, one pendant. Placeholder until the floor plan is approved."""
+"""The back room of floor plan A, 7.7 x 6.7 m: its shell, beams, skirting and the pendant over the lounge. pool.py puts the table in it.
+
+Positions: docs/after-hours/plans/layout.json, option "a". Left empty on purpose, for pieces that are still to be modelled:
+  sofa         x -2.95 to -0.95, y 4.75 to 5.65, up to 0.80 high
+  story table  x -2.40 to -1.50, y 3.90 to 4.35, up to 0.42 high"""
 from ..kit import *
 from ..materials import *
-from .room_shell import through
+from .room_shell import FAR as Y1, through
 
 GROUP = 'beyond'
-KEEP = {'floor_far': (0, 0, 1), 'far_wall': (0, -1, 0), 'far_left': (1, 0, 0), 'far_ceiling': (0, 0, -1), 'far_right_wall': (-1, 0, 0)}
-PREVIEW = dict(hide=('far_left', 'far_ceiling', 'far_right_wall'), angle=(-18, 14))
+KEEP = {'far_floor_': (0, 0, 1), 'far_ceiling_': (0, 0, -1), 'far_wall': (0, -1, 0), 'far_left': (1, 0, 0),
+        'far_right_wall': (-1, 0, 0), 'far_near_wall': (0, 1, 0)}
+PREVIEW = dict(hide=('far_left', 'far_ceiling', 'far_right_wall', 'far_beam'), angle=(-18, 14))
+
+X0, X1, Y0 = -3.2, 4.5, 2.22         # inside faces; Y1, the far wall, comes with the ceiling
+WALL_END = 1.305                     # the corner's brick wall stops here
 
 def shell():
-    box('far_wall', (7.4, .2, H), (1.1, 6.0, H / 2), BRICK, 0, scale=1.15, grain='z')
-    box('far_left', (.2, 3.8, H), (.0, 4.1, H / 2), PLASTER, 0, scale=3.2, grain='z')
+    # the wall behind the corner is the corner's; this is only its far side, which nothing else shows
+    box('far_near_wall', (WALL_END - X0 + .1, .02, H), ((WALL_END + X0 - .1) / 2, Y0 - .01, H / 2), BRICK, 0, scale=1.15, grain='z')
+    box('far_wall', (X1 - X0 + .4, .2, H), ((X0 + X1) / 2, Y1 + .1, H / 2), BRICK, 0, scale=1.15, grain='z')
+    box('far_left', (.2, Y1 - Y0 + .2, H), (X0 - .1, (Y0 + Y1) / 2, H / 2), PLASTER, 0, scale=3.2, grain='z')
 
-def bench():
-    box('far_counter', (2.6, .55, 1.02), (2.55, 5.2, .51), WALNUT_D, .01, grain='z')
-    box('far_counter_top', (2.72, .64, .05), (2.55, 5.18, 1.045), WALNUT, .008)
-    box('far_shelf', (2.4, .22, .035), (2.55, 5.78, 1.62), WALNUT, .004)
-    for i in range(13):
-        h = rng.uniform(.2, .31); r = rng.uniform(.03, .042)
-        lathe(f'far_bottle_{i}', [(0, 0), (r, 0), (r, h * .62), (r * .35, h * .78), (r * .35, h), (0, h)], (1.5 + i * .17 + rng.uniform(-.03, .03), 5.78, 1.638),
-              mat(f'glass_{i % 3}', color=[(.10, .035, .010), (.02, .035, .014), (.13, .075, .025)][i % 3], rough=.12), 16)
+def floor():
+    # boards run on from the corner's floor, whose centre is x 1.1, y .15. The second piece is the strip beside it, behind the brick
+    for n, (x0, x1, y0, y1) in enumerate(((X0 - .1, X1 + .1, ZONE_Y, Y1 + .1), (X0 - .1, -2.6, Y0 - .1, ZONE_Y))):
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        box(f'far_floor_{n}', (x1 - x0, y1 - y0, .05), (x, y, -.025), FLOOR, 0, scale=2.0, grain='x', offs=((y - .15) / 2, (x - 1.1) / 2))
 
-def pendant(name, x, y, z):
+def beams():
+    # same section as the corner's. Placed clear of the pool lamp's cords
+    for i, y in enumerate((3.04, 4.36, 5.785, 7.10, 8.36)): box(f'far_beam_{i}', (X1 - X0, .14, .17), ((X0 + X1) / 2, y, H - .085), TIMBER, .008, scale=2.0, grain='y')
+
+def skirting():
+    m, t, h = WALNUT_D, .022, .12; mid = (Y0 + Y1) / 2; lx, ly = X1 - X0, Y1 - Y0
+    box('far_skirt_near', (WALL_END - X0, t, h), ((WALL_END + X0) / 2, Y0 + t / 2, h / 2), m, .004)
+    box('far_skirt_far', (lx, t, h), ((X0 + X1) / 2, Y1 - t / 2, h / 2), m, .004)
+    for n, x in (('left', X0 + t / 2), ('right', X1 - t / 2)): box('far_skirt_' + n, (t, ly - .1, h), (x, mid + .05, h / 2), m, .004, grain='y')
+
+def pendant(name, x, y, z, power, angle=140):
+    """Dark metal shade on a cord, with its light. bar.py uses it too."""
     lathe(name + '_shade', [(.022, .15), (.045, .145), (.06, .10), (.17, .02), (.175, 0), (.168, .004), (.055, .092), (.02, .13)], (x, y, z), STEEL_D, 40)
     lathe(name + '_bulb', [(0, -.005), (.02, .0), (.028, .025), (.02, .05), (0, .07)], (x, y, z), BULB, 16)
     lathe(name + '_cord', [(.003, .14), (.003, H - z)], (x, y, z), RUBBER, 6)
+    light('L_' + name, 'SPOT', (x, y, z + .02), power, .03, WARM, (x, y, 0), angle, .5)
 
 def build():
-    box('floor_far', (7.4, 3.8, .05), (1.1, 4.2, -.025), FLOOR, 0, scale=2.0, grain='x', offs=(0, 4.05 / 2))
-    with stream(44): shell()
-    through(far=True)
-    with stream(60): bench()
-    pendant('pendant_far', 2.25, 4.35, 1.92)
-    light('L_far', 'SPOT', (2.25, 4.35, 1.94), 300, .03, WARM, (2.25, 4.35, 0), 140, .5)
-    light('L_bar', 'POINT', (2.9, 5.45, 1.50), 30, .1)
+    floor(); shell(); through(far=True); beams(); skirting()
+    pendant('pendant_lounge', -1.95, 3.90, 1.75, 420)

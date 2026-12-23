@@ -8,17 +8,32 @@ walnut,P0,materials walnut and walnut_dark,Scanned PBR (tinted),https://polyhave
 rug,P0,material rug,"Photograph of a 16th-century Silk Kashan Carpet, accession via object 446636, on authored mesh",https://www.metmuseum.org/art/collection/search/446636,The Metropolitan Museum of Art,CC0 (Met Open Access; isPublicDomain true),AH_ASSETS/rug_full.jpg,2.68 x 1.94,none,baseline; no fringe geometry
 cabinet,P0,static_hifi,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/cabinet.py cabinet(),1.70 x 0.46 x 0.72,none,baseline
 turntable,P0,turntable,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/turntable.py,0.47 x 0.37,tt_platter; tt_record; tt_tonearm,hero; no dust cover; generic design with no maker's mark
-vinyl-disc,P0,tt_record,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/records.py record(); make_textures.py,0.30 diameter,own pivot,hero
-sleeves,P0,sleeve_<release id>,Authored geometry with repository covers,,Stoley (covers),Existing site artwork; reuse in this room to be confirmed by the artist,public/covers/*.jpg,0.315 square,each sleeve,baseline; covers are 640 px so close-ups are soft
+vinyl-disc,P0,record_<item id> with label_<item id> (7 of each),Authored in Blender; release labels use the site's covers and test labels are drawn in RecordRitual.tsx,,This project; Stoley (covers),Own work; covers cleared by Ben 2026-12-22,art/after-hours/scene/modules/records.py record(); make_textures.py; public/covers/*.jpg,0.3016 diameter; 0.0021 at the label,record_<item id>,hero
+sleeves,P0,sleeve_<release id>,Authored geometry with repository covers,,Stoley (covers),Existing site artwork; reuse cleared by Ben 2026-12-22,public/covers/*.jpg,0.315 x 0.315 x 0.0048 with an opening on the right,each sleeve,baseline; covers are 640 px so close-ups are soft
 speakers,P0,static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/speakers.py,0.40 x 0.33 x 0.74 on 0.20 stands,none,baseline
 amplifier,P1,static_hifi + vu_needle_0/1,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/cabinet.py amp(),0.43 x 0.30 x 0.145,VU needles,baseline
 chair,P0,static_props,Licensed model,https://polyhaven.com/a/mid_century_lounge_chair,Kuutti Siitonen,CC0,AH_ASSETS/models/mid_century_lounge_chair,0.93 wide (scaled 0.92),none,baseline
 side-table,P1,static_props,Licensed model,https://polyhaven.com/a/side_table_tall_01,James Ray Cock,CC0,AH_ASSETS/models/side_table_tall_01,0.55 tall (scaled 0.72),none,baseline
 plant,P1,static_props,Licensed model,https://polyhaven.com/a/potted_plant_02,Rico Cilliers,CC0,AH_ASSETS/models/potted_plant_02,scaled 1.05,none,baseline
 wall-sconce,P1,static_props,Licensed model,https://polyhaven.com/a/industrial_wall_sconce,Ulan Cabanilla,CC0,AH_ASSETS/models/industrial_wall_sconce,0.34 tall,none,baseline
-lamps,P0,static_hifi and static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/lamps.py,0.41 and 1.55 tall,none,baseline; shade has no fabric weave
-glass-and-book,P1,static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/props.py,,none,PLACEHOLDER: tumbler is opaque rather than refractive
-future-room,P1,zone beyond: static_beyond,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/beyond.py,,none,PLACEHOLDER: simple bench bottles and pendant seen through the opening
+lamps,P0,static_hifi and static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/lamps.py,0.41 and 1.55 tall,none,baseline
+glass-and-book,P1,tumbler and static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/props.py,,none,baseline; glass alpha blended and drink opaque
+back-room,P0,zone beyond: static_beyond,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/beyond.py,7.7 x 6.7 x 2.8,none,baseline; places for sofa and story table are empty
+bar,P1,zone bar: static_bar,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/bar.py,counter 2.50 x 0.55 x 1.07,none,PLACEHOLDER: simple counter and bottles; not a destination
+pool-table,P0,static_pool,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py,2.360 x 1.370 x 0.810,none,baseline
+pool-lamp,P0,static_pool,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py,1.39 long; underside at 1.80,none,baseline
+pool-balls,P0,pool_ball_0 to pool_ball_15; coarse copy pool_balls_far,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py; pool_play.py,0.05715 diameter,pool_ball_0 to pool_ball_15,baseline
+pool-cue,P0,pool_cue,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py; pool_play.py,1.47 long,pool_cue,baseline
+pool-textures,P0,"materials pool_cloth, pool_leather, pool_balls, pool_cue",Synthesised,,This project,Own work; numerals drawn by script without a font,art/after-hours/make_pool_textures.py; AH_ASSETS/gen/pool_*.png,cloth tile 0.12; leather tile 0.06,none,baseline
+crt-television,P0,static_tv + tv_screen,Authored in Blender,,This project,Own work; no brand,art/after-hours/scene/modules/tv.py,0.672 x 0.413 x 0.448; tube opening 0.428 x 0.321,tv_knob_power; tv_knob_channel; tv_knob_volume; tv_screen (shown or hidden),baseline
+crt-stand,P0,static_tv,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/tv.py,1.16 x 0.58 x 0.42,none,baseline
+crt-dial-plate,P0,material tv_plate (embedded),Generated image,,This project,Own layout; lettering in Inter (SIL Open Font License) from Blender's font folder,AH_ASSETS/gen/tv_panel.png made by AH_ASSETS/tv/scripts/panel.py,0.132 x 0.244,none,baseline
+tv-test-card,P0,TV screen,synthesised,,This project,Own work,components/after-hours/tv/card.ts,4:3,none,PLACEHOLDER labelled original test pattern
+tv-snow,P0,TV screen,synthesised,,This project,Own work,components/after-hours/tv/picture.ts,4:3,none,PLACEHOLDER labelled procedural static
+sound-effects,P1,public/after-hours/audio/sfx/*.m4a (17),Synthesised,,This project,Own work; no samples,art/after-hours/make_sfx.py,,,baseline; feel by ear still open
+low-table,P1,static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/foreground.py,0.70 across x 0.38 tall,none,baseline; walnut from the shared scan
+candle,P1,candle,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/foreground.py,0.077 across x 0.086 tall,candle_flame,baseline; glass is opaque with a painted glow and its light is baked
+table-books,P1,static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/foreground.py,0.214 x 0.290 x 0.030 and 0.200 x 0.272 x 0.021,none,baseline; no titles or names and the cover pattern is generated by the module
 logo,P1,logo_print,Repository PNG,,Stoley,Existing site asset; confirm reuse,public/logo.png,0.40 wide,none,on the left wall; outside the main views
 test-loop-a,P0,public/after-hours/audio/test-loop-a.m4a,Synthesised from sine and noise,,This project,Own work. NOT Stoley's music,art/after-hours/make_test_loops.py,16.3 s,,labelled fixture
 test-loop-b,P0,public/after-hours/audio/test-loop-b.m4a,Synthesised from sine and noise,,This project,Own work. NOT Stoley's music,art/after-hours/make_test_loops.py,18.5 s,,labelled fixture

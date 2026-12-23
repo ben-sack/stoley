@@ -1,6 +1,6 @@
 import type { PlaybackState } from './playback'
 
-// Types only. The rules are in docs/after-hours/contracts.md, "Sound". Playback in playback.ts will implement SoundOwner.
+// Types only. The rules are in docs/after-hours/contracts.md, "Sound". Playback.soundOwner() in playback.ts implements SoundOwner.
 
 /** Long-form sound. Only one plays at a time. */
 export type Programme = 'record' | 'tv'
@@ -25,4 +25,9 @@ export interface Effects {
 }
 
 export interface SoundState extends PlaybackState { programme: Programme | null; effectsMuted: boolean }
-export interface SoundOwner { tv: TvSound; effects: Effects; get: () => SoundState; subscribe: (fn: () => void) => () => void }
+export interface SoundOwner {
+  /** Call from the visitor's own gesture when they switch something on that makes sound, before playing it. Never on a view change, a seek or
+   *  a switch-off. Play does this by itself. */
+  unlock: () => void
+  tv: TvSound; effects: Effects; get: () => SoundState; subscribe: (fn: () => void) => () => void
+}

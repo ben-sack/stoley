@@ -15,7 +15,6 @@ type Props = {
   knobs: Record<Control, Object3D>
   children?: ReactNode
   reduced: boolean
-  stats?: boolean
 }
 const controls: Control[] = ['power', 'channel', 'volume']
 
@@ -23,19 +22,12 @@ const controls: Control[] = ['power', 'channel', 'volume']
  * Front is +Z. The screen owns the full UV square and sits just above the dark glass.
  * The knob origins are at the face centres. Their local +Z is the rotation axis.
  */
-export function TvSet({ tv, position, screen, knobs, children, reduced, stats }: Props) {
+export function TvSet({ tv, position, screen, knobs, children, reduced }: Props) {
   const { power, channel, volume } = knobs
   useLayoutEffect(() => tv.mount(false), [tv])
   useLayoutEffect(() => {
     tv.setReduced(reduced)
   }, [reduced, tv])
-  useLayoutEffect(() => {
-    const debug = window as Window & { __afterHoursTimeline?: unknown }
-    if (stats) debug.__afterHoursTimeline = tv
-    return () => {
-      if (debug.__afterHoursTimeline === tv) delete debug.__afterHoursTimeline
-    }
-  }, [tv, stats])
 
   useLayoutEffect(() => {
     const tube = picture(tv)

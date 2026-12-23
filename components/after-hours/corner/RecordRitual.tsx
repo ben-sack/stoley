@@ -72,7 +72,7 @@ function skipControl(root: HTMLElement, player: RitualPlayer) {
   return () => { off(); skip.remove(); window.removeEventListener('keydown', key) }
 }
 
-export default function RecordRitual({ zone, state, playback, view, reduced, onSelect }: ZoneViewProps) {
+export default function RecordRitual({ zone, state, playback, sound, view, reduced, onSelect }: ZoneViewProps) {
   const canvas = useThree((s) => s.gl.domElement)
   const { player, platter, spindle, targets } = useMemo(() => {
     const platter = zone.node('tt_platter')
@@ -103,14 +103,16 @@ export default function RecordRitual({ zone, state, playback, view, reduced, onS
     }
     write()
     const off = player.subscribe(write)
+    player.onCue = ({ id, gain }) => sound.effects.play(id, { gain })
     return () => {
+      player.onCue = null
       player.skip()
       off()
       remove?.()
       unbind()
       if (debug.__afterHoursTimeline === player) delete debug.__afterHoursTimeline
     }
-  }, [canvas, player, zone, targets])
+  }, [canvas, player, zone, targets, sound])
 
   useLayoutEffect(() => {
     player.setReduced(reduced)
@@ -125,5 +127,5 @@ export default function RecordRitual({ zone, state, playback, view, reduced, onS
     player.advance(dt, platter.rotation.y)
   }, -1)
 
-  return view === 'overview' ? null : <>{SLEEVE_IDS.map((id, i) => <Target key={id} name={`sleeve_${id}`} position={[-0.5 + (i - 2) * 0.345, 1.37, -1.93]} size={[0.33, 0.36, 0.08]} onPick={() => onSelect(id)} />)}</>
+  return view !== 'cabinet' && view !== 'deck' ? null : <>{SLEEVE_IDS.map((id, i) => <Target key={id} name={`sleeve_${id}`} position={[-0.5 + (i - 2) * 0.345, 1.37, -1.93]} size={[0.33, 0.36, 0.08]} onPick={() => onSelect(id)} />)}</>
 }

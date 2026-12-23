@@ -1,5 +1,6 @@
 import type { Beat, BuildTimeline, Frame, GripTarget, Hand, Timeline } from '../timeline'
 import { disc, incoming, jacket, outgoing, restingNodes, sleeved } from './paths'
+import { cues } from './sounds'
 
 export type Name = 'sleeve-out' | 'record-out' | 'old-record-off' | 'old-record-home' | 'record-down' | 'sleeve-home'
 type Travel = { id: string; p: number }
@@ -34,14 +35,15 @@ function hold(id: string): GripTarget {
   return { node: jacket(id), hand: 'left', pose: 'pinch-edge', position: [-0.155, 0.18, 0], rotation: [0.5, -0.5, -0.5, 0.5] }
 }
 
-interface Step extends Beat<Name> { sample: (progress: number) => Motion }
+interface Travelling { sleeved: boolean; back: boolean; fresh: boolean }
+interface Step extends Beat<Name> { sample: (progress: number) => Motion; travel: Travelling }
 
 export function buildRitual(from: Frame<Name>, goal: string): Omit<Timeline<Name>, 'at'> & { at: (time: number) => RitualFrame } {
   const steps: Step[] = []
   let cursor = (from as RitualFrame).motion
   let duration = 0
-  const add = (name: Name, seconds: number, grips: GripTarget[], sample: Step['sample']) => {
-    steps.push({ name, start: duration, duration: seconds, grips, sample })
+  const add = (name: Name, seconds: number, grips: GripTarget[], travel: Travelling, sample: Step['sample']) => {
+    steps.push({ name, start: duration, duration: seconds, grips, travel, sample })
     duration += seconds
     cursor = sample(1)
   }
@@ -51,7 +53,7 @@ export function buildRitual(from: Frame<Name>, goal: string): Omit<Timeline<Name
     const before = cursor
     const grip = name === 'sleeve-out' || name === 'sleeve-home' ? [hold(id)]
       : name === 'record-down' || !sleeved(id) ? [rim(id, 'left'), rim(id, 'right')] : [hold(id), rim(id, 'right')]
-    add(name, seconds, grip, (t) => ({ ...before, take: { id, p: start + t * (end - start) } }))
+    add(name, seconds, grip, { sleeved: sleeved(id), back: end < start, fresh: start === Math.floor(start) }, (t) => ({ ...before, take: { id, p: start + t * (end - start) } }))
   }
 
   function lift(end: number, seconds: number) {
@@ -59,7 +61,7 @@ export function buildRitual(from: Frame<Name>, goal: string): Omit<Timeline<Name
     const id = before.source!
     const left = sleeved(id) ? hold(id) : rim(id, 'left')
     add(end === 1 ? 'old-record-off' : 'old-record-home', seconds, [left, rim(id, 'right')],
-      (t) => ({ ...before, lift: before.lift + t * (end - before.lift) }))
+      { sleeved: sleeved(id), back: false, fresh: before.lift === Math.floor(before.lift) }, (t) => ({ ...before, lift: before.lift + t * (end - before.lift) }))
   }
 
   // Clear only occupied paths. A partly lifted disc finishes filing before
@@ -100,7 +102,8 @@ export function buildRitual(from: Frame<Name>, goal: string): Omit<Timeline<Name
   const endYaw = cursor.source === goal ? cursor.yaw : 0
   const scale = Math.max(1, duration / 4)
   duration /= scale
-  const beats = steps.map(({ name, start, duration, grips }) => ({ name, start: start / scale, duration: duration / scale, grips }))
+  const beats = steps.map(({ name, start, duration, grips, travel }) => ({ name, start: start / scale, duration: duration / scale, grips,
+    sounds: cues(name, { ...travel, seconds: duration / scale }) }))
   function at(seconds: number): RitualFrame {
     const time = Math.max(0, Math.min(duration, seconds))
     const index = beats.findIndex((b, i) => i === beats.length - 1 || time < beats[i + 1].start)

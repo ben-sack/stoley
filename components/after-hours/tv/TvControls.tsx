@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { Television } from '../../../lib/after-hours/tv/player'
 import { testCard } from './card'
+import styles from './tv.module.css'
 
 /** Native controls are shared by the room overlay and the standalone, WebGL-free view. */
 export function TvControls({ tv, simple = false }: { tv: Television; simple?: boolean }) {
@@ -10,7 +11,6 @@ export function TvControls({ tv, simple = false }: { tv: Television; simple?: bo
   const sound = useSyncExternalStore(tv.sound.subscribe, tv.sound.get, tv.sound.get)
   const playing = sound.programme === 'tv' && (sound.status === 'playing' || sound.status === 'loading')
   const station = tv.stations[channel]
-  const button = { minHeight: 44, minWidth: 44 }
   const outlet = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!simple) return
@@ -43,27 +43,27 @@ export function TvControls({ tv, simple = false }: { tv: Television; simple?: bo
   }, [tv, simple, power, station])
 
   return (
-    <section aria-label="Television">
-      {simple && <div ref={outlet} style={{ background: '#0a1012', width: '100%', maxWidth: 512, aspectRatio: '4/3', margin: 'auto' }} />}
-      <div aria-live="polite">
+    <section aria-label="Television" className={styles.controls}>
+      {simple && <div ref={outlet} className={styles.screen} />}
+      <div aria-live="polite" className={styles.status}>
         {power ? `CH ${String(channel + 1).padStart(2, '0')} · ${station.title}` : 'TV off'}
         {power && station.kind !== 'clip' && ' · Placeholder / Not Stoley’s'}
         {power && station.kind === 'clip' && sound.programme === 'tv' && sound.error}
       </div>
       <div onKeyDown={event => {
         if (event.repeat && event.target instanceof HTMLButtonElement) event.preventDefault()
-      }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" style={button} aria-pressed={power} onClick={tv.toggle}>Power</button>
-        <button type="button" style={button} aria-label="Previous channel" onClick={() => tv.step(-1)}>CH −</button>
-        <button type="button" style={button} aria-label="Next channel" onClick={() => tv.step(1)}>CH +</button>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      }} className={styles.row}>
+        <button type="button" aria-pressed={power} onClick={tv.toggle}>Power</button>
+        <button type="button" aria-label="Previous channel" onClick={() => tv.step(-1)}>CH −</button>
+        <button type="button" aria-label="Next channel" onClick={() => tv.step(1)}>CH +</button>
+        <label>
           Volume
-          <input type="range" style={{ height: 44 }} value={Math.round(volume * 100)} min={0} max={100}
+          <input type="range" value={Math.round(volume * 100)} min={0} max={100}
             onChange={e => tv.volume(e.currentTarget.valueAsNumber / 100)} />
           <output>{Math.round(volume * 100)}%</output>
         </label>
         {power && station.kind === 'clip' &&
-          <button type="button" style={button} onClick={() => playing ? tv.sound.tv.pause() : void tv.playClip()}>
+          <button type="button" onClick={() => playing ? tv.sound.tv.pause() : void tv.playClip()}>
             {playing ? 'Pause TV' : 'Play TV'}
           </button>}
       </div>

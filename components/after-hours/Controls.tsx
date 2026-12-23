@@ -1,6 +1,7 @@
 'use client'
 import Image from 'next/image'
 import { ITEMS, getItem } from '@/lib/after-hours/content'
+import type { ViewName } from '@/lib/after-hours/scene-manifest'
 import type { Playback, PlaybackState } from '@/lib/after-hours/playback'
 
 const STATUS: Record<PlaybackState['status'], string> = {
@@ -49,5 +50,27 @@ export function RecordSelector({ state, onSelect, large = false }: { state: Play
       ))}
     </ul>
   )
+}
+
+const PLACES: { view: ViewName; label: string }[] = [
+  { view: 'cabinet', label: 'Go to the records' }, { view: 'pool', label: 'Pool table' }, { view: 'lounge', label: 'Television' },
+]
+/** Where to go. The way to the back room is out of the picture on a phone, so this is the only way to find it there. */
+export function ZoneMenu({ view, onView }: { view: ViewName; onView: (v: ViewName) => void }) {
+  return (
+    <nav aria-label="Places in the room" className="flex flex-wrap gap-2">
+      {PLACES.filter((p) => p.view !== view).map((p) => <button key={p.view} type="button" className={`${btn} ${view === 'overview' && p.view === 'cabinet' ? 'bg-[#C0A17A]/25' : 'bg-black/50'}`} onClick={() => onView(p.view)}>{p.label}</button>)}
+    </nav>
+  )
+}
+
+/** Separate from the music's mute, in both directions. */
+export function EffectsMute({ muted, onMute }: { muted: boolean; onMute: (muted: boolean) => void }) {
+  return <button type="button" className={`${btn} bg-black/50`} aria-pressed={!muted} onClick={() => onMute(!muted)}>{muted ? 'Effects off' : 'Effects on'}</button>
+}
+
+/** For places where the player itself is not shown. */
+export function MusicSwitch({ state, playback }: { state: PlaybackState; playback: Playback }) {
+  return <button type="button" className={`${btn} bg-black/50`} onClick={playback.toggle}>{state.status === 'playing' ? 'Pause music' : 'Play music'}</button>
 }
 export { btn }

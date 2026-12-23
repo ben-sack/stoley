@@ -1,4 +1,4 @@
-"""CRT television and its low walnut stand. Built at the origin until the floor plan is chosen: stand top at z STAND_H, front -Y.
+"""CRT television and its low walnut stand. Built at the origin with its front to -Y and the stand top at z STAND_H; zones.py places it.
 Our own design and no brand. Poly Haven's two sets were compared and not used: AH_ASSETS/tv/comparison.md.
 
 For components/after-hours/tv/TvSet.tsx:
@@ -27,7 +27,7 @@ SPILL = dict(x=(-.33, .17), y=(-STAND_D / 2 + .01, FRONT - .005), z=STAND_H)
 
 PLATE = (.132, .244)                                   # printed plate: tv/scripts/panel.py draws it from the same numbers
 DIALS = {'channel': .046, 'volume': .124, 'power': .202}   # dial centre below the plate's top edge
-PANEL = C + 'tv/gen/tv_panel.png'
+PANEL = C + 'gen/tv_panel.png'
 
 OPEN_W, OPEN_H = .428, .321                            # what you see of the tube
 TX = -.078                                             # tube centre from cabinet centre

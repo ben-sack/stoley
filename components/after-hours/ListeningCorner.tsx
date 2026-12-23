@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ZoneViewProps } from '@/lib/after-hours/zones/types'
 import RecordRitual from './corner/RecordRitual'
 import Turntable from './corner/Turntable'
+import Candle from './corner/Candle'
 import Meters from './corner/Meters'
 import LightRig from './corner/LightRig'
 import { Target } from './corner/Target'
@@ -17,6 +18,7 @@ export default function ListeningCorner(p: ZoneViewProps) {
       <RecordRitual {...p} />
       <Turntable {...p} />
       <Meters {...p} />
+      <Candle {...p} />
       {p.view === 'overview' && <Target position={[-0.5, 0.95, -1.75]} size={[2.9, 1.5, 0.5]} onPick={() => p.onView('cabinet')} />}
     </>
   )

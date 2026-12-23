@@ -8,12 +8,24 @@ KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'ce
 BOUNCE_ONLY = ('front_wall', 'floor_front')          # behind every camera: they reflect light in the bake and are not exported
 PREVIEW = dict(hide=('front_wall', 'floor_front', 'ceiling', 'right_wall', 'beam_'), angle=(28, 24))
 
+FAR = 8.9                                           # inside face of the back room's far wall
+
 def through(far):
     """The ceiling and right wall run through both zones. Each zone builds them and keeps its own side of ZONE_Y."""
-    p = 'far_' if far else ''
-    with stream(16): a = box(p + 'ceiling', (7.4, 10.2, .05), (1.1, 1.0, H + .025), TIMBER, 0, scale=2.0, grain='y')
-    with stream(36): b = box(p + 'right_wall', (.2, 9.6, H), (4.6, 1.0, H / 2), PLASTER, 0, scale=3.2, grain='z')
-    for o in (a, b): trim_at(o, ZONE_Y, far)
+    with stream(16): u, v = rng.random(), rng.random()
+    with stream(36): s, t = rng.random(), rng.random()
+    if not far:
+        a = box('ceiling', (7.4, 10.2, .05), (1.1, 1.0, H + .025), TIMBER, 0, scale=2.0, grain='y', offs=(u, v))
+        b = box('right_wall', (.2, 9.6, H), (4.6, 1.0, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s, t))
+        for o in (a, b): trim_at(o, ZONE_Y, False)
+        return
+    # the back room is wider and longer: same boards and plaster, carried on from the near halves' centres. The second piece of ceiling is
+    # the strip beside the corner's, behind the brick
+    for n, (x0, x1, y0, y1) in enumerate(((-3.3, 4.6, ZONE_Y, FAR + .1), (-3.3, -2.6, 2.12, ZONE_Y))):
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        box(f'far_ceiling_{n}', (x1 - x0, y1 - y0, .05), (x, y, H + .025), TIMBER, 0, scale=2.0, grain='y', offs=(u + (x - 1.1) / 2, v + (y - 1) / 2))
+    y = (ZONE_Y + FAR) / 2
+    box('far_right_wall', (.2, FAR - ZONE_Y, H), (4.6, y, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s + (y - 1) / 3.2, t))
 
 def walls():
     # Nominal corner 4.8 x 4.0 x 2.8. The back wall stops at x=1.30; `beyond` starts behind it.

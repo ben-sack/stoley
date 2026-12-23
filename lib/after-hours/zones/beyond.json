@@ -3,47 +3,81 @@
   "cameras": {},
   "lights": [
     {
-      "name": "L_bar",
-      "type": "point",
-      "position": [
-        2.9,
-        1.5,
-        -5.45
-      ],
-      "color": [
-        1.0,
-        0.64,
-        0.345
-      ],
-      "intensity": 2.387
-    },
-    {
-      "name": "L_far",
+      "name": "L_pendant_lounge",
       "type": "spot",
       "position": [
-        2.25,
-        1.94,
-        -4.35
+        -1.95,
+        1.77,
+        -3.9
       ],
       "color": [
         1.0,
         0.64,
         0.345
       ],
-      "intensity": 23.873,
+      "intensity": 33.423,
       "target": [
-        2.25,
-        0.94,
-        -4.35
+        -1.95,
+        0.77,
+        -3.9
       ],
       "angle": 1.2217,
       "penumbra": 0.5
+    },
+    {
+      "name": "L_pool_a",
+      "type": "point",
+      "position": [
+        2.375,
+        1.866,
+        -5.225
+      ],
+      "color": [
+        1.0,
+        0.74,
+        0.5
+      ],
+      "intensity": 3.581
+    },
+    {
+      "name": "L_pool_b",
+      "type": "point",
+      "position": [
+        2.375,
+        1.866,
+        -5.785
+      ],
+      "color": [
+        1.0,
+        0.74,
+        0.5
+      ],
+      "intensity": 3.581
+    },
+    {
+      "name": "L_pool_c",
+      "type": "point",
+      "position": [
+        2.375,
+        1.866,
+        -6.345
+      ],
+      "color": [
+        1.0,
+        0.74,
+        0.5
+      ],
+      "intensity": 3.581
     }
   ],
   "lightmaps": {
     "beyond": {
       "path": "/after-hours/zones/beyond/lightmap-beyond.webp",
-      "scale": 1.923
+      "scale": 3.0
+    },
+    "pool": {
+      "path": "/after-hours/zones/beyond/lightmap-pool.webp",
+      "scale": 2.5
     }
   },
   "model": "/after-hours/zones/beyond/model.glb"
