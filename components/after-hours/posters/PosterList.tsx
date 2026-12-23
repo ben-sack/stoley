@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { POSTERS, POSTER_IDS, type PosterId } from '@/lib/after-hours/posters/content'
-import { PosterBody } from './PosterBody'
+import { Dates, PosterBody } from './PosterBody'
 import s from './posters.module.css'
 
 // Stoley's own first, the two old pieces last.
@@ -24,7 +24,7 @@ export function PosterList() {
             </h3>
             <div id={`poster-more-${id}`} hidden={!on} className={s.more}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {on && <><img className={s.sheet} src={p.poster.src} width={p.poster.width} height={p.poster.height} alt={p.poster.alt} /><div className={s.words}><PosterBody poster={p} /></div></>}
+              {on && <><img className={s.sheet} src={p.poster.src} width={p.poster.width} height={p.poster.height} alt={p.poster.alt} /><div className={s.words}><Dates poster={p} /><PosterBody poster={p} /></div></>}
             </div>
           </li>
         )

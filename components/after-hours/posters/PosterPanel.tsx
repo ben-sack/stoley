@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import { POSTERS, type PosterId } from '@/lib/after-hours/posters/content'
-import { PosterBody } from './PosterBody'
+import { Dates, PosterBody } from './PosterBody'
 import s from './posters.module.css'
 
 /**
@@ -34,6 +34,7 @@ export default function PosterPanel({ id, onClose }: { id: PosterId; onClose: ()
         <div>
           <h2 id={`poster-${id}`} ref={title} tabIndex={-1} className={s.title}>{p.title}</h2>
           <p className={s.place}>{p.place}</p>
+          <Dates poster={p} />
         </div>
         <button type="button" className={s.close} onClick={onClose} aria-label="Close and go back to the wall">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" /></svg>

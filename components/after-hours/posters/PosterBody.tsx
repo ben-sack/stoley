@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Clip, Photo, Poster } from '@/lib/after-hours/posters/content'
+import type { Clip, Line, Photo, Poster } from '@/lib/after-hours/posters/content'
 import s from './posters.module.css'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData
@@ -55,6 +55,10 @@ function Viewer({ media, at, onAt, onClose }: { media: (Clip | Photo)[]; at: num
   )
 }
 
+const Words = ({ line }: { line: Line }) => typeof line === 'string' ? <>{line}</> : <span className={s.toCome}>{line.toCome}</span>
+
+export const Dates = ({ poster: p }: { poster: Poster }) => <>{p.dates?.map((d, i) => <p key={i} className={s.date}><Words line={d} /></p>)}</>
+
 /** The text, pictures, clips, links and credits of one poster. The same in the room and in the simple view. */
 export function PosterBody({ poster: p }: { poster: Poster }) {
   const [large, setLarge] = useState<number | null>(null)
@@ -65,9 +69,9 @@ export function PosterBody({ poster: p }: { poster: Poster }) {
       {p.media.length > 0 && (
         <ul className={s.media} aria-label="Photos and clips">
           {p.media.map((m, i) => {
-            const shape = m.width / m.height
+            const shape = m.width / m.height // one on its own fills the width; a tall one loses a little at the top and bottom, and is whole when enlarged
             return (
-              <li key={m.src} className={s.tile} style={{ flexGrow: shape, flexBasis: `calc(var(--row) * ${shape})`, aspectRatio: shape, ...(p.media.length === 1 && shape < 1 && { maxWidth: '17rem' }) }}>
+              <li key={m.src} className={s.tile} style={{ flexGrow: shape * 10, flexBasis: `calc(var(--row) * ${shape})`, aspectRatio: p.media.length === 1 ? Math.max(shape, 0.8) : shape }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {m.kind === 'clip' ? <Loop clip={m} held={large !== null} /> : <img className={s.fill} src={m.thumb} width={m.width} height={m.height} alt={m.alt} loading="lazy" decoding="async" />}
                 <button type="button" className={s.open} onClick={() => setLarge(i)} aria-label={`Enlarge ${m.kind === 'clip' ? 'the clip' : 'the photo'}: ${m.alt}`} />
@@ -81,7 +85,7 @@ export function PosterBody({ poster: p }: { poster: Poster }) {
           {p.links.map((l) => <li key={l.href}><a className={s.btn} href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<span className={s.hidden}> (new tab)</span></a></li>)}
         </ul>
       )}
-      <ul className={s.credits} aria-label="Credits">{p.credits.map((c) => <li key={c}>{c}</li>)}</ul>
+      {p.credits.length > 0 && <ul className={s.credits} aria-label="Credits">{p.credits.map((c, i) => <li key={i}><Words line={c} /></li>)}</ul>}
       {large !== null && <Viewer media={p.media} at={large} onAt={setLarge} onClose={close} />}
     </>
   )
