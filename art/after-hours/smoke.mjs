@@ -124,6 +124,13 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     await p.waitForFunction(() => window.__afterHoursZones.states().lounge === 'ready')
     await btn(p, 'Television').click(); await p.waitForTimeout(900); await btn(p, 'Back').click(); await p.waitForSelector('[data-walking=false]', { timeout: 15000 }); must((await at())[2] > 2.8, `not back at the start: ${await at()}`)
   })
+  test('Skip walk is there on the way back to the records too, and has the focus', async (p) => {
+    for (const from of ['pool', 'lounge']) {
+      await p.goto(lab + '?view=' + from); await ready(p); await btn(p, 'Go to the records').focus(); await p.keyboard.press('Enter')
+      await btn(p, 'Skip walk').waitFor({ timeout: 1500 }); must(await p.evaluate(() => document.activeElement?.textContent === 'Skip walk'), 'the focus is nowhere')
+      await p.keyboard.press('Enter'); await p.waitForSelector('[data-walking=false][data-view=cabinet]', { timeout: 1500 }); must(!(await btn(p, 'Skip walk').count()), 'still offered after arriving')
+    }
+  })
   test('television: dials in the room and buttons move the same set', async (p) => {
     await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await p.getByText('TV off').waitFor()
     const knob = await p.evaluate(() => window.__afterHoursPoint('tv_knob_power')); await p.mouse.click(...knob); await p.getByText(/CH 01/).waitFor({ timeout: 4000 })

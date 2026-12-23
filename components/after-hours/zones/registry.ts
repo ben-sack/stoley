@@ -37,12 +37,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   // Seen through the opening from the overview, so they are part of the first view even though the corner works without them.
   beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
   // The bottles over the posters: all that the arrival camera sees of the bar
-  shelf: { id: 'shelf', data: shelfData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
-  bar: { id: 'bar', data: barData as unknown as ZoneData, behindWall: true, loadOn: ['pool', 'lounge'], next: true, blend: ['bar_clear'], View: Bar },
-  posters: { id: 'posters', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
+  shelf: { id: 'shelf', within: 'beyond', data: shelfData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
+  bar: { id: 'bar', within: 'beyond', data: barData as unknown as ZoneData, behindWall: true, loadOn: ['pool', 'lounge'], next: true, blend: ['bar_clear'], View: Bar },
+  posters: { id: 'posters', within: 'beyond', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
-  lounge: { id: 'lounge', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
-  pool: { id: 'pool', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
+  lounge: { id: 'lounge', within: 'beyond', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
+  pool: { id: 'pool', within: 'beyond', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
 }
 /** The zone a view cannot do without. The camera waits in the opening until it is there. */
 export const NEEDS: Partial<Record<string, ZoneId>> = { lounge: 'lounge' }

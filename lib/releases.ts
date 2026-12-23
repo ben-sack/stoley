@@ -7,8 +7,8 @@ export const ARTIST_LINKS = {
 }
 
 export const releases: Release[] = [
-  { id: 'seeking-pleasure', title: 'Seeking Pleasure',  label: 'Independent',             year: '2025', type: 'Single', cover: '/covers/seeking-pleasure.jpg',  rotation: -4  },
-  { id: 'annie', title: 'Annie',             label: 'Independent',             year: '2024', type: 'Single', cover: '/covers/annie.jpg',              rotation: 3   },
+  { id: 'seeking-pleasure', title: 'Seeking Pleasure',  label: "Insomniac's In / Rotation", year: '2025', type: 'Single', cover: '/covers/seeking-pleasure.jpg',  rotation: -4  },
+  { id: 'annie', title: 'Annie',             label: 'ClubView Records',        year: '2024', type: 'Single', cover: '/covers/annie.jpg',              rotation: 3   },
   { id: 'push-that', title: 'Push That',         label: 'Catch & Release Records', year: '2024', type: 'Single', cover: '/covers/push-that.jpg',          rotation: -2  },
   { id: 'brrr', title: 'Brrr',              label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/brrr.jpg',               rotation: 5   },
   { id: 'kilimanjaro', title: 'Kilimanjaro',       label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/kilimanjaro.jpg',        rotation: -6  },

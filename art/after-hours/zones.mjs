@@ -68,6 +68,30 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     await p.evaluate(() => window.__afterHoursFree.place(0.2, -4.6, 0.6, -0.1)); const op = () => p.evaluate(() => window.__afterHoursOpacity('static_bar')); must((await op()) === null, 'the bar is there already'); arrive()
     const seen = []; const t = Date.now(); while (Date.now() - t < 20000) { const o = await op(); if (o !== null) seen.push(o); if (o === 1) break; await p.waitForTimeout(25) } must(seen.at(-1) === 1 && seen.some((v) => v > 0 && v < 1), `opacity went ${seen.slice(0, 12)}`)
   })
+  const never = () => {} // a request nobody answers
+  test('the corner fails while one of its pictures stalls: simple view with a message, at once', async (p) => {
+    await p.route('**/zones/corner/lightmap-shell.webp', never); await p.route('**/zones/corner/model.glb', (r) => r.abort())
+    await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 15000 }); await p.getByRole('heading', { name: 'Records' }).waitFor()
+  })
+  test('the corner stalls: simple view with a message, not endless loading', async (p) => {
+    await p.route('**/zones/corner/model.glb', never); await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 60000 })
+  })
+  test('the reflection picture stalls: simple view with a message', async (p) => {
+    await p.route('**/*.hdr', never); await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 60000 })
+  })
+  test('the back room fails: nothing of it hangs in the air, and pool and television are the flat ones', async (p) => {
+    await p.route('**/zones/beyond/model.glb', (r) => r.abort()); await p.goto(lab + '?stats=1&view=pool'); await ready(p); await p.getByLabel('Pool table from above').waitFor({ timeout: 8000 })
+    await p.waitForTimeout(1500); const s = await states(p); for (const z of ['pool', 'lounge', 'bar', 'shelf', 'posters']) must(s[z] !== 'ready', `${z} is drawn without its room`)
+    await p.getByRole('button', { name: 'Shoot', exact: true }).click(); await p.getByText('Shot in play').waitFor(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
+    await p.getByRole('button', { name: 'Television', exact: true }).click(); await p.getByRole('button', { name: 'Skip walk', exact: true }).click().catch(() => {}); await p.locator('section[aria-label=Television] > div').first().waitFor(); must(await p.evaluate(() => !!document.querySelector('section[aria-label=Television] [class*=screen]')), 'no flat television')
+  })
+  test('the balls are slow: Shoot says so and waits, then works', async (p) => {
+    let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/pool/model.glb', async (r) => { await held; await r.continue() })
+    await p.goto(lab + '?stats=1'); await ready(p); await p.getByRole('button', { name: 'Pool table', exact: true }).click(); await p.getByRole('button', { name: 'Skip walk', exact: true }).click(); const shoot = p.getByRole('button', { name: 'Shoot', exact: true }); await shoot.waitFor()
+    must((await shoot.getAttribute('aria-disabled')) === 'true', 'Shoot offered without balls'); must(await p.getByText('Setting up the balls').isVisible(), 'no word about the wait'); must(await p.getByLabel(/^Power/).isDisabled(), 'the sliders work without balls')
+    await shoot.click({ force: true }); must(!(await p.getByText('Shot in play').count()), 'a shot nobody can finish'); arrive()
+    await p.waitForFunction(() => window.__afterHoursZones.states().pool === 'ready', null, { timeout: 30000 }); await p.getByText('Tap the table to aim').waitFor(); await shoot.click(); await p.getByText('Shot in play').waitFor(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
+  })
   test('television is slow: the camera waits in the opening, then walks on', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })
     await p.goto(lab + '?stats=1'); await ready(p); await p.getByRole('button', { name: 'Television' }).click(); await p.waitForTimeout(6000)

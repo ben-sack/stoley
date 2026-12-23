@@ -242,3 +242,30 @@ test('nobody looking: nothing loads, a running clip rests and goes on afterwards
   tv.pauseClip(); tv.setSeen(false); tv.setSeen(true); await settle()
   assert.equal(tv.clip(), 'paused'); assert.equal(made.length, 1)
 })
+
+test('less motion asked for while a clip is still loading: the poster stays and Play is offered', async () => {
+  const { tv, calls, settle } = silentSet('AbortError') // what play() answers when a pause comes before the first frame
+  tv.interrupt({ ...initial, power: true, channel: 2 }); await settle(); assert.equal(tv.clip(), 'loading')
+  let told = 0; tv.subscribe(() => { told++ })
+  tv.setReduced(true); assert.equal(tv.clip(), 'waiting'); assert.ok(told > 0)
+  const starts = calls.filter(c => c === 'start').length
+  tv.setReduced(false); tv.setSeen(false); tv.setSeen(true); await settle(); assert.equal(calls.filter(c => c === 'start').length, starts)
+})
+
+test('less motion: changing channel cuts the picture at once and keeps its short sound', () => {
+  const { tv, calls } = fixture()
+  tv.setReduced(true); tv.toggle(); calls.length = 0
+  tv.step(1); assert.equal(tv.get().status, 'idle'); assert.equal(tv.get().frame.snow, 0); assert.equal(tv.get().frame.picture, tv.settings().channel)
+  assert.deepEqual(calls, ['tv-static'])
+})
+
+test('a pause by the visitor outlives the change to the simple view and back; Play and another channel end it', async () => {
+  const { tv, made, calls, settle } = silentSet()
+  const room = tv.mount(false); tv.interrupt({ ...initial, power: true, channel: 2 }); await settle(); tv.pauseClip()
+  const starts = () => calls.filter(c => c === 'start').length, before = starts()
+  const flat = tv.mount(true); room(); await settle(); assert.equal(starts(), before); assert.equal(tv.clip(), 'waiting')
+  tv.setSeen(false); tv.setSeen(true); await settle(); assert.equal(starts(), before)
+  tv.mount(false); flat(); await settle(); assert.equal(starts(), before)
+  assert.equal(await tv.playClip(), true); assert.equal(tv.clip(), 'playing'); assert.ok(made.length > 1)
+  tv.pauseClip(); tv.step(1); tv.step(-1); await settle(); assert.equal(tv.clip(), 'playing')
+})

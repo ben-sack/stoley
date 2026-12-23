@@ -56,7 +56,6 @@ export class Television implements TimelinePlayer<Settings, Control> {
   private select() {
     this.release()
     this.clipState = 'none'
-    this.stopped = false
     const station = this.stations[this.goal.channel]
     if (!this.goal.power || station.kind !== 'clip') return
     if (station.silent) return this.openSilent(station)
@@ -77,7 +76,8 @@ export class Television implements TimelinePlayer<Settings, Control> {
     el.muted = true
     el.loop = true
     el.playsInline = true
-    el.preload = this.reduced ? 'none' : 'auto'
+    const hold = this.reduced || this.stopped // the visitor's pause outlives a change of view, though the element does not
+    el.preload = hold ? 'none' : 'auto'
     if (station.poster) el.poster = station.poster
     const on = (name: string, state: () => ClipState | null) => el.addEventListener(name, () => {
       const next = this.element === el ? state() : null
@@ -87,9 +87,9 @@ export class Television implements TimelinePlayer<Settings, Control> {
     on('pause', () => this.clipState === 'playing' ? 'paused' : null)
     on('error', () => 'unavailable')
     this.element = el
-    this.clipState = this.reduced ? 'waiting' : 'loading'
+    this.clipState = hold ? 'waiting' : 'loading'
     el.src = station.src
-    if (!this.reduced) void this.startSilent()
+    if (!hold) void this.startSilent()
   }
   private setClip(state: ClipState) {
     if (state === this.clipState || this.clipState === 'unavailable') return
@@ -138,7 +138,7 @@ export class Television implements TimelinePlayer<Settings, Control> {
     this.start = this.elapsed
     this.status = 'playing'
     this.frame = this.track.at(0)
-    if (sourceChanged) this.select()
+    if (sourceChanged) { this.stopped = false; this.select() }
     if (next.volume !== previous.volume) this.sound.tv.setVolume(next.volume)
     if (gesture) {
       for (const beat of this.track.beats) {
@@ -193,7 +193,9 @@ export class Television implements TimelinePlayer<Settings, Control> {
     this.reduced = value
     if (!value) return
     this.skip()
-    if (changed && this.element && !this.detach) this.element.pause()
+    if (!changed || !this.element || this.detach) return
+    this.element.pause()
+    if (this.clipState === 'loading') this.setClip('waiting') // it never ran, so no pause event comes: offer Play
   }
   /** A Canvas may unmount after its replacement has mounted in the DOM. Only
    * the active view may release the shared video. A new view never resumes it. */
