@@ -5,7 +5,7 @@ from ..games_kit import *
 
 GROUP = 'games'
 PREVIEW = dict(angle=(-20, 24))
-RUG = (.12, 4.28, 1.85, 2.50, 4)                       # middle, width, length, turn in degrees
+RUG = (.45, 4.28, 1.70, 2.45, 4)                       # middle, width, length, turn in degrees. Stays right of x -0.55: the lounge's rugs lie left of -0.6
 CRATES = (-3.02, 5.865, .30, .33)                      # middle, depth (x), width (y): two of them, by the wall
 CASE = (-.33, 8.735, .56, .30, .46)                    # middle, width, depth, height
 
@@ -45,10 +45,10 @@ def flight_case(g):
     x, y, w, d, h = CASE; m = at(x, y, 0, math.radians(1.5)); z0 = .035
     block(g, (w, d, h - z0), m @ at(0, 0, z0 + (h - z0) / 2), 'g_case', .004, full=True, skip=('-z',)); e = .012
     for sx in (-1, 1):
-        for sy in (-1, 1): block(g, (.026, .026, h - z0 + .002), m @ at(sx * (w / 2 - e + .0015), sy * (d / 2 - e + .0015), z0 + (h - z0) / 2), 'g_alu', .004)
+        for sy in (-1, 1): block(g, (.026, .026, h - z0 + .002), m @ at(sx * (w / 2 - e + .0015), sy * (d / 2 - e + .0015), z0 + (h - z0) / 2), 'g_alu')
     for z in (z0 + .012, h - .012, h - .130, h - .148):
-        for sy in (-1, 1): block(g, (w, .024 if z > h - .02 or z < z0 + .02 else .005, .024 if z > h - .02 or z < z0 + .02 else .015), m @ at(0, sy * (d / 2 - (e if z > h - .02 or z < z0 + .02 else 0) + .0012), z), 'g_alu', .002)
-        for sx in (-1, 1): block(g, (.024 if z > h - .02 or z < z0 + .02 else .005, d, .024 if z > h - .02 or z < z0 + .02 else .015), m @ at(sx * (w / 2 - (e if z > h - .02 or z < z0 + .02 else 0) + .0012), 0, z), 'g_alu', .002)
+        for sy in (-1, 1): block(g, (w, .024 if z > h - .02 or z < z0 + .02 else .005, .024 if z > h - .02 or z < z0 + .02 else .015), m @ at(0, sy * (d / 2 - (e if z > h - .02 or z < z0 + .02 else 0) + .0012), z), 'g_alu')
+        for sx in (-1, 1): block(g, (.024 if z > h - .02 or z < z0 + .02 else .005, d, .024 if z > h - .02 or z < z0 + .02 else .015), m @ at(sx * (w / 2 - (e if z > h - .02 or z < z0 + .02 else 0) + .0012), 0, z), 'g_alu')
     for sx in (-1, 1):
         for sy in (-1, 1): revolve(g, [(.022, 0), (.022, .018), (.012, .030), (.012, .036)], m @ at(sx * (w / 2 - .05), sy * (d / 2 - .045), 0), 'g_dark', 10); [block(g, (.036, .036, .036), m @ at(sx * (w / 2 - .0155), sy * (d / 2 - .0155), z), 'g_steel', .009) for z in (z0 + .0165, h - .0165)]
         block(g, (.085, .006, .10), m @ at(sx * .15, -d / 2 - .002, h - .139), 'g_steel', .003); block(g, (.030, .012, .050), m @ at(sx * .15, -d / 2 - .008, h - .139), 'g_alu', .004)

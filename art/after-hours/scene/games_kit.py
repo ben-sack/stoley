@@ -10,7 +10,7 @@ ATLAS = json.load(open(C + 'gen/games/atlas.json')); bar.CELL.update(ATLAS['cell
 def materials():
     """Three in all: the atlas, and two that the bar brings as well: bar_props for bottles and brass, bar_clear for glasses."""
     barware.materials(); P = mat('games_props', col=C + 'gen/games/props.png', roughtex=C + 'gen/games/rough.png', emit=(1, 1, 1), emit_tex=C + 'gen/games/glow.png', emit_strength=GLOW); return P, bar.PROPS, barware.CLEAR
-GLOW = 2.6                                             # more, and the red washes out to pink
+GLOW = 4.2                                             # the tubes must stand clear of their own halo, or the name cannot be read across the room
 def paper_material(P):
     """The atlas again, for paper on the wall while it is baked: light on its way to anything else passes through it. Sheets lying on each other
     half a millimetre apart would otherwise bake black, and that black creeps out round their edges. one_material() turns it back into the atlas."""
@@ -24,8 +24,8 @@ def one_material():
         n = [m.name for m in o.data.materials]; a, b = n.index('games_paper'), n.index('games_props')
         for p in o.data.polygons:
             if p.material_index == a: p.material_index = b
-def plank(g, m, length, w, t, n=0, bevel=.003, skip=()):
-    """Wood from the atlas, its grain along the x of m; w is its y, t its z."""
+def plank(g, m, length, w, t, n=0, bevel=0, skip=()):
+    """Wood from the atlas, its grain along the x of m; w is its y, t its z. Mostly without bevels: strips that thin bake dirty."""
     block(g, (length, w, t), m, f'g_wood_{n}', bevel, full=True, skip=skip)
 def on_wall(a, b, out=0, tilt=0):
     """Frame for something hung on the wall: its own x to the right, z up, and -y out into the room."""

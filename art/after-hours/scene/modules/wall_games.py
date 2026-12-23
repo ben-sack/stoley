@@ -24,7 +24,7 @@ def cue(g, foot, top, tex, r0=.0065, r1=.0145):
 
 def cue_rack(g, p):
     y0, y1 = RACK; mid = (y0 + y1) / 2; n = y1 - y0 - .028; slots = [y0 + .065 + i * (y1 - y0 - .13) / 4 for i in range(5)]; along = math.pi / 2
-    for i, y in enumerate((y0, y1)): plank(g, at(WALL + .015, y, 1.01, ry=along), 1.54, .028, .03, i, .004)
+    for i, y in enumerate((y0, y1)): plank(g, at(WALL + .015, y, 1.01, ry=along), 1.54, .028, .03, i)
     plank(g, at(WALL + .0475, mid, .2875, along), n, .095, .035, 0); plank(g, at(WALL + .089, mid, .3175, along), n, .012, .035, 1); plank(g, at(WALL + .008, mid, 1.55, along), n, .016, .10, 1)
     for i, y in enumerate(slots):                                             # sprung brass clips
         for s in (-1, 1): block(p, (.030, .003, .016), at(WALL + .030, y + s * .0125, 1.55, s * .10), 'brass')
@@ -37,7 +37,7 @@ def cue_rack(g, p):
     pipe(g, ring, .011, 'g_triangle', 6, closed=True); pipe(g, [m @ Vector((0, .013, r - .038)), m @ Vector((0, -.020, r - .034))], .003, 'g_steel', 5)
 
 def ledge(g, p, c):
-    y0, y1 = LEDGE; z = LEDGE_Z; plank(g, at(WALL + LEDGE_D / 2, (y0 + y1) / 2, z - .014, math.pi / 2), y1 - y0, LEDGE_D, .028, 0, .005)
+    y0, y1 = LEDGE; z = LEDGE_Z; plank(g, at(WALL + LEDGE_D / 2, (y0 + y1) / 2, z - .014, math.pi / 2), y1 - y0, LEDGE_D, .028, 0, .004)
     for y in (y0 + .07, y1 - .07): block(p, (.115, .018, .004), at(WALL + .058, y, z - .030), 'steel_dark'); block(p, (.004, .018, .11), at(WALL + .002, y, z - .083), 'steel_dark'); pipe(p, [(WALL + .105, y, z - .032), (WALL + .004, y, z - .130)], .0045, 'steel_dark', 5)
     for x, y, k, n, t in ((.060, 6.585, 'bitters_dark', 4, 1.2), (.100, 6.640, 'gin_teal', 8, 1.9), (.055, 6.945, 'slim_gold', 2, 1.3), (.085, 7.010, 'bitters_dark', 12, 2.2)): bottle(p, WALL + x, y, z, k, n, t, 12)
     for i, (x, y, t) in enumerate(((.088, 6.728, .3), (.062, 6.862, -.5), (.112, 6.790, .9), (.105, 6.905, .2))): block(g, (.092, .092, .003), at(WALL + x, y, z + .0016 + .0031 * (i % 2), t), f'g_coaster_{i}', full=True, skip=('-z',))
@@ -56,8 +56,8 @@ def napkin(g, m, n=8, s=.062):
 
 def chalkboard(g):
     m = on_wall(6.80, 1.665, .012, -1.4); w, h, f = .47, .57, .030; flat(g, m, w, h, 'g_chalk', .002)
-    for i, (a, b, l, up) in enumerate(((0, h / 2 + f / 2, w + 2 * f, 0), (0, -h / 2 - f / 2, w + 2 * f, 0), (-w / 2 - f / 2, 0, h, 1), (w / 2 + f / 2, 0, h, 1))): plank(g, m @ at(a, -.003, b, ry=math.pi / 2 * up), l, .022, f, i % 2, .002)
-    plank(g, m @ at(0, -.026, -h / 2 - f / 2 - .008), w, .030, .008, 1, .002)
+    for i, (a, b, l, up) in enumerate(((0, h / 2 + f / 2, w + 2 * f, 0), (0, -h / 2 - f / 2, w + 2 * f, 0), (-w / 2 - f / 2, 0, h, 1), (w / 2 + f / 2, 0, h, 1))): plank(g, m @ at(a, -.003, b, ry=math.pi / 2 * up), l, .022, f, i % 2)
+    plank(g, m @ at(0, -.026, -h / 2 - f / 2 - .008), w, .030, .008, 1)
     for x, t in ((-.10, .1), (-.03, -.25), (.12, .05)): pipe(g, [m @ Vector((x, -.028, -h / 2 - f / 2 + .0008)), m @ Vector((x + .045, -.028 + t * .03, -h / 2 - f / 2 + .0008))], .0048, 'g_napkin', 6)
     block(g, (.095, .024, .030), m @ at(.19, -.027, -h / 2 - f / 2 + .011), 'g_dark', .003)
 
@@ -83,9 +83,9 @@ def neon(g, p):
         for i in range(n):
             c = s[round((i + .5) / n * (len(s) - 1))]; pipe(g, [(WALL, c.y, c.z), (c.x - TUBE, c.y, c.z)], .0035, 'g_glassgrey', 5); revolve(g, [(.010, 0), (.010, .003), (0, .004)], at(WALL, c.y, c.z, ry=math.pi / 2), 'g_glassgrey', 7)
         # bake only: what a tube this thin gives cannot be sampled well, so small patches behind it light the plaster
-        n = max(2, round(L / .11))
-        for i in range(n): lamp_patch(s[round((i + .5) / n * (len(s) - 1))] - Vector((.009, 0, 0)), (.045, .045), WATTS * .55 * L / n, math.pi / 2)
-    lamp_patch(Vector((WALL + .075, y0 + w / 2, z0 + w * LOGO['height'] / 2)), (w * LOGO['height'] * .7, w * .8), WATTS * .45 * 3.3, -math.pi / 2)      # and one sheet of light for the room
+        n = max(2, round(L / .07))
+        for i in range(n): lamp_patch(s[round((i + .5) / n * (len(s) - 1))] - Vector((.009, 0, 0)), (.065, .065), WATTS * .30 * L / n, math.pi / 2)
+    lamp_patch(Vector((WALL + .075, y0 + w / 2, z0 + w * LOGO['height'] / 2)), (w * LOGO['height'] * .7, w * .8), WATTS * .40 * 3.3, -math.pi / 2)      # and one sheet of light for the room
     # cable between the letters, then down to the transformer
     T = Vector((WALL, 8.36, 1.80)); left = [ends[i:i + 2] for i in range(0, len(ends), 2)]; here = left.pop(0)[1]
     while left:                                                               # from tube to tube, always to the nearest free end

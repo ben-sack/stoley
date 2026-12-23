@@ -17,7 +17,7 @@ def done(im): return np.asarray(im.resize((im.width // S, im.height // S), Image
 
 # ---------------------------------------------------------------- rug: a flat weave in bands, faded, with the warp showing where people walk
 w, h = 640, 864; y, x = np.mgrid[0:h, 0:w].astype(float); u, v = x / w, y / h
-IND, RUST, OCH, CRM, BRN = rgb(48, 62, 82), rgb(134, 62, 38), rgb(164, 118, 58), rgb(178, 160, 126), rgb(58, 40, 32)
+IND, RUST, OCH, CRM, BRN = rgb(34, 62, 60), rgb(112, 108, 74), rgb(170, 116, 46), rgb(184, 170, 138), rgb(52, 42, 34)      # teal, sage, ochre: the lounge's Persian rugs are red and blue
 step = 9; X, Y = (x // step), (y // step); cw, ch = w // step, h // step                 # a weave is made of small steps
 mx = np.minimum(X, cw - X); my = np.minimum(Y, ch - Y); e = np.minimum(mx, my); a = np.empty((h, w, 3)); a[:] = RUST
 band = ((Y - 9) % 26); cx = np.abs((X + 2 * ((Y - 9) // 26 % 2) * 4.5) % 18 - 9); dy = np.abs(band - 13)

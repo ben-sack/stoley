@@ -24,7 +24,7 @@ rgb = lambda *c: np.array(c, float)
 # ---------------------------------------------------------------- bottle glass: one upright strip per finish, foot at the bottom, all the way round across
 GLASS = {'spirit': (rgb(150, 70, 16), rgb(96, 80, 58)), 'green': (rgb(24, 50, 22), rgb(54, 80, 44)), 'black': (rgb(24, 16, 12), rgb(44, 32, 24)), 'clear': (rgb(128, 126, 114), rgb(98, 96, 88)),
          'teal': (rgb(18, 62, 68), rgb(40, 84, 88)), 'red': (rgb(142, 22, 12), rgb(104, 62, 50)), 'gold': (rgb(178, 118, 26), rgb(108, 94, 66))}
-CAP = {'black': (rgb(24, 22, 21), .45, 0), 'oxblood': (rgb(92, 20, 18), .42, 0), 'wood': (rgb(124, 80, 44), .6, 0), 'steel': (rgb(168, 166, 160), .34, .35), 'brass': (rgb(158, 122, 68), .36, .35), 'cream': (rgb(206, 192, 162), .6, 0)}
+CAP = {'black': (rgb(24, 22, 21), .45, 0), 'oxblood': (rgb(92, 20, 18), .42, 0), 'wood': (rgb(124, 80, 44), .6, 0), 'steel': (rgb(168, 166, 160), .34, .35), 'brass': (rgb(122, 86, 34), .36, .35), 'cream': (rgb(206, 192, 162), .6, 0)}
 W, H = 64, 256
 for i, (name, (shape, glass, fill, cap, cz)) in enumerate(FINISH.items()):
     top = SHAPES[shape][0][-1][1]; v = 1 - (np.arange(H)[:, None] + .5) / H; z = v * top; u = (np.arange(W)[None] + .5) / W; c = np.cos(2 * np.pi * u)
@@ -71,13 +71,13 @@ def label(i):
 for i in range(LABELS): put(f'label_{i}', (i % 7) * 146, 258 + (i // 7) * 194, label(i), .62)
 
 # ---------------------------------------------------------------- leather seat from above: worn pale in the middle, with fine creases
-n = 256; y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1; q = np.hypot(x, y); base = rgb(82, 27, 14)
+n = 256; y, x = (np.mgrid[0:n, 0:n] + .5) / n * 2 - 1; q = np.hypot(x, y); base = rgb(44, 14, 10)
 pts = rng.uniform(0, n, (1500, 2)); yy, xx = np.mgrid[0:n, 0:n]; f1 = np.full((n, n), 1e9); f2 = f1.copy()
 for px, py in pts: dd = np.hypot(xx - px, yy - py); f2 = np.where(dd < f1, f1, np.minimum(f2, dd)); f1 = np.minimum(f1, dd)
 crease = np.clip((f2 - f1) / 1.6, 0, 1); wear = np.exp(-(q / .62) ** 4)
-a = base * (.86 + .14 * crease + .20 * wear * (.7 + .3 * noise(n, n, 9)[..., 0]))[..., None] + wear[..., None] * rgb(22, 9, 3) * (.6 + .4 * noise(n, n, 14))
+a = base * (.86 + .14 * crease + .20 * wear * (.7 + .3 * noise(n, n, 9)[..., 0]))[..., None] + wear[..., None] * rgb(13, 5, 2) * (.6 + .4 * noise(n, n, 14))
 seam = np.exp(-((q - .855) / .012) ** 2); stitch = np.exp(-((q - .82) / .008) ** 2) * (np.sin(np.arctan2(y, x) * 70) > -.2)
-a = a * (1 - .55 * seam)[..., None] + stitch[..., None] * rgb(44, 30, 18)
+a = a * (1 - .55 * seam)[..., None] + stitch[..., None] * rgb(34, 22, 13)
 put('leather', 0, 646, a, .66 - .10 * wear); put('leather_side', 896, 0, base * (.88 + .05 * noise(128, 128, 1.4)), .66)
 
 # ---------------------------------------------------------------- plain cells
@@ -85,12 +85,17 @@ PLAIN = {   # colour, roughness, metal. Metal stays at .35: the bar has no real 
     'brass': (rgb(164, 128, 74), .26, .35), 'brass_worn': (rgb(136, 104, 60), .40, .35), 'steel': (rgb(176, 174, 168), .30, .35), 'steel_dark': (rgb(38, 36, 34), .42, .35), 'rubber': (rgb(26, 25, 25), .80, 0),
     'black': (rgb(22, 20, 19), .35, 0), 'lamp_inner': (rgb(214, 194, 158), .6, 0), 'bulb': (rgb(255, 226, 180), .5, 0), 'strip': (rgb(255, 222, 176), .5, 0), 'towel': (rgb(206, 198, 180), .95, 0),
     'ice': (rgb(190, 196, 196), .12, 0), 'beer': (rgb(196, 122, 26), .10, 0), 'whisky': (rgb(170, 84, 18), .08, 0), 'foam': (rgb(228, 214, 186), .85, 0), 'cork': (rgb(150, 108, 66), .85, 0), 'gap': (rgb(12, 9, 7), .9, 0)}
-t = (np.arange(64) + .5) / 64; near = lambda c, w: np.exp(-((((t - c + .5) % 1) - .5) / w) ** 2)
+t = (np.arange(64) + .5 - 6) / 52; near = lambda c, w: np.exp(-((((t - c + .5) % 1) - .5) / w) ** 2)
 bands = 1 + .55 * near(.70, .035) + .25 * near(.80, .06) - .38 * near(.58, .06) - .30 * near(.93, .07) + .22 * near(.25, .10) - .25 * near(.42, .05)   # polished metal shows the room as bright and dark stripes
+# Aged brass. Nothing in the bar gives metal anything to reflect, so the reflections are painted: twice round a bar (t runs over the cell without its margin, so the ends meet), a dark side, a brown-gold
+# middle and a narrow light. All soft, or a round column looks as if it had flat sides
+k = .5 + .5 * np.cos(4 * np.pi * (t - .19)); lit = k ** 9; dim = (1 - k) ** 2.2
+BRASS = rgb(116, 78, 26)[None] * (1 - .62 * dim)[:, None] + lit[:, None] * rgb(112, 88, 48)
 SOFT = {'brass': .03, 'brass_worn': .10, 'steel': .025, 'towel': .05, 'cork': .03, 'rubber': .06}
 for i, (name, (c, ro, me)) in enumerate(PLAIN.items()):
     a = np.broadcast_to(c, (64, 64, 3)) * (1 + SOFT.get(name, 0) * noise(64, 64, (.8, 5) if name.startswith(('brass', 'steel')) else 1.3))
-    if name.startswith(('brass', 'steel')) and name != 'steel_dark': a = a * bands[None, :, None]
+    if name.startswith('steel') and name != 'steel_dark': a = a * bands[None, :, None]
+    if name.startswith('brass'): a = BRASS[None] * (1 if name == 'brass' else .78) * (1 + (.03 if name == 'brass' else .09) * noise(64, 64, (6, .9)) + .05 * noise(64, 64, 9))
     if name == 'towel': a = a * np.where((np.abs(np.arange(64) - 14) < 4) | (np.abs(np.arange(64) - 25) < 2), .42, 1)[:, None, None]
     put(name, 262 + (i % 8) * 66, 646 + (i // 8) * 66, a, ro, me, 6)
 g = np.arange(128); bar = lambda k, w: (g % k) < w
