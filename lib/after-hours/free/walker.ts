@@ -162,7 +162,13 @@ export class Walker {
     const b = this.base, [dx, dz] = ahead(b.yaw)
     let to = this.home
     if (!to) {
-      const [x, z] = this.map.move([b.x, b.z], [-dx * use.stepBack, -dz * use.stepBack])
+      // Straight back if there is room. With the sofa behind you, as in front of the television, slantwise or to the side
+      const ways = [0, 45, -45, 90, -90].map((deg) => {
+        const a = (deg * Math.PI) / 180, c = -Math.cos(a) * use.stepBack, s = Math.sin(a) * use.stepBack
+        const at = this.map.move([b.x, b.z], [dx * c - dz * s, dz * c + dx * s])
+        return { at, far: Math.hypot(at[0] - b.x, at[1] - b.z) }
+      })
+      const [x, z] = (ways.find((w) => w.far > use.stepBack / 2) ?? ways.reduce((m, w) => (w.far > m.far ? w : m))).at
       to = { ...this.standing(), x, z, yaw: b.yaw, pitch: clamp(b.pitch, -0.3, 0.1) }
     }
     this.home = null; this.spent = true; this.sinceSpent = 0

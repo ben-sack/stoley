@@ -15,6 +15,7 @@ export type Station = Exclude<Channel, { kind: 'clip' }> | ({ kind: 'clip' } & T
 
 /**
  * Where a silent clip stands. `none`: another channel, a clip with sound, or the set is off. `idle`: chosen, but nobody is looking, so nothing is
- * loaded. `waiting`: the poster is up and Play is offered, because the browser refused to start it or the visitor asked for less motion.
+ * loaded. `waiting`: the poster is up and Play is offered, because the browser refused to start it, the visitor asked for less motion, or paused it before
+ * changing the view.
  */
 export type ClipState = 'none' | 'idle' | 'loading' | 'playing' | 'paused' | 'waiting' | 'unavailable'

@@ -52,6 +52,8 @@ export default function Experience() {
   const [opts, setOpts] = useState<{ stats: boolean; bare: boolean; free: boolean; quality: 'auto' | 'high' | 'low' }>({ stats: false, bare: false, free: false, quality: 'auto' })
   const [walking, setWalking] = useState(false)
   const [skips, setSkips] = useState(0)
+  /** On the long way out of the back room. */
+  const [far, setFar] = useState(false)
   const [zones, setZones] = useState<ZoneStatus>({})
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export default function Experience() {
   }, [walker])
 
   // `walking` is set here as well as by the camera, so that controls for the place ahead never flash up before the first step.
-  const go = useCallback((v: ViewName) => { if (walker) { const t = thingOf(v); if (t) walker.use(t); else walker.leave() } else if (v !== view) { moved.current = true; setWalking(true); setView(v) } }, [view, walker])
+  const go = useCallback((v: ViewName) => { if (walker) { const t = thingOf(v); if (t) walker.use(t); else walker.leave() } else if (v !== view) { moved.current = true; setFar(view === 'pool' || view === 'lounge' || (far && walking)); setWalking(true); setView(v) } }, [view, walker, far, walking])
   // The buttons bring you there quickly; leaving is then a step back instead of the whole way.
   const quick = useCallback((v: ViewName) => { const t = thingOf(v); if (walker && t) walker.use(t, true); else go(v) }, [go, walker])
   const back = useCallback(() => { if (walker) walker.leave(); else go(view === 'deck' ? 'cabinet' : 'overview') }, [go, view, walker])
@@ -140,7 +142,7 @@ export default function Experience() {
           <h1 className="text-xl text-[#F6ECDA]">After Hours</h1>
           <div className="flex flex-wrap gap-2">
             {effects}
-            <button type="button" className={btn} onClick={() => { setNotice(null); setReady(false); setWalking(false); setMode('3d') }}>Open the 3D room</button>
+            <button type="button" className={btn} onClick={() => { setNotice(null); setReady(false); setWalking(false); setZones({}); setMode('3d') }}>Open the 3D room</button>
           </div>
         </div>
         {notice && <p role="alert" className="mb-6 text-sm text-[#E9C48F]">{notice}</p>}
@@ -175,6 +177,7 @@ export default function Experience() {
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
             <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
             <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
+              {walking && far && !back3d && view !== 'overview' && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={skipWalk}>Skip walk</button>}
               {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => go('deck')}>Turntable</button>}
               {(view !== 'overview' || poster) && <button type="button" className={`${btn} bg-black/50`} onClick={back}>Back</button>}
               {effects}
@@ -207,7 +210,7 @@ export default function Experience() {
             ) : view === 'pool' ? (
               <div className="pointer-events-auto">
                 {zones.pool === 'error' && <div className="mx-auto mb-3 h-[38vh] w-full max-w-2xl"><FlatPool game={pool} active reduced={reduced} /></div>}
-                <PoolControls game={pool} sound={sound} />
+                <PoolControls game={pool} sound={sound} waiting={zones.pool !== 'ready' && zones.pool !== 'error'} />
               </div>
             ) : view === 'lounge' ? (
               <div className="pointer-events-auto">

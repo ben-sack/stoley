@@ -102,7 +102,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 | `fail(id, error)` | Same, but leaves the zone in `error` |
 
 - `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls for 20 s after the required zones are in counts as failed.
-- A `required` zone that fails sends the visitor to the simple view. Any other failure, in loading or in its component, removes only that zone.
+- A `required` zone that fails sends the visitor to the simple view. So does one that stalls: nothing of the room arriving for 20 s. Any other failure, in loading or in its component, removes that zone and those that stand in it (`within`).
 - An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in. If a view cannot do without a zone, name it in `NEEDS` in `registry.ts`: the camera then waits in the opening until the zone is ready or has failed. One that stalls for 20 s counts as failed.
 - If `lounge` or `pool` fails, the page shows the flat television or the flat table in its place.
 - A zone's `View` gets `ZoneViewProps`, draws `zone.root`, and moves only its own nodes. It must free anything it creates itself.
