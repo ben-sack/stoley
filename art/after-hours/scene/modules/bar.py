@@ -1,11 +1,8 @@
-"""The bar of floor plan A: the part that belongs to the first view. Counter, back bar and wall shelf, three stools, two pendants, and the shelf of
-bottles over the posters, which is all the arrival camera sees of it. barware.py adds what stands on it and in it, and loads afterwards.
-
-Why the split runs here: somebody who walks straight to the opening can see the counter before the later zones are in. So everything large is
-here and nothing large can pop up.
+"""The bar of floor plan A: counter, back bar and wall shelf, three stools, two pendants, and through barware.py everything that stands on them.
+The shelf of bottles over the posters is bar_shelf.py: it is all the arrival camera sees of the bar, so only that belongs to the first view.
 
 Places come from docs/after-hours/plans/layout.json, option "a". Nothing stands out of the plan's boxes: counter y 7.10 to 7.65, back bar from
-y 8.57, so 0.9 m stay free to walk between them. The front of the counter is set back under its top, which leaves room for knees and the foot rail.
+y 8.57, so 0.92 m stay free to walk between them. The front of the counter is set back under its top: room for knees and the foot rail.
 CARDS is a clear spot on the counter for the booking cards: keep it empty.
 
 Four materials in all: walnut (tops), bar_walnut (joinery), bar_props (an atlas for everything else) and, in barware.py, bar_clear (glass).
@@ -17,7 +14,7 @@ from .pool import Geo
 from bar_bottles import SHAPES, FINISH, LABELS
 
 GROUP = 'bar'
-PREVIEW = dict(hide=('far_shelf', 'pendant_bar'), angle=(24, 14))
+PREVIEW = dict(hide=('pendant_bar',), angle=(24, 14))
 
 X0, X1 = -3.20, -.70                                   # left wall, free end
 FRONT, BACK, TOP = 7.10, 7.65, 1.07                    # counter: edges and height of its top
@@ -249,17 +246,13 @@ def strip_light(name, x0, x1, y, z, tilt, power, width=.02):
     l = bpy.data.lights.new(name, 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = x1 - x0, width; l.energy = power; l.color = WARM
     o = link(bpy.data.objects.new(name, l)); o.location = ((x0 + x1) / 2, y, z); o.rotation_euler = (math.radians(tilt), 0, 0)
 
-FAR_ROW = ('burgundy_dark', 'whisky_amber', 'slim_gold', 'gin_clear', 'bubbly_foil', 'bourbon_cork', 'slim_red', 'burgundy_red', 'flask_rye', 'vermouth_green', 'gin_teal', 'whisky_full', 'decanter', 'burgundy_red', 'slim_gold')
 def build():
     materials()
     counter(); foot_rail(); back_bar(); shelf('back_shelf', -3.0, -.9); brackets('back_shelf', -3.0, -.9)
-    shelf('far_shelf', 1.9, 4.1)                                             # no brackets: posters hang right below it
     for i, (x, y) in enumerate(STOOLS): stool(i, x, y)
     for i, x in enumerate((-2.55, -1.35)): pendant(i, x, 7.375)
-    g = Geo()
-    with stream('far shelf bottles'): row(g, 1.98, 4.02, 8.79, SHELF, FAR_ROW, 12)
-    g.make('far_shelf_bottles', [PROPS])
-    light('L_shelf', 'POINT', (3.0, 8.40, 1.50), 14, .1)                      # as it was: it also lights the posters under the shelf
+    from . import barware                                                     # it uses what is defined here
+    with stream('barware'): barware.build()
     strip_light('L_bar_strip', X0 + .1, END - .05, FACE - .105, TOP - SLAB - .012, 20, 15)              # hidden under the overhang, down the panels
     strip_light('L_work_strip', X0 + .1, END - .05, BACK - .058, TOP - SLAB - .016, -30, 5)            # under the back edge, into the open shelves
     strip_light('L_back_shelf', -2.95, -.95, 8.705, SHELF - .046, 14, 12)                              # under the wall shelf, onto bottles, back bar and brick

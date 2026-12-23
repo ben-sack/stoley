@@ -1,9 +1,9 @@
-"""What stands on and in the bar: bottles of the back bar, beer tap, shaker, ice bucket, glasses, and the wear on the counter. Loads after the first
-view; bar.py has the joinery and says why. The clear glass is one blended mesh, so the zone has to name bar_clear in its `blend` list."""
+"""What stands on and in the bar: bottles of the back bar, beer tap, shaker, ice bucket, glasses, and the wear on the counter. bar.py builds it as
+part of itself; as a module of its own it is for previews. The clear glass is one blended mesh, so the zone has to name bar_clear in its `blend` list."""
 from . import bar
 from .bar import *
 
-GROUP = 'barware'
+GROUP = 'bar'
 PREVIEW = dict(angle=(14, 16))
 TAP = (-1.95, 7.44)
 
