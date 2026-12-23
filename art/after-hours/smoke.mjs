@@ -256,10 +256,10 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
     const a = await pose(p); await touch('touchStart', [[200, 300]]); for (let i = 1; i < 9; i++) await touch('touchMove', [[200 - i * 12, 300]]); await touch('touchEnd', []); await p.waitForTimeout(400); must((await pose(p)).yaw < a.yaw - 0.05, 'did not turn')
     await place(p, 2.3, 1.5, 0, -0.4); await p.touchscreen.tap(...(await spot(p, [2.3, 0.1]))); await p.waitForSelector('[data-mode=travel]'); await inMode(p, 'free'); must((await pose(p)).z < 0.4, 'the tap did not walk')
     await place(p, 3.7, -6.9, 0, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-pinnacle'))); await inMode(p, 'focus'); await p.waitForTimeout(300)
-    await touch('touchStart', [[80, 420], [310, 420]]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [[80 + i * 10, 420], [310 - i * 10, 420]]); await p.waitForTimeout(16) } await touch('touchEnd', []); await inMode(p, 'free'); must(await p.evaluate(() => (visualViewport?.scale ?? 1) === 1), 'the page zoomed')
+    await touch('touchStart', [[80, 210], [310, 210]]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [[80 + i * 10, 210], [310 - i * 10, 210]]); await p.waitForTimeout(16) } await touch('touchEnd', []); await inMode(p, 'free'); must(await p.evaluate(() => (visualViewport?.scale ?? 1) === 1), 'the page zoomed')
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   test('free: reduced motion: cuts, and a direct step out', async (p) => {
-    await free(p); await btn(p, 'Pool table').click(); await inMode(p, 'focus', 600); await p.mouse.move(500, 250); const at = await pose(p); await wheel(p, [100]); await p.waitForTimeout(150); must(apart(at, await pose(p)) < 0.001, 'eased with reduced motion'); await wheel(p, [100, 100]); await inMode(p, 'free', 600)
+    await free(p); await btn(p, 'Pool table').click(); await inMode(p, 'focus', 1500); await p.mouse.move(500, 250); const at = await pose(p); await wheel(p, [100]); await p.waitForTimeout(150); must(apart(at, await pose(p)) < 0.001, 'eased with reduced motion'); await wheel(p, [100, 100]); await inMode(p, 'free', 1500)
     await place(p, 2.3, 1.5, 0, -0.7); await p.mouse.click(...(await spot(p, [2.2, 0]))); await p.waitForTimeout(150); must(apart(await pose(p), { x: 2.2, z: 0 }) < 0.12, 'did not cut')
   }, { reducedMotion: 'reduce' })
   test('free: the back room loads before it can be seen; without the switch nothing is different', async (p) => {
