@@ -11,7 +11,7 @@ def fabric():
     n = nt.nodes.new('ShaderNodeNormalMap'); n.inputs['Strength'].default_value = .7
     nt.links.new(uv.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], t.inputs[0]); nt.links.new(t.outputs[0], n.inputs['Color']); nt.links.new(n.outputs[0], b.inputs['Normal']); return m
 
-def build(name, verts, faces, wrist, elbow, past=.016, beyond=.22, frames=50, around=176, along=150, slack=1.28, cuff=.045, ribs=44):
+def settle(name, verts, faces, wrist, elbow, past=.016, beyond=.22, frames=50, around=176, along=150, slack=1.28, cuff=.045, ribs=44, rib=.00055):
     """verts, faces: the posed hand and forearm. past: how far the cuff reaches beyond the wrist joint. beyond: length after the elbow."""
     sc = bpy.context.scene; wrist, elbow = np.array(wrist), np.array(elbow); ax = elbow - wrist; L = np.linalg.norm(ax); ax /= L
     me = bpy.data.meshes.new(name + '_body'); me.from_pydata(verts.tolist(), [], faces); body = bpy.data.objects.new(name + '_body', me); sc.collection.objects.link(body)
@@ -27,7 +27,7 @@ def build(name, verts, faces, wrist, elbow, past=.016, beyond=.22, frames=50, ar
     RR = RR + (.0032 + .0135 * (np.clip(band - .95, 0, 1) ** .6))[:, None]
     a = np.linspace(0, 2 * np.pi, around, endpoint=False); P = []
     for x, c, r, k in zip(T, C, RR, band):
-        rib = .00055 * np.cos(a * ribs) * (k < 1); P.append(wrist + ax * x + np.outer(c[0] + (r[0] + rib) * np.cos(a), e1) + np.outer(c[1] + (r[1] + rib) * np.sin(a), e2))
+        d = rib * np.cos(a * ribs) * (k < 1); P.append(wrist + ax * x + np.outer(c[0] + (r[0] + d) * np.cos(a), e1) + np.outer(c[1] + (r[1] + d) * np.sin(a), e2))
     P = np.concatenate(P); F = [(i * around + j, i * around + (j + 1) % around, (i + 1) * around + (j + 1) % around, (i + 1) * around + j) for i in range(along - 1) for j in range(around)]
     me = bpy.data.meshes.new(name); me.from_pydata(P.tolist(), [], F); u = me.uv_layers.new(name='UVMap').data
     for p in me.polygons:
@@ -42,6 +42,10 @@ def build(name, verts, faces, wrist, elbow, past=.016, beyond=.22, frames=50, ar
     for fr in range(1, frames + 1): sc.frame_set(fr)
     out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); out.name = name
     bpy.data.objects.remove(o); bpy.data.objects.remove(body); sc.frame_set(1)
+    return out, T                                                                    # vertices run around first, then along; T is the distance past the wrist
+
+def build(name, *a, **k):
+    out, _ = settle(name, *a, **k); sc = bpy.context.scene
     r = bpy.data.objects.new(name, out); sc.collection.objects.link(r); out.shade_smooth()
     m = r.modifiers.new('thick', 'SOLIDIFY'); m.thickness = .0016; m.offset = 1; m.use_rim = True
     m = r.modifiers.new('sub', 'SUBSURF'); m.levels = m.render_levels = 1; return r
