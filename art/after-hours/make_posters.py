@@ -3,7 +3,7 @@
   $AH_ASSETS/venv/bin/python make_posters.py [--masks] [--sheets <folder>] [--only name,name]
 
 Writes AH_ASSETS/tex/posters/atlas.png and atlas.json (sizes in metres, UV rectangles). --sheets also saves every poster as an image.
---masks first cuts the figures out of the press photos with macOS Vision and stores them in tex/posters/src; needed once, on a Mac.
+--masks first cuts the figures out of the press photos with macOS Vision and stores them in AH_ASSETS/posters-src; needed once, on a Mac.
 
 Real flyers from Stoley's own page, not altered:   twilight, bridge, artique
 Designed here from the press photos and real logo: pinnacle, sound, brooklyn, london. The words are only those of the photo and clip file
@@ -16,7 +16,7 @@ from paths import ASSETS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEDIA, OUT = ASSETS + '/stoley-media/', ASSETS + '/tex/posters/'
-SRC = OUT + 'src/'
+SRC = ASSETS + '/posters-src/'                # not under tex/, which is copied to Studio: it holds cut-outs of the press photos
 LOGO = os.path.normpath(HERE + '/../../public/logo.png')
 PPM = 2400                                   # pixels per metre while drawing; the atlas is smaller
 ATLAS = (2048, 1024)
