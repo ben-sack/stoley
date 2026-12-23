@@ -64,10 +64,13 @@ function rotate(b: Ball, dt: number) {
 export function rack() {
   const balls = [makeBall(0, 0, halfLength / 2)]
   const order = [1, 10, 3, 4, 8, 12, 9, 5, 14, 7, 6, 15, 2, 11, 13]
+  // Slight clearance between rows keeps the entire triangle from starting
+  // in contact. Identical on every rack, with the apex on the foot spot.
+  const spacing = ball.diameter + ball.rackGap
   for (let row = 0; row < 5; row++) {
     for (let col = 0; col <= row; col++) {
-      balls.push(makeBall(order[balls.length - 1], (col - row / 2) * ball.diameter,
-        -halfLength / 2 - row * Math.sqrt(3) * radius))
+      balls.push(makeBall(order[balls.length - 1], (col - row / 2) * spacing,
+        -halfLength / 2 - row * Math.sqrt(3) * (spacing / 2)))
     }
   }
   return balls
@@ -111,7 +114,15 @@ function friction(slip: number, limit: number, bodies: number) {
   return Math.sign(-slip) * Math.min(limit, Math.abs(slip) / (bodies * (1 + 1 / inertia)))
 }
 
-function pair(a: Ball, b: Ball, emit?: Emit) {
+interface Impact {
+  a: Ball
+  b: Ball
+  jx: number
+  jz: number
+  spin: number
+}
+
+function pair(a: Ball, b: Ball, impacts: Impact[], emit?: Emit) {
   const dx = b.x - a.x, dz = b.z - a.z
   const squared = dx * dx + dz * dz
   if (squared > (ball.diameter + tolerance) ** 2) return false
@@ -130,15 +141,57 @@ function pair(a: Ball, b: Ball, emit?: Emit) {
     const normal = (1 + 0.95) * closing / 2
     const tangent = friction(vz * nx - vx * nz + a.spin + b.spin, normal * 0.045, 2)
     const jx = nx * normal - nz * tangent, jz = nz * normal + nx * tangent
-    a.vx -= jx
-    a.vz -= jz
-    b.vx += jx
-    b.vz += jz
-    a.spin += tangent / inertia
-    b.spin += tangent / inertia
+    impacts.push({ a, b, jx, jz, spin: tangent / inertia })
     contact(emit, 'ball', closing, (a.x + b.x) / 2, (a.z + b.z) / 2)
   }
   return depth > tolerance || closing > tolerance
+}
+
+function apply({ a, b, jx, jz, spin }: Impact, scale: number) {
+  a.vx -= scale * jx
+  a.vz -= scale * jz
+  b.vx += scale * jx
+  b.vz += scale * jz
+  a.spin += scale * spin
+  b.spin += scale * spin
+}
+
+// All closing pairs in a pass see the same incoming velocities. Otherwise
+// the first neighbour in a tight triangle takes nearly the entire impulse.
+function applyImpacts(impacts: Impact[]) {
+  if (impacts.length === 1) return apply(impacts[0], 1)
+  // Work on each connected set separately. An unrelated collision across
+  // the table must never affect this group's restitution.
+  while (impacts.length) {
+    const group = [impacts.pop()!]
+    const net = new Map<Ball, { x: number; z: number; spin: number }>()
+    let isolated = 0
+    const add = (b: Ball, x: number, z: number, spin: number) => {
+      const v = net.get(b)
+      if (v) {
+        v.x += x
+        v.z += z
+        v.spin += spin
+      } else {
+        net.set(b, { x, z, spin })
+        for (let i = impacts.length - 1; i >= 0; i--) {
+          if (impacts[i].a === b || impacts[i].b === b) group.push(...impacts.splice(i, 1))
+        }
+      }
+      isolated += x * x + z * z + inertia * spin * spin
+    }
+    for (const { a, b, jx, jz, spin } of group) {
+      add(a, -jx, -jz, spin)
+      add(b, jx, jz, spin)
+    }
+    // Twice the energy change is 2v·J + |J|² in mass-weighted units.
+    // The linear term adds exactly. Limit the quadratic term when several
+    // impulses reinforce on one ball, retaining equal and opposite forces.
+    let combined = 0
+    net.forEach(v => { combined += v.x * v.x + v.z * v.z + inertia * v.spin * v.spin })
+    const scale = combined > isolated ? isolated / combined : 1
+    for (const impact of group) apply(impact, scale)
+  }
 }
 
 function rail(b: Ball, x: number, z: number, emit?: Emit) {
@@ -179,19 +232,25 @@ function boundary(b: Ball, emit?: Emit) {
 }
 
 function resolve(balls: Ball[], emit?: Emit) {
-  // Iterate in rack order. Positional projection never feeds velocity.
+  // Project positions in rack order, propagate impulses one layer per pass.
+  const impacts: Impact[] = []
   for (let pass = 0; pass < 128; pass++) {
     let changed = false
+    for (const b of balls) {
+      if (!b.down && boundary(b, emit)) changed = true
+    }
     for (let i = 0; i < balls.length; i++) {
       const a = balls[i]
       if (a.down) continue
-      if (boundary(a, emit)) changed = true
-      if (a.down) continue
       for (let j = i + 1; j < balls.length; j++) {
-        if (!balls[j].down && pair(a, balls[j], emit)) changed = true
+        if (!balls[j].down && pair(a, balls[j], impacts, emit)) changed = true
       }
     }
     if (!changed) break
+    if (impacts.length) {
+      applyImpacts(impacts)
+      impacts.length = 0
+    }
   }
 }
 
@@ -213,9 +272,9 @@ function moving(b: Ball) {
 }
 
 function simulate(balls: Ball[], emit?: Emit) {
-  // Max launch energy bounds any one speed to ~10.65 m/s. At most 9 mm
-  // travel per substep at that speed, well under a radius even head-on.
-  const count = balls.some(b => b.vx ** 2 + b.vz ** 2 > 25) ? 2 : 1
+  // Max launch energy bounds any one speed to ~10.65 m/s. Keep fast
+  // impacts under 4.5 mm of travel per ball to reduce penetration bias.
+  const count = balls.some(b => b.vx ** 2 + b.vz ** 2 > 25) ? 4 : 1
   const dt = step / count
   for (let i = 0; i < count; i++) {
     for (const b of balls) {
