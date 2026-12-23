@@ -60,6 +60,9 @@ export class Walker {
   /** The mouse, if the view follows it: where it is, and the pitch and shift it started from. */
   private mouse: { x: number; y: number; level: number; shift: number } | null = null
   private mouseTurn = 0
+  /** How far the mouse went since the last step, and how settled it is, 0 to 1. */
+  private mouseWent = 0
+  private settled = 0
   private slow = 1
   /** A walk may turn the head until the visitor turns it. */
   private guided = false
@@ -157,11 +160,12 @@ export class Walker {
     // a height that a drag left behind wears off as the mouse moves, never by itself
     m.level += (0 - m.level) * (1 - Math.exp(-Math.abs(y - m.y) * 1.5))
     this.want.yaw += shift - m.shift
+    this.mouseWent += Math.hypot(x - m.x, y - m.y)
     m.x = x; m.y = y; m.shift = shift
     if (this.goal) this.guided = false
   }
   /** The mouse is over a control, outside, or being dragged: nothing turns until point() is called again. */
-  rest() { this.mouse = null }
+  rest() { this.mouse = null; this.settled = 0; this.mouseWent = 0 }
   /** Slows the turning while the mouse is on something: 1 not at all, 0 holds it. */
   hold(share: number) { this.slow = share }
   /** Degrees do not matter to the caller: how much of the turn is left over this thing. */
@@ -399,7 +403,10 @@ export class Walker {
 
     this.turning += (keys.turn * look.turn - this.turning) * toward(dt, 0.09)
     this.want.yaw += this.turning * dt
-    const m = this.mouse, speed = m ? -speedAt(m.x) * pointer.most * this.slow : 0
+    const m = this.mouse, calm = 1 / (1 + (this.mouseWent / dt / pointer.swift) ** 2)
+    this.mouseWent = 0
+    this.settled = calm < this.settled ? calm : this.settled + (calm - this.settled) * toward(dt, pointer.settle)
+    const speed = m ? -speedAt(m.x) * pointer.most * this.slow * this.settled : 0
     this.mouseTurn += (speed - this.mouseTurn) * toward(dt, pointer.ease)
     if (!m && Math.abs(this.mouseTurn) < 0.002) this.mouseTurn = 0
     if (!this.guided) this.want.yaw += this.mouseTurn * dt

@@ -63,6 +63,10 @@ export const FEEL = {
     /** Time constants of the turn starting or stopping, and of looking up and down. */
     ease: 0.16,
     rise: 0.18,
+    /** A mouse on its way somewhere does not turn the view, or what it is heading for would slip away. Halved at this speed (windows' halves per
+     *  second), and back this long after it has slowed down. */
+    swift: 0.7,
+    settle: 0.22,
     /** Share of the turn that is left while the pointer is on something to use, so that it can be clicked. For things that fill much of the
      *  view, `big` radians across or more, it only slows down, or nobody could turn away from the pool table. */
     over: 0,

@@ -174,16 +174,17 @@ export default function FreeRig({ reduced, look, open, start, playback, hooks, s
       if (--r.warm === 0) { scene.traverse((o) => { if (o.userData.warm) { o.frustumCulled = true; delete o.userData.warm } }); walker.setGate(false) }
     }
 
+    // every frame: the turn has to stop the moment the mouse is on something
+    const seen = mode === 'free' && over && !r.dragging ? walker.see(ray(x, y)) : null, hovered = seen?.kind === 'thing' ? seen.thing : null
+    const l = r.shown && over ? label.getBoundingClientRect() : null, onLabel = !!l && x >= l.left && x <= l.right && y >= l.top && y <= l.bottom
+    walker.hold(onLabel ? 0 : hovered ? walker.shareOver(hovered) : 1)
     // a tenth of a second is quick enough for the label and the level
     if ((r.tick += dt) > 0.08) {
       r.tick = 0
       const { near, far, low } = FEEL.sound, d = Math.hypot(p.x - RECORD[0], p.z - RECORD[2]), level = VIEWS.cabinet.room + (low - VIEWS.cabinet.room) * Math.min(1, Math.max(0, (d - near) / (far - near)))
       if (Math.abs(level - r.sound) > 0.01) { r.sound = level; playback.setRoom(level) }
-      const seen = mode === 'free' && over && !r.dragging ? walker.see(ray(x, y)) : null, hovered = seen?.kind === 'thing' ? seen.thing : null
       const close = mode === 'free' && !r.dragging ? walker.near() : null, thing = hovered ?? close
       if (mode !== 'focus') el.style.cursor = r.dragging ? 'grabbing' : hovered ? 'pointer' : look === 'follow' ? 'default' : 'grab'; else el.style.cursor = ''
-      const l = r.shown && over ? label.getBoundingClientRect() : null, onLabel = !!l && x >= l.left && x <= l.right && y >= l.top && y <= l.bottom
-      walker.hold(onLabel ? 0 : hovered ? walker.shareOver(hovered) : 1)
       if (thing !== r.shown) { r.shown = thing; label.style.opacity = thing ? '1' : '0'; if (thing) label.textContent = thing.label + (thing === close && !coarse ? '  ↵' : ''); if (thing === close && thing) label.setAttribute('aria-label', `${thing.label}. Press Enter to use it.`); else label.removeAttribute('aria-label') }
     }
     if (r.shown) {

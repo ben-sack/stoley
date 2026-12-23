@@ -246,6 +246,7 @@ const stillness = async (p) => { const a = await pose(p); await p.waitForTimeout
     await p.mouse.move(960, 330, { steps: 10 }); await turns('the right edge does not turn right', -1)
     const simple = await btn(p, 'Simple view').boundingBox(); await p.mouse.move(simple.x + 30, simple.y + 20, { steps: 6 }); await rests('turns while on a button')
     await p.mouse.move(40, 330, { steps: 10 }); await turns('the left edge does not turn left', 1); await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await rests('turns without the window in front')
+    await place(p, 2.3, 0.2, Math.PI, 0) // facing nothing that could be used, which would hold the turn
     await p.mouse.move(60, 330, { steps: 4 }); await turns('does not wake', 1); await p.keyboard.press('Tab'); await rests('turns a keyboard user')
     await place(p, 2.3, 0.2, 0, 0); await p.mouse.move(500, 320, { steps: 3 }); await p.mouse.down(); await p.mouse.move(900, 320, { steps: 8 }); await p.mouse.up(); await rests('goes on turning after a drag'); must((await yaw()) < -0.3, 'dragging does not work any more')
   })
