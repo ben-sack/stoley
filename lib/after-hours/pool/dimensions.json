@@ -13,9 +13,17 @@
   "pocket": {
     "cornerMouth": 0.1143,
     "sideMouth": 0.127,
-    "dropRadius": 0.052
+    "dropRadius": 0.052,
+    "collarRise": 0.0026,
+    "cupDepth": 0.15,
+    "lipInset": 0.004
   },
-  "cushion": { "noseHeightAboveBed": 0.0363, "depth": 0.05 },
+  "cushion": {
+    "noseHeightAboveBed": 0.0363,
+    "depth": 0.05,
+    "shoulderDepth": 0.016,
+    "shoulderHeightAboveBed": 0.0424
+  },
   "cue": {
     "length": 1.47,
     "tipDiameter": 0.013,
@@ -27,6 +35,7 @@
     "gripFromButt": 0.14
   },
   "sources": {
+    "pocket.collarRise, pocket.cupDepth, pocket.lipInset, cushion.shoulderDepth, cushion.shoulderHeightAboveBed": "Task F, pool.py at 37357df, pockets(), bed() and PROFILE. Lip inset is the cloth rollover.",
     "table": "Task G, approved measurements except railTop. ah-plan/docs/after-hours/floor-plan.md Clearances cites Dimensions.com 7-foot-billiards-pool-table for outside and overall height (railTop assumed), PoolTables.com room-size for rounded play dimensions and WPA for bed height range.",
     "ball": "Task G, standard US pool ball.",
     "pocket.cornerMouth, pocket.sideMouth": "Unconfirmed. Nominal WPA Recommended Equipment Specifications lower limits, adapted to a bar table. Straight distance between nose tips. Corner setback = cornerMouth / sqrt(2), side setback = sideMouth / 2.",
