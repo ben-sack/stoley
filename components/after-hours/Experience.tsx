@@ -101,12 +101,19 @@ export default function Experience() {
   const skipWalk = useCallback(() => { if (walker) walker.skip(); else setSkips((n) => n + 1) }, [walker])
   // The button that was pressed is often gone after the press. If that left the focus nowhere, put it on Skip during the walk and on the controls
   // on arrival, so that the next Tab continues from there. Focus somebody has put elsewhere stays.
+  // Walking about with the mouse, focus stays where it is: moving it would only draw a ring round a button nobody asked for.
+  const byKey = useRef(true)
+  useEffect(() => {
+    const key = () => { byKey.current = true }, point = () => { byKey.current = false }
+    window.addEventListener('keydown', key, true); window.addEventListener('pointerdown', point, true)
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', point, true) }
+  }, [])
   const skip = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (mode !== '3d' || !moved.current || (document.activeElement && document.activeElement !== document.body)) return
+    if (mode !== '3d' || !moved.current || (walker && !byKey.current) || (document.activeElement && document.activeElement !== document.body)) return
     const at = walking ? skip.current : panel.current
     at?.focus({ preventScroll: true })
-  }, [mode, view, walking])
+  }, [mode, view, walking, walker])
   useEffect(() => {
     if (mode !== '3d') return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }

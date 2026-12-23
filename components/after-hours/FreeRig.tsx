@@ -38,6 +38,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
   const aspect = useThree((s) => s.size.width / s.size.height)
   const walker = useMemo(() => { const w = new Walker(aspect, hooks); w.setGate(true); return w }, []) // eslint-disable-line react-hooks/exhaustive-deps -- one person per visit
+  const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
   const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3() }).current
 
   useEffect(() => { onWalker(walker); return () => onWalker(null) }, [walker, onWalker])
@@ -162,13 +163,16 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
       const seen = mode === 'free' && over && !r.dragging ? walker.see(ray(x, y)) : null, hovered = seen?.kind === 'thing' ? seen.thing : null
       const close = mode === 'free' && !r.dragging ? walker.near() : null, thing = hovered ?? close
       if (mode !== 'focus') el.style.cursor = r.dragging ? 'grabbing' : hovered ? 'pointer' : 'grab'; else el.style.cursor = ''
-      if (thing !== r.shown) { r.shown = thing; label.style.opacity = thing ? '1' : '0'; if (thing) label.textContent = thing.label + (thing === close ? '  ↵' : ''); if (thing === close && thing) label.setAttribute('aria-label', `${thing.label}. Press Enter to use it.`); else label.removeAttribute('aria-label') }
+      if (thing !== r.shown) { r.shown = thing; label.style.opacity = thing ? '1' : '0'; if (thing) label.textContent = thing.label + (thing === close && !coarse ? '  ↵' : ''); if (thing === close && thing) label.setAttribute('aria-label', `${thing.label}. Press Enter to use it.`); else label.removeAttribute('aria-label') }
     }
     if (r.shown) {
-      const m = middle(r.shown), v = r.ray.set(m[0], m[1], m[2]).project(camera), w = label.offsetWidth, h = label.offsetHeight
+      // under a poster, so that it does not cover what it names; just above everything else
+      const m = middle(r.shown), { z0, z1 } = r.shown.boxes[0]
+      m[1] = r.shown.opens.kind === 'poster' ? z0 - 0.07 : z1 + 0.07
+      const v = r.ray.set(m[0], m[1], m[2]).project(camera), w = label.offsetWidth, h = label.offsetHeight
       if (v.z < 1) {
         const lx = ((v.x + 1) / 2) * b.width - w / 2, ly = ((1 - v.y) / 2) * b.height - h / 2
-        label.style.transform = `translate(${Math.round(Math.min(b.width - w - 12, Math.max(12, lx)))}px,${Math.round(Math.min(b.height - h - 150, Math.max(130, ly)))}px)`
+        label.style.transform = `translate(${Math.round(Math.min(b.width - w - 12, Math.max(12, lx)))}px,${Math.round(Math.min(b.height - h - 104, Math.max(130, ly)))}px)`
       }
     }
   })

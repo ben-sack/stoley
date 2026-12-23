@@ -131,6 +131,12 @@ test('scrolling out past the point lets go, with the same result as leaving; the
   same(w.pose(true), home, 'the flick must not walk back as well'); run(w, 0.3)
   wheel(w, 100, 1); run(w, 1); assert.ok(w.pose(true).z > home.z + 0.1, 'a new gesture walks')
 })
+test('momentum that a busy machine delivers in fits is still one flick; a new push is a new one', () => {
+  const w = new Walker(WIDE); w.place(1.2, -7.2, 0, 0); const home = w.pose(true); w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); run(w, 0.5)
+  for (let i = 0; i < 70; i++) { const gap = i && i % 9 === 0 ? 0.5 : 1 / 60; run(w, gap); w.wheel(90 * Math.exp(-i / 18) + 1, i ? gap : 1) }
+  until(w, () => w.get().mode === 'free'); same(w.pose(true), home, 'walked back')
+  run(w, 0.3); for (const px of [4, 12, 30, 40, 30]) wheel(w, px, px === 4 ? 0.3 : 1 / 60); run(w, 1); assert.ok(w.pose(true).z > home.z + 0.1, 'a new push does nothing')
+})
 test('a slow scroll lets go too, and two mouse notches do not', () => {
   const w = stand('pool'); wheel(w, 100, 1); wheel(w, 100, 0.12); assert.equal(w.get().mode, 'focus'); wheel(w, 100, 0.12); assert.notEqual(w.get().mode, 'focus')
 })

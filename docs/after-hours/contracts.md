@@ -144,6 +144,7 @@ Run from the worktree root. `B` is `/Applications/Blender.app/Contents/MacOS/Ble
 | Servers | `npm run dev -- -p 3111`, `npm run build`, `npm start -- -p 3111` |
 | Checks | `node art/after-hours/smoke.mjs 3111`, and the same for `zones.mjs` and `perf.mjs` |
 | Unit tests | `art/after-hours/unit.sh`, or with a test's name |
+| Frame times on a walk through the whole room | `node art/after-hours/perf-free.mjs 3111` |
 | Loudest possible mix | `node art/after-hours/limiter.mjs`. Rendered offline, nothing is heard |
 | Captures | `node art/after-hours/shoot.mjs 3111 <out dir> 'overview=@1440x900' 'cabinet=view=cabinet@1440x900'` |
 | Anything else that uses the GPU | `python3 art/after-hours/gpu_lock.py --label "why" -- <command>` |
@@ -194,6 +195,28 @@ A file has one owner. A new file belongs to the task whose row covers its folder
 - I owns the turntable's shape and C its behaviour. I must keep the pivots, `TONEARM` geometry and platter height above. If one has to change, tell C and the integrator.
 - `pool/dimensions.json` holds the ball, pocket, cushion and table measurements once, in metres. Python and TypeScript both read it.
 - D and F can use `preview.py` as soon as their module file exists. They need no entry in `zones.py` until integration.
+
+## Free walking (`?move=free`, prototype)
+
+Walking and looking through somebody's eyes. Without the switch nothing changes. Decided by Ben on 2026-12-23; it replaces the brief's "no free roaming".
+
+| File | Holds |
+|---|---|
+| `lib/after-hours/free/config.ts` | Every number of how it feels: pace, lens, look speed, scroll thresholds |
+| `lib/after-hours/free/room.json` | The one walkable map, written by `docs/after-hours/plans/plan.py`. Never edit it by hand |
+| `lib/after-hours/free/map.ts` | Collision, sliding, ways round things |
+| `lib/after-hours/free/things.ts` | What can be used, as data |
+| `lib/after-hours/free/walker.ts` | The person. Pure: inputs in, `step(dt)`, `pose()` out |
+| `components/after-hours/FreeRig.tsx` | Mouse, touch, wheel, keys, camera, label |
+
+- **New furniture** goes into `as_built()` in `plan.py`, then run it. `free.test.ts` walks round everything.
+- **A new thing to use** is one entry in `THINGS`: an id, a label, boxes to point at, where to stand, what opens. The comment on `Thing` shows a book. A new sort of panel is a new kind of `Opens`.
+- **Hooks** (`FreeHooks`): `onFocusPoster(id | null)` for the information panel, `onTurntablePov(active)` with `TURNTABLE_POV` for hands, `onOpen(opens | null)` for anything. They are connected in `Experience.tsx`.
+- While something is in use, `view` is that thing's view, so its controls, sounds and tests work as with the fixed views. Otherwise `view` is `overview` and `free` is true.
+- Something clicked returns you to where you stood. Something reached with a button lets you go one step back from it.
+- One scroll gesture, with its momentum, does one thing. Over a panel, list or slider the wheel belongs to that.
+- All zones load right after the first view. Until they have, nobody can get to where the television could be seen (`GATE`).
+- With `?stats=1`: `__afterHoursFree` is the walker and `__afterHoursSpot(id or [x, z])` where something is on the page.
 
 ## Interaction timeline
 

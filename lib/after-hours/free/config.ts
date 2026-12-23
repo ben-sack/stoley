@@ -81,6 +81,9 @@ export const FEEL = {
     store: 1,
     /** A flick and its momentum are one gesture until it has been this quiet. The gesture that lets go, or that arrives, does nothing else. */
     quiet: 0.24,
+    /** Late momentum: fading events weaker than a wheel notch still count as the same flick for this long. */
+    tail: 1,
+    notch: 60,
     /** Trackpad pinches arrive as very small wheel steps; two fingers on glass as px between them. */
     pinchWheel: 7,
     pinchTouch: 1.6,

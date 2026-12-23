@@ -71,6 +71,7 @@ export class Walker {
   private spent = false
   private sinceScroll = Infinity
   private lastSign = 0
+  private lastSize = 0
   private walked = 0
   private swaying = 0
   private entered = false
@@ -183,9 +184,11 @@ export class Walker {
    */
   wheel(px: number, sinceLast: number) {
     const sign = Math.sign(px)
-    // a new gesture: a pause, or a deliberate turn of direction (momentum never changes its mind)
-    if (sinceLast > scroll.quiet || (sign !== this.lastSign && Math.abs(px) > 3)) this.spent = false
-    this.lastSign = sign
+    // A new gesture: a pause, or a deliberate turn of direction. Momentum never changes its mind and only fades, so a weak event that is no
+    // stronger than the last one still belongs to the flick, even if a busy machine delivered it late.
+    const size = Math.abs(px), fading = sinceLast < scroll.tail && size < scroll.notch && size <= this.lastSize * 1.1
+    if ((sinceLast > scroll.quiet && !fading) || (sign !== this.lastSign && size > 3)) this.spent = false
+    if (sign) { this.lastSign = sign; this.lastSize = size }
     if (this.spent || !sign) return
     if (this.mode === 'focus') return this.ease(-px)
     if (this.mode !== 'free' && !(this.goal && !this.goal.exact)) { this.spent = true; return }
@@ -258,6 +261,7 @@ export class Walker {
   }
   /** For tests and captures: stands somewhere at once. */
   place(x: number, z: number, yaw: number, pitch = 0) {
+    if (this.mode === 'focus') this.open(null)
     this.goal = this.tween = null; this.thing = null; this.mode = 'free'; this.v = [0, 0]; this.stored = 0; this.entered = true; this.home = null
     this.p = { ...this.standing(), x, z, yaw, pitch }; this.want = { yaw, pitch }; this.guided = false
     this.publish()
