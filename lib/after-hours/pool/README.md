@@ -4,7 +4,7 @@ I recommend the local solver for the 16 balls. No new dependency. No sound or pl
 
 | Concern | Local solver | Rapier alternative |
 | --- | --- | --- |
-| Size | About 4 KB gzip for TypeScript's ES2020 CommonJS output of physics, table and dimensions combined, before minification | Additional JS and WebAssembly for a general rigid body engine. No package installed or downloaded to measure it |
+| Size | About 5.9 KB gzip for TypeScript's ES2020 CommonJS output of physics, drop, table and dimensions combined, before minification | Additional JS and WebAssembly for a general rigid body engine. No package installed or downloaded to measure it |
 | Repeatability | Fixed ticks and substep choice, stable rack order and no random input. Tests compare full states and contacts on one JS runtime | Would still require fixed stepping, stable insertion order, build selection and replay tests |
 | Spin | Solid sphere inertia, cloth slip, rolling resistance, side spin, tangential transfer on rails and balls | A planar disc has only one spin axis. Cloth slip and rolling would still require custom state or a constrained 3D simulation |
 | Tunnelling | At the maximum launch energy, travel is below one third of a radius per substep. Iterated contact projection handles the tight rack. Grazing contacts and point jaws are approximations | Continuous collision detection is attractive for faster or more varied shapes, with additional tuning and CPU cost |
@@ -28,3 +28,35 @@ out=$(mktemp -d)
 node_modules/.bin/tsc --target es2020 --strict --module commonjs --resolveJsonModule --esModuleInterop --skipLibCheck --outDir "$out" lib/after-hours/pool/*.ts
 node --test "$out"/pool/*.test.js
 ```
+
+## Break comparison
+
+The old solver applied each pair's impulse immediately. In a tight triangle the first neighbour took most of the momentum before the second got a turn. On the straight shot, 125 ms after the cue struck, the fastest object ball was moving at 6.66 m/s and six were below 0.30 m/s. The new peak is 3.38 m/s, with three below 0.30 m/s.
+
+To isolate contact order, I kept the exact ball positions from `9fd1f32` and changed only the order of the object balls in memory. Processing by ball number cut the average cluster count from 5.74 balls to 1.07. This also broke up the cluster on the perfectly straight shot. The same 101 shots with each of the following changes alone still left 4.49 to 5.90 balls clustered.
+
+- Increase ball restitution from 0.95 to 0.99 or cushion restitution from 0.76 to 0.88.
+- Reduce the sliding coefficient from 0.20 to 0.12 or the rolling coefficient from 0.018 to 0.009.
+- Raise launch speed from 9 to 11 m/s.
+
+`f779b1b` keeps the original speed, restitution and friction. Each pass computes impulses from the same incoming velocities, limits their combined energy per connected set of impacts, then applies them together. Sequential position correction still uses rack order. The triangle has a fixed 0.2 mm gap between neighbours. No random input is needed. Above 5 m/s, four substeps per tick reduce the penetration at impact. The apex stays on the foot spot. Use the runtime rack positions when loading F's ball nodes, since the back corners now sit 0.8 mm farther from the apex.
+
+### Results
+
+Both versions played the 101 breaks in `break.test.ts`, with full power, no spin and aim from −0.020 to +0.020 radians in 0.0004 radian steps. Times start at cue impact and include any pocket drop. The mean spread for each shot is the mean pairwise centre distance of the remaining object balls. Near-touching means a gap below 1 mm. A cluster consists of at least three balls connected by gaps below half a ball diameter. Counts include each qualifying object ball once. Rail contacts include the cue ball and repeated rebounds.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Mean spread | 0.510 m | 0.792 m |
+| Near-touching balls per break | 0.80 | 0.06 |
+| Clustered balls per break | 5.74 | 0.33 |
+| Rail contacts per break | 17.16 | 19.61 |
+| Object balls pocketed per break | 0.43 | 1.38 |
+| Breaks pocketing one or two | 36/101 | 68/101 |
+| Scratches | 6/101 | 13/101 |
+| Mean settle time | 3.92 s | 4.14 s |
+| Longest settle time | 4.62 s | 4.89 s |
+
+The straight break now pockets two balls with 24 rail contacts and no scratch. All 101 shots reached all four sides. Scratches were more frequent over this sweep. These figures describe the tested inputs and are not predictions for all players.
+
+A separate check compared 90 two-ball shots at 10–35% power with five aim angles and three spin settings. Contact events, final states and tick counts matched exactly.
