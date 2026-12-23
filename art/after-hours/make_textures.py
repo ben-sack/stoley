@@ -1,9 +1,11 @@
-"""Derive the textures that are not used straight from source. Needs pillow + numpy.
+"""Derive the textures that are not used straight from source. Reads and writes AH_ASSETS.
+   Needs pillow + numpy: $AH_ASSETS/venv/bin/python make_textures.py [output folder, default $AH_ASSETS/gen]
    rug.jpg      crop of the Met 446636 photograph to the textile edge
    rug_nor.png  woven pile normal; vinyl_*.png groove maps; vu.png meter face; cloth_nor.png grille"""
-import os, numpy as np
+import os, sys, numpy as np
+from paths import ASSETS
 from PIL import Image, ImageDraw, ImageFilter
-H=os.path.dirname(os.path.abspath(__file__)); C=H+'/cache/'; O=H+'/cache/gen/'; os.makedirs(O,exist_ok=True)
+C=ASSETS+'/'; O=(sys.argv[1] if len(sys.argv)>1 else C+'gen')+'/'; os.makedirs(O,exist_ok=True)
 rng=np.random.default_rng(7)
 def nrm(h,s):
     gx=np.roll(h,-1,1)-np.roll(h,1,1); gy=np.roll(h,-1,0)-np.roll(h,1,0)
