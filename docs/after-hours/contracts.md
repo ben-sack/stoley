@@ -138,7 +138,7 @@ Two lightmap traps:
 
 Every lightmap is denoised after the bake (`scene/denoise.py`), because Cycles' own switch does nothing for bakes. Tested on the corner's three whole atlases at 512 px and 96 samples against 1024 samples: less error than the old median filter in every group, near the edges of islands as well as inside them, and brightness within about 1%.
 
-Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall` and `games` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then the rest.
+Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then `tvcorner`, then the rest.
 
 ## Commands
 
@@ -236,7 +236,7 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 
 Nothing else has to be baked first: the zones in its `context` are built from their modules and only light it.
 
-1. **Needs:** the same commit; Blender 5.3.1 (`gpu()` in `scene/kit.py` asks for Metal, so a Mac); Node 22 with `npm ci` done; an `AH_ASSETS` folder with everything the zone and its context read, plus its `venv` with Pillow and numpy. If it is not at `~/Projects/stoley-assets`, set `AH_ASSETS` for both commands.
+1. **Needs:** the same commit; Blender 5.3.1 (a Mac, or Studio, see below); Node 22 with `npm ci` done; an `AH_ASSETS` folder with everything the zone and its context read, plus its `venv` with Pillow and numpy. If it is not at `~/Projects/stoley-assets`, set `AH_ASSETS` for both commands.
 2. **Bake,** from the worktree root. Trial 512 px, final 1024 px, both 96 samples. The build folder is taken from `art/after-hours/`:
 
 ```
@@ -247,7 +247,15 @@ Nothing else has to be baked first: the zones in its `context` are built from th
 4. **Bring back** `public/after-hours/zones/<id>/`, `lib/after-hours/zones/<id>.json` and any new file in `public/after-hours/textures/shared/`. The model, its lightmaps and the JSON belong together: never mix two bakes. `build/` stays where it is.
 5. **Then bake the zones it lights or shades,** if a lamp or a shape changed: those with this zone in their `context` in `scene/zones.py`. After a change of material only, the zone itself is enough, unless it is large and close enough to colour its surroundings.
 
-The GPU lock is one per machine. Two machines may bake different zones at once, from the same commit. A final bake is the integrator's, on the orchestrator's word.
+**On Studio** (Windows, RTX 4080) step 2 goes through a wrapper that swaps Metal for OptiX and takes Studio's own GPU lock. The checkout stays as it is:
+
+```
+python ~/Projects/stoley-tools/ah-blender.py art/after-hours/bake_export.py -- lounge 512 96 build/trial
+```
+
+The wrapper replaces two exact pieces of `gpu()` in `scene/kit.py` and stops with an error if they have changed, so tell the orchestrator before touching those lines. `postprocess.sh` is a bash script and looks for `venv/bin/python`; set `PY` if Python is elsewhere, or bring `art/after-hours/build/<folder>/<id>/` to the Mac and publish there.
+
+The GPU lock is one per machine. Two machines may bake different zones at once, from the same commit. **The final bake stays on the Mac.** It is the integrator's, on the orchestrator's word.
 
 ## Interaction timeline
 
