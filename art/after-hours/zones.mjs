@@ -58,7 +58,8 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     arrive(); await ready(p); must((await states(p)).beyond === 'ready', 'ready without beyond')
   })
   test('television and balls are not downloaded with the first view', async (p) => {
-    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?stats=1'); await ready(p); const early = urls.slice(); must(!early.some((u) => /zones\/(bar|lounge|pool)\//.test(u)) || (await states(p)).bar === 'loading', 'on-demand zone in the first view'); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 })
+    const urls = []; let asked = null; p.on('request', (r) => urls.push(r.url())); await p.route('**/zones/bar/model.glb', async (r) => { asked = await states(p); await r.continue() })
+    await p.goto(lab + '?stats=1'); await ready(p); await p.waitForFunction(() => window.__afterHoursZones.states().bar, null, { timeout: 15000 }); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 }); must(asked && ['corner', 'beyond', 'shelf', 'posters'].every((z) => asked[z] === 'ready'), `the bar was asked for before the first view was there: ${JSON.stringify(asked)}`); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 })
     must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'television or balls loaded unasked'); const s = await states(p); must(s.beyond === 'ready' && s.shelf === 'ready' && s.posters === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
   })
   test('walking freely: the bar is asked for first, and one that comes late fades in without stopping anybody', async (p) => {

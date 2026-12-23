@@ -82,8 +82,11 @@ test('use and leave: back to exactly where somebody stood, never through anythin
   }
 })
 test('a button brings somebody there; leaving is then a step back, not the whole way', () => {
-  const w = new Walker(WIDE); w.use(thing('tv'), true); until(w, () => w.get().mode === 'focus', 30, clear); const a = at(w)
-  w.leave(); until(w, () => w.get().mode === 'free', 10, clear); const d = dist(at(w), a); assert.ok(d < FEEL.use.stepBack + 0.05, `${d} m`); assert.equal(w.pose(true).eye, FEEL.body.eye)
+  for (const id of ['tv', 'pool', 'records']) {
+    const w = new Walker(WIDE); w.use(thing(id), true); until(w, () => w.get().mode === 'focus', 30, clear); const a = at(w)
+    w.leave(); until(w, () => w.get().mode === 'free', 10, clear); const d = dist(at(w), a); assert.equal(w.pose(true).eye, FEEL.body.eye)
+    assert.ok(d > FEEL.use.stepBack / 2 && d < FEEL.use.stepBack + 0.05, `${id}: ${d} m`) // the sofa stands right behind whoever watches television
+  }
 })
 test('going from one thing to the next keeps the place to return to', () => {
   const w = new Walker(WIDE); w.place(-0.9, 0.9, 0, 0); const home = w.pose(true)

@@ -3,6 +3,10 @@
   "cameras": {},
   "lights": [],
   "lightmaps": {
+    "sofa": {
+      "path": "/after-hours/zones/lounge/lightmap-sofa.webp",
+      "scale": 0.9
+    },
     "tv": {
       "path": "/after-hours/zones/lounge/lightmap-tv.webp",
       "scale": 1.5
