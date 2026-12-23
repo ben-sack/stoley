@@ -1,0 +1,79 @@
+import type { ComponentType } from 'react'
+import type * as THREE from 'three'
+import type { LightDef, View, ViewName } from '../scene-manifest'
+import type { Playback, PlaybackState } from '../playback'
+
+/** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
+export type ZoneId = 'corner' | 'beyond'
+
+/** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
+export interface ZoneData {
+  id: string
+  model: string
+  /** Lightmap group -> file and scale. Group g belongs to the mesh `static_<g>` in the model. */
+  lightmaps: Record<string, { path: string; scale: number }>
+  lights: LightDef[]
+  cameras: Record<string, View>
+}
+
+export interface ZoneDef {
+  id: ZoneId
+  data: ZoneData
+  /** 'first-view' zones load at once and are waited for before data-ready. Otherwise: load when one of these views is opened. */
+  loadOn: 'first-view' | ViewName[]
+  /** A required zone that fails sends the visitor to the simple view. Any other zone is left out and the rest carries on. */
+  required?: boolean
+  /** Extra images that belong to this zone, loaded and disposed with it. */
+  textures?: Record<string, string>
+  /** Return a material to replace the default treatment of `src`, or null to keep the default. */
+  material?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh, textures: Record<string, THREE.Texture>) => THREE.Material | null
+  /** Distinguishes meshes that share a source material but need different ones. */
+  materialKey?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => string
+  /** Materials that keep alpha blending. All others with alpha become cut-outs. */
+  blend?: string[]
+  /** Nodes that must exist. A missing one fails the load instead of breaking an animation later. */
+  nodes?: string[]
+  /** Interactive part. Leave out for a static zone. It renders `zone.root` itself. */
+  View?: ComponentType<ZoneViewProps>
+}
+
+export interface LoadedZone {
+  id: ZoneId
+  root: THREE.Group
+  /** Throws if the node is missing. */
+  node: (name: string) => THREE.Object3D
+  /** First material made from the named Blender material, if any. */
+  material: (name: string) => THREE.Material | undefined
+  textures: Record<string, THREE.Texture>
+  /** Frees every geometry, material and texture this zone brought in. Safe to call twice. */
+  dispose: () => void
+}
+
+export type ZoneState =
+  | { status: 'loading' }
+  | { status: 'ready'; zone: LoadedZone }
+  | { status: 'error'; error: Error }
+/** A zone with no entry is idle: never asked for, or disposed. */
+export type ZoneStates = Readonly<Partial<Record<ZoneId, ZoneState>>>
+
+export interface ZoneStore {
+  /** Idempotent while loading or ready. After an error it tries again. Resolves when settled and never rejects. */
+  load: (id: ZoneId) => Promise<void>
+  dispose: (id: ZoneId) => void
+  /** Marks a zone as failed and frees it, for errors that happen after loading. */
+  fail: (id: ZoneId, error: Error) => void
+  get: () => ZoneStates
+  subscribe: (fn: () => void) => () => void
+}
+
+/** What every zone's View receives. */
+export interface ZoneViewProps {
+  zone: LoadedZone
+  view: ViewName
+  state: PlaybackState
+  playback: Playback
+  reduced: boolean
+  high: boolean
+  onView: (v: ViewName) => void
+  onSelect: (id: string) => void
+}

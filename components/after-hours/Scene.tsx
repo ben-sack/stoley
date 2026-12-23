@@ -1,10 +1,10 @@
 'use client'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import CameraRig from './CameraRig'
-import ListeningCorner from './ListeningCorner'
+import ZoneLayer from './zones/ZoneLayer'
 import type { ViewName } from '@/lib/after-hours/scene-manifest'
 import type { Playback, PlaybackState } from '@/lib/after-hours/playback'
 
@@ -32,7 +32,7 @@ export default function Scene({ stats, quality, onLost, ...p }: Props) {
     >
       {ready && quality === 'auto' && <PerformanceMonitor bounds={() => [40, 58]} flipflops={1} onDecline={() => setHigh(false)} />}
       <CameraRig view={p.view} reduced={p.reduced} />
-      <Suspense fallback={null}><ListeningCorner {...p} high={high} onReady={done} /></Suspense>
+      <ZoneLayer {...p} high={high} debug={stats} onReady={done} />
       {stats && <Stats high={high} />}
     </Canvas>
   )

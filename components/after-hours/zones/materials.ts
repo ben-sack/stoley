@@ -44,5 +44,6 @@ export function vinyl(src: THREE.MeshStandardMaterial) {
   map.needsUpdate = true
   const m = new THREE.MeshPhysicalMaterial({ map: src.map, roughnessMap: src.roughnessMap, roughness: 1, metalness: 0, anisotropy: 0.85, anisotropyMap: map })
   m.name = src.name
+  m.addEventListener('dispose', () => map.dispose())
   return m
 }

@@ -1,0 +1,50 @@
+{
+  "id": "beyond",
+  "cameras": {},
+  "lights": [
+    {
+      "name": "L_bar",
+      "type": "point",
+      "position": [
+        2.9,
+        1.5,
+        -5.45
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 2.387
+    },
+    {
+      "name": "L_far",
+      "type": "spot",
+      "position": [
+        2.25,
+        1.94,
+        -4.35
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 23.873,
+      "target": [
+        2.25,
+        0.94,
+        -4.35
+      ],
+      "angle": 1.2217,
+      "penumbra": 0.5
+    }
+  ],
+  "lightmaps": {
+    "beyond": {
+      "path": "/after-hours/zones/beyond/lightmap-beyond.webp",
+      "scale": 1.923
+    }
+  },
+  "model": "/after-hours/zones/beyond/model.glb"
+}
