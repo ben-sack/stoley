@@ -1,0 +1,27 @@
+asset_id,priority,node_or_path,origin,source_url,creator,license_or_permission,source_file,dimensions_m,movable_parts,quality_status
+room-shell,P0,static_shell,Authored in Blender,,This project,Own work,art/after-hours/build_scene.py,4.8 x 4.0 x 2.8 corner plus stub of future room,none,baseline
+wall-brick,P0,material brick,Scanned PBR,https://polyhaven.com/a/red_brick_03,Rob Tuytel,CC0,cache/tex/red_brick_03,1.0 m tile used at 1.15 m,none,baseline; 1 m repeat can be noticed on the long wall
+wall-plaster,P0,material plaster,Scanned PBR,https://polyhaven.com/a/plastered_wall_04,Rob Tuytel,CC0,cache/tex/plastered_wall_04,3.2 m tile,none,baseline
+floor,P0,material floor,Scanned PBR,https://polyhaven.com/a/plank_flooring_04,Dimitrios Savva,CC0,cache/tex/plank_flooring_04,2.0 m tile,none,baseline
+timber,P0,material timber,Scanned PBR,https://polyhaven.com/a/dark_wooden_planks,Amal Kumar,CC0,cache/tex/dark_wooden_planks,2.0 m tile,none,baseline
+walnut,P0,materials walnut and walnut_dark,Scanned PBR (tinted),https://polyhaven.com/a/walnut_veneer,Jenelle van Heerden,CC0,cache/tex/walnut_veneer,1.8 m tile,none,baseline
+rug,P0,material rug,"Photograph of a 16th-century Silk Kashan Carpet, accession via object 446636, on authored mesh",https://www.metmuseum.org/art/collection/search/446636,The Metropolitan Museum of Art,CC0 (Met Open Access; isPublicDomain true),cache/rug_full.jpg,2.68 x 1.94,none,baseline; no fringe geometry
+cabinet,P0,static_hifi,Authored in Blender,,This project,Own work,build_scene.py cabinet(),1.70 x 0.46 x 0.72,none,baseline
+turntable,P0,turntable,Authored in Blender,,This project,Own work,build_scene.py turntable(),0.47 x 0.37,tt_platter; tt_record; tt_tonearm,hero; no dust cover; generic design with no maker's mark
+vinyl-disc,P0,tt_record,Authored in Blender,,This project,Own work,build_scene.py; make_textures.py,0.30 diameter,own pivot,hero
+sleeves,P0,sleeve_<release id>,Authored geometry with repository covers,,Stoley (covers),Existing site artwork; reuse in this room to be confirmed by the artist,public/covers/*.jpg,0.315 square,each sleeve,baseline; covers are 640 px so close-ups are soft
+speakers,P0,static_props,Authored in Blender,,This project,Own work,build_scene.py speaker(),0.40 x 0.33 x 0.74 on 0.20 stands,none,baseline
+amplifier,P1,static_hifi + vu_needle_0/1,Authored in Blender,,This project,Own work,build_scene.py amp(),0.43 x 0.30 x 0.145,VU needles,baseline
+chair,P0,static_props,Licensed model,https://polyhaven.com/a/mid_century_lounge_chair,Kuutti Siitonen,CC0,cache/models/mid_century_lounge_chair,0.93 wide (scaled 0.92),none,baseline
+side-table,P1,static_props,Licensed model,https://polyhaven.com/a/side_table_tall_01,James Ray Cock,CC0,cache/models/side_table_tall_01,0.55 tall (scaled 0.72),none,baseline
+plant,P1,static_props,Licensed model,https://polyhaven.com/a/potted_plant_02,Rico Cilliers,CC0,cache/models/potted_plant_02,scaled 1.05,none,baseline
+wall-sconce,P1,static_props,Licensed model,https://polyhaven.com/a/industrial_wall_sconce,Ulan Cabanilla,CC0,cache/models/industrial_wall_sconce,0.34 tall,none,baseline
+lamps,P0,static_hifi and static_props,Authored in Blender,,This project,Own work,build_scene.py table_lamp() floor_lamp(),0.41 and 1.55 tall,none,baseline; shade has no fabric weave
+glass-and-book,P1,static_props,Authored in Blender,,This project,Own work,build_scene.py,,none,PLACEHOLDER: tumbler is opaque rather than refractive
+future-room,P1,static_shell far_*,Authored in Blender,,This project,Own work,build_scene.py,,none,PLACEHOLDER: simple bench bottles and pendant seen through the opening
+logo,P1,logo_print,Repository PNG,,Stoley,Existing site asset; confirm reuse,public/logo.png,0.40 wide,none,on the left wall; outside the main views
+test-loop-a,P0,public/after-hours/audio/test-loop-a.m4a,Synthesised from sine and noise,,This project,Own work. NOT Stoley's music,art/after-hours/make_test_loops.py,16.3 s,,labelled fixture
+test-loop-b,P0,public/after-hours/audio/test-loop-b.m4a,Synthesised from sine and noise,,This project,Own work. NOT Stoley's music,art/after-hours/make_test_loops.py,18.5 s,,labelled fixture
+release-audio,P0,,MISSING,,Stoley,Approval and files required,,,,BLOCKER for real playback
+lightmaps,P0,public/after-hours/textures/lightmap-*.webp,Cycles bake to UV2,,This project,Own work,bake_export.py; encode_lightmaps.py,,,baseline
+reflection,P0,public/after-hours/textures/room.hdr,Cycles panorama of this room,,This project,Own work,bake_export.py,512 x 256,,baseline

@@ -2,24 +2,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
-
-const releases = [
-  { title: 'Seeking Pleasure',  label: 'Independent',             year: '2025', type: 'Single', cover: '/covers/seeking-pleasure.jpg',  rotation: -4  },
-  { title: 'Annie',             label: 'Independent',             year: '2024', type: 'Single', cover: '/covers/annie.jpg',              rotation: 3   },
-  { title: 'Push That',         label: 'Catch & Release Records', year: '2024', type: 'Single', cover: '/covers/push-that.jpg',          rotation: -2  },
-  { title: 'Brrr',              label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/brrr.jpg',               rotation: 5   },
-  { title: 'Kilimanjaro',       label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/kilimanjaro.jpg',        rotation: -6  },
-  { title: 'Forget Her',        label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/forget-her.jpg',         rotation: 2   },
-  { title: 'Yesu',              label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/yesu.jpg',               rotation: -3  },
-  { title: 'Let It Whip',       label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/let-it-whip.jpg',        rotation: 6   },
-  { title: 'Here We Go Again',  label: 'Independent',             year: '2023', type: 'Single', cover: '/covers/here-we-go-again.jpg',   rotation: -5  },
-  { title: 'Lies to be Told',   label: 'Independent',             year: '2022', type: 'Single', cover: '/covers/lies-to-be-told.jpg',    rotation: 4   },
-  { title: 'Back to the Funk',  label: 'Independent',             year: '2022', type: 'Single', cover: '/covers/back-to-the-funk.jpg',   rotation: -2  },
-  { title: 'Slave',             label: 'Independent',             year: '2022', type: 'Single', cover: '/covers/slave.jpg',              rotation: 7   },
-  { title: 'Shake That Thang!', label: 'Independent',             year: '2022', type: 'Single', cover: '/covers/shake-that-thang.jpg',   rotation: -4  },
-]
-
-interface Release { title: string; label: string; year: string; type: string; cover: string; rotation: number }
+import { releases, type Release } from '@/lib/releases'
 
 function CoverCard({ release, index, onOpen }: { release: Release; index: number; onOpen: () => void }) {
   const [hovered, setHovered] = useState(false)
