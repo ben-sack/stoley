@@ -20,6 +20,7 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 | `shelf` | inside `beyond` | | The bottles over the posters: all the arrival camera sees of the bar. Optional, first view |
 | `bar` | inside `beyond` | | Counter, back bar, stools, pendants. Optional, fetched right after the first view (`next`), before every other on-demand zone. If it arrives in sight it fades in. Plan x −1.24 to −0.90, y 7.22 to 7.48 on the counter stays free for the booking cards |
 | `posters` | inside `beyond` | | Nine posters on the far and right walls, with two small lamps whose light is only baked. Optional, first view. Group `posters`, no moving nodes |
+| `wall` | inside `beyond` | | The lounge's left plaster wall: frames, loose prints, the shelf by the television, a crate and a pile of records. On demand, after `bar`; if it arrives in sight it fades in. Its three small lamps are baked only and light `beyond` and `lounge` |
 | `lounge` | inside `beyond` | | Television and stand. On demand |
 | `pool` | inside `beyond` | | Sixteen balls and the cue. On demand, nothing baked |
 
@@ -45,7 +46,7 @@ An object belongs to one zone. It must not stick out into another, because each 
 
 ## Node names and pivots
 
-Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `bar`, `shelf`, `posters` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
+Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `bar`, `shelf`, `posters`, `wall` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
 
 Moving parts keep a named node whose origin is the pivot. World positions, runtime axes:
 
@@ -101,7 +102,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 | `dispose(id)` | Frees everything the zone brought. Shared textures go when their last zone does. A load still under way is dropped when it arrives |
 | `fail(id, error)` | Same, but leaves the zone in `error` |
 
-- `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls for 20 s after the required zones are in counts as failed.
+- `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls (nothing at all arriving for 20 s) after the required zones are in counts as failed.
 - A `required` zone that fails sends the visitor to the simple view. So does one that stalls: nothing of the room arriving for 20 s. Any other failure, in loading or in its component, removes that zone and those that stand in it (`within`).
 - An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in. If a view cannot do without a zone, name it in `NEEDS` in `registry.ts`: the camera then waits in the opening until the zone is ready or has failed. One that stalls for 20 s counts as failed.
 - If `lounge` or `pool` fails, the page shows the flat television or the flat table in its place.
@@ -138,7 +139,7 @@ Two lightmap traps:
 
 Every lightmap is denoised after the bake (`scene/denoise.py`), because Cycles' own switch does nothing for bakes. Tested on the corner's three whole atlases at 512 px and 96 samples against 1024 samples: less error than the old median filter in every group, near the edges of islands as well as inside them, and brightness within about 1%.
 
-Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then `tvcorner`, then the rest.
+Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then `tvcorner`, then the rest. That order is `QUEUE` in `registry.ts`, and holds when walking freely; the rest joins after 2.5 s at the latest, because it opens the back room. The fixed views fetch `bar`, and the others when they are opened.
 
 ## Commands
 
