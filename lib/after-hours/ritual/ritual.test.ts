@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Box3, Matrix4, Quaternion, Ray, Vector3 } from 'three'
+import { VIEWS } from '../scene-manifest'
 import { ITEMS, SLEEVE_IDS } from '../content'
 import { disc, jacket, SPINDLE } from './paths'
 import { RitualPlayer } from './player'
@@ -162,6 +164,34 @@ test('reselect at every beat boundary and midway through recovery', () => {
           for (let i = 0; i < change.duration * 60; i++) clear(change.at(i / 60))
         }
         assert.deepEqual(third.at(third.duration).nodes[disc(source)].position, [0, 0, 0])
+      }
+    }
+  }
+})
+
+test('the jacket never masks the descending disc from either cabinet camera', () => {
+  const path = buildRitual(rest('annie'), 'yesu')
+  const down = path.beats.find(b => b.name === 'record-down')!
+  const jacketBox = new Box3(new Vector3(-0.1575, 0, -0.0024), new Vector3(0.1575, 0.315, 0.00255))
+  const ray = new Ray(), hit = new Vector3(), point = new Vector3()
+  const unit = new Vector3(1, 1, 1)
+  for (const { position } of [VIEWS.cabinet.wide, VIEWS.cabinet.tall]) {
+    for (let i = 0; i <= 120; i++) {
+      const frame = path.at(down.start + down.duration * i / 120)
+      const cover = frame.nodes[jacket('yesu')], vinyl = frame.nodes[disc('yesu')]
+      // Cast from the camera to the label and rim in jacket space. A hit
+      // beyond the vinyl is fine: the viewer sees the disc in front.
+      const local = new Matrix4().compose(new Vector3(...cover.position!), new Quaternion(...cover.rotation!), unit).invert()
+      const centre = new Vector3(...vinyl.position!).add(new Vector3(...SPINDLE))
+      const relative = local.clone().multiply(new Matrix4().compose(centre, new Quaternion(...vinyl.rotation!), unit))
+      ray.origin.fromArray(position).applyMatrix4(local)
+      for (const radius of [0.05, 0.1508]) for (let j = 0; j < 72; j++) {
+        const angle = j * Math.PI / 36
+        point.set(Math.cos(angle) * radius, 0.0021, Math.sin(angle) * radius).applyMatrix4(relative)
+        ray.lookAt(point)
+        if (ray.intersectBox(jacketBox, hit)) {
+          assert.ok(ray.origin.distanceTo(hit) > ray.origin.distanceTo(point), 'sleeve in front at ' + frame.time)
+        }
       }
     }
   }

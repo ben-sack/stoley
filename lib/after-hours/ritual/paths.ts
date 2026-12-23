@@ -56,6 +56,7 @@ function draw(id: string, p: number, [x, y, z, pitch]: Pose): Pose {
 }
 
 const front: Pose = [-0.478, 1.241, -1.397, -0.225]
+const aside: Pose = [-0.286, 1.337, -1.827, -0.10]
 const back: Pose = [-1.056, 1.339, -1.698, -0.14]
 const reach = 0.332
 function extracted([x, y, z, pitch]: Pose): Pose {
@@ -72,17 +73,26 @@ export function restingNodes(id: string | null, yaw = 0) {
   return nodes
 }
 
-// Four intervals: draw, extract, lower, replace. The empty sleeve stays
-// towards the visitor while the disc arcs behind it towards the spindle.
+// Four intervals: draw, extract, lower, replace.
 export function incoming(nodes: Nodes, id: string, p: number) {
   const [x, y, z, pitch] = extracted(front)
   if (sleeved(id)) {
-    const pose = draw(id, Math.min(p, 4 - p), front)
-    // A little counter-pull against the paper, then carry the jacket
-    // right as the vinyl swings behind it, keeping the landing in view.
-    pose[0] += 0.226 * (ease(p, 2.28, 2.85) - ease(p, 3, 3.82))
-      + 0.058 * (ease(p, 0.32, 1) - ease(p, 1, 2))
-    sleeve(nodes, id, pose, p <= 2 ? reach * ease(p, 1, 2) : undefined)
+    if (p <= 2) {
+      const pose = draw(id, p, front)
+      pose[0] += 0.058 * (ease(p, 0.32, 1) - ease(p, 1, 2))
+      sleeve(nodes, id, pose, reach * ease(p, 1, 2))
+    } else if (p < 3) {
+      // Move away from the viewer first. By the time the two silhouettes
+      // cross, the sleeve is behind the disc, rising towards the ledge.
+      sleeve(nodes, id, [
+        mix(front[0], aside[0], ease(p, 2.16, 2.78)),
+        mix(front[1], aside[1], ease(p, 2, 2.62)),
+        mix(front[2], aside[2], ease(p, 2, 2.39)),
+        mix(front[3], aside[3], ease(p, 2, 2.5)),
+      ])
+    } else {
+      sleeve(nodes, id, draw(id, 4 - p, aside))
+    }
   } else if (p <= 2) {
     // Test pressings are handed up from below the camera, in front of the console.
     record(nodes, id, [x, mix(0.18, y, ease(p, 0, 1.85)), z, mix(UPRIGHT, pitch, ease(p, 1, 2))])
