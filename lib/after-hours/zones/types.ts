@@ -2,9 +2,12 @@ import type { ComponentType } from 'react'
 import type * as THREE from 'three'
 import type { LightDef, View, ViewName } from '../scene-manifest'
 import type { Playback, PlaybackState } from '../playback'
+import type { PoolGame } from '../pool/game'
+import type { SoundOwner } from '../sound'
+import type { Television } from '../tv/player'
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
-export type ZoneId = 'corner' | 'beyond'
+export type ZoneId = 'corner' | 'beyond' | 'bar' | 'lounge' | 'pool' | 'posters'
 
 /** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
 export interface ZoneData {
@@ -29,6 +32,10 @@ export interface ZoneDef {
   material?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh, textures: Record<string, THREE.Texture>) => THREE.Material | null
   /** Distinguishes meshes that share a source material but need different ones. */
   materialKey?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => string
+  /** Baked materials whose highlights from the runtime lights are scaled. Default 1. */
+  gloss?: Record<string, number>
+  /** Stands behind the brick wall: the corner's lamps reach it only through the opening. */
+  behindWall?: boolean
   /** Materials that keep alpha blending. All others with alpha become cut-outs. */
   blend?: string[]
   /** Nodes that must exist. A missing one fails the load instead of breaking an animation later. */
@@ -74,6 +81,12 @@ export interface ZoneViewProps {
   playback: Playback
   reduced: boolean
   high: boolean
+  /** Zones that are drawn in this same render. */
+  loaded: ReadonlySet<ZoneId>
+  sound: SoundOwner
+  /** One of each for the whole visit, shared with the simple view. */
+  tv: Television
+  pool: PoolGame
   onView: (v: ViewName) => void
   onSelect: (id: string) => void
 }

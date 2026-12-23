@@ -10,8 +10,10 @@ function swap(src: string, from: string, to: string) {
  * Diffuse light on static surfaces comes only from the Cycles lightmap, so runtime lights must not add it twice.
  * Runtime lights still give these surfaces specular response, and their normal-mapped/geometric N.L ratio
  * puts brick and wood relief back into the baked light. Specular is held down where the bake is dark.
+ * `gloss` scales the runtime lights' highlights. They are about pi times as strong as in the bake, which the approved corner is tuned to; a flat
+ * face right under a lamp can turn white from it.
  */
-export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.Texture, scale: number) {
+export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.Texture, scale: number, gloss = 1) {
   mat.lightMap = lightMap
   mat.lightMapIntensity = Math.PI * scale // Blender stores irradiance / pi
   mat.onBeforeCompile = (s) => {
@@ -25,10 +27,50 @@ export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.T
     f = swap(f, '#include <lights_fragment_begin>', 'ahNormal = nonPerturbedNormal;\n#include <lights_fragment_begin>')
     f = swap(f, '#include <lights_fragment_maps>', maps)
     f = swap(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>
-      float ahS = clamp( ahLum * 1.4, .06, 1. ); reflectedLight.directSpecular *= ahS; reflectedLight.indirectSpecular *= ahS;`)
+      float ahS = clamp( ahLum * 1.4, .06, 1. ); reflectedLight.directSpecular *= ahS * ${gloss.toFixed(3)}; reflectedLight.indirectSpecular *= ahS;`)
     s.fragmentShader = f
   }
-  mat.customProgramCacheKey = () => 'after-hours-baked'
+  mat.customProgramCacheKey = () => `after-hours-baked-${gloss}`
+}
+
+/**
+ * A constant share of soft light for moving parts, which have no lightmap. Balls and cue: the runtime has one light over the table and none of
+ * what comes back up from cloth and rails, so without this the lower half of every ball would be black. The television's dials: no real light
+ * reaches them at all.
+ */
+export function withBounce(src: THREE.MeshStandardMaterial, bounce: THREE.Color) {
+  const m = src.clone()
+  m.onBeforeCompile = (s) => {
+    s.uniforms.ahBounce = { value: bounce }
+    s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 ahBounce;'), '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ahBounce * ( .62 - .38 * inverseTransformDirection( normal, viewMatrix ).y );')
+  }
+  m.customProgramCacheKey = () => 'after-hours-bounce'
+  return m
+}
+
+/**
+ * Runtime lamps cast no shadows, apart from the one on the deck, so the corner's would shine through the brick wall and put grey highlights on
+ * everything behind it. In the back room a lamp counts only if the straight line to it passes through the opening: right of the wall's end and
+ * under the header. Works on top of any patch above.
+ */
+export function behindWall(mat: THREE.Material) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
+  mat.onBeforeCompile = (s, gl) => {
+    before.call(mat, s, gl)
+    const lights = swap(chunk.lights_fragment_begin, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tdirectLight.color *= ahOpen( spotLight.position - geometryPosition );')
+    s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', `#include <common>
+      float ahOpen( vec3 toLight ) {
+        vec3 p = cameraPosition + ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz, d = ( vec4( toLight, 0. ) * viewMatrix ).xyz;
+        if ( p.z > -2.11 || p.z + d.z < -2.11 ) return 1.; // both on the same side
+        vec3 q = p + d * ( ( -2.11 - p.z ) / d.z );
+        return step( 1.32, q.x ) * step( q.y, 2.38 );
+      }`), '#include <lights_fragment_begin>', lights)
+    // vViewPosition is declared after the shared functions: bring its declaration forward
+    s.fragmentShader = swap(s.fragmentShader, 'varying vec3 vViewPosition;', '')
+    s.fragmentShader = `varying vec3 vViewPosition;\n${s.fragmentShader}`
+  }
+  mat.customProgramCacheKey = () => `${key}+behind-wall`
 }
 
 /** Record grooves: highlights stretch across the groove direction, giving the two bright wedges of real vinyl. */

@@ -34,7 +34,8 @@ def turntable():
     lathe('arm_axis', [(0, -.017), (.005, -.017), (.005, .017), (0, .017)], (0, 0, 0), STEEL_D, 20, parent=arm, rot=(0, math.pi / 2, 0))
     tube('arm_tube', [(0, .055, .001), (0, .02, .001), (0, -.03, .0), (0, -.075, -.001), (.017, -.11, -.003), (.019, -.15, -.004), (.006, -.180, -.006), (.002, -.198, -.007)], .0043, CHROME, arm)
     lathe('arm_weight', [(0, 0), (.0155, 0), (.0170, .0015), (.0170, .022), (.0155, .0235), (.0155, .0245), (.0125, .025), (.0125, .034), (0, .034)], (0, .034, .001), STEEL_D, 48, parent=arm, rot=(-math.pi / 2, 0, 0))
-    lathe('arm_dial', [(.0125, 0), (.0165, 0), (.0165, .006), (.0125, .006)], (0, .027, .001), ALU, 40, parent=arm, rot=(-math.pi / 2, 0, 0))
+    # stylus-force dial: closed down to the arm tube (radius .0043) and seated on the weight, so nothing shows through it
+    lathe('arm_dial', [(.0040, .0012), (.0112, .0012), (.0122, 0), (.0160, 0), (.0165, .0005), (.0165, .0070), (.0040, .0070)], (0, .027, .001), ALU, 48, parent=arm, rot=(-math.pi / 2, 0, 0))
     hs = empty('arm_headshell', (.002, -.198, -.007), math.radians(-6), arm)
     lathe('hs_collar', [(0, 0), (.0056, 0), (.0056, .009), (0, .009)], (0, .003, 0), ALU, 24, parent=hs, rot=(math.pi / 2, 0, 0))
     box('hs_shell', (.0185, .042, .0026), (0, -.027, .001), BLACK, .001, parent=hs, scale=None)

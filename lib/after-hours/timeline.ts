@@ -27,7 +27,7 @@ export interface Beat<Name extends string = string> {
   duration: number
   grips: readonly GripTarget[]
   /** Effects to start when playback crosses these times (seconds from the beat's start). Never fired by seek or skip. */
-  sounds?: readonly { at: number; id: string }[]
+  sounds?: readonly { at: number; id: string; gain?: number }[]
 }
 
 /** The complete state of an interaction at one moment. */

@@ -1,16 +1,17 @@
 'use client'
-import { Component, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
 import { REFLECTION } from '@/lib/after-hours/scene-manifest'
-import type { ZoneId, ZoneViewProps } from '@/lib/after-hours/zones/types'
+import type { ZoneId, ZoneState, ZoneViewProps } from '@/lib/after-hours/zones/types'
 import { ZoneManager } from './loader'
 import { ZONES } from './registry'
 
 const IDS = Object.keys(ZONES) as ZoneId[]
 const FIRST = IDS.filter((id) => ZONES[id].loadOn === 'first-view')
-/** Once the required zones are in, how long the room waits for an optional first-view zone whose download has stalled. */
+const wanted = (view: ZoneViewProps['view']) => IDS.filter((id) => ZONES[id].loadOn !== 'first-view' && ZONES[id].loadOn.includes(view))
+/** How long to wait for an optional zone whose download has stalled: in the first view, once the required zones are in; later, from asking. */
 const STALL_MS = 20000
 
 class ZoneBoundary extends Component<{ onError: (e: Error) => void; children: ReactNode }, { bad: boolean }> {
@@ -20,10 +21,11 @@ class ZoneBoundary extends Component<{ onError: (e: Error) => void; children: Re
   render() { return this.state.bad ? null : this.props.children }
 }
 
-type Props = Omit<ZoneViewProps, 'zone'> & { debug: boolean; onReady: () => void }
+export type ZoneStatus = Partial<Record<ZoneId, ZoneState['status']>>
+type Props = Omit<ZoneViewProps, 'zone' | 'loaded'> & { debug: boolean; onReady: () => void; onZones: (s: ZoneStatus) => void }
 
 /** Owns zone loading: asks for zones, draws the ones that are ready, and reports when the first view is complete. */
-export default function ZoneLayer({ debug, onReady, ...view }: Props) {
+export default function ZoneLayer({ debug, onReady, onZones, ...view }: Props) {
   const gl = useThree((s) => s.gl)
   const [zones] = useState(() => new ZoneManager(gl, ZONES))
   const states = useSyncExternalStore(zones.subscribe, zones.get, zones.get)
@@ -31,7 +33,14 @@ export default function ZoneLayer({ debug, onReady, ...view }: Props) {
 
   // First-view zones are asked for once: a failed one that came back later would pop into sight.
   useEffect(() => { FIRST.forEach((id) => void zones.load(id)); return () => zones.disposeAll() }, [zones])
-  useEffect(() => { for (const id of IDS) if (ZONES[id].loadOn !== 'first-view' && ZONES[id].loadOn.includes(view.view)) void zones.load(id) }, [zones, view.view])
+  useEffect(() => {
+    const ids = wanted(view.view)
+    ids.forEach((id) => void zones.load(id))
+    const t = setTimeout(() => ids.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }), STALL_MS)
+    return () => clearTimeout(t)
+  }, [zones, view.view])
+  useEffect(() => onZones(Object.fromEntries(Object.entries(states).map(([k, s]) => [k, s!.status]))), [states, onZones])
+  const loaded = useMemo(() => new Set(IDS.filter((id) => states[id]?.status === 'ready')), [states])
   useEffect(() => {
     if (!debug) return
     const w = window as unknown as Record<string, unknown>
@@ -44,7 +53,8 @@ export default function ZoneLayer({ debug, onReady, ...view }: Props) {
 
   const settled = (id: ZoneId) => states[id]?.status === 'ready' || states[id]?.status === 'error'
   const usable = lit && FIRST.filter((id) => ZONES[id].required).every(settled)
-  const complete = usable && FIRST.every(settled)
+  // a link straight to the table or the television opens with it in place
+  const complete = usable && FIRST.every(settled) && wanted(view.view).every(settled)
   useEffect(() => { if (complete) onReady() }, [complete, onReady])
   useEffect(() => {
     if (!usable || complete) return
@@ -59,7 +69,7 @@ export default function ZoneLayer({ debug, onReady, ...view }: Props) {
         const s = states[id]
         if (s?.status !== 'ready') return null
         const View = ZONES[id].View
-        const el = View ? <View zone={s.zone} {...view} /> : <primitive object={s.zone.root} />
+        const el = View ? <View zone={s.zone} loaded={loaded} {...view} /> : <primitive object={s.zone.root} />
         return ZONES[id].required ? <group key={id}>{el}</group> : <ZoneBoundary key={id} onError={(e) => zones.fail(id, e)}>{el}</ZoneBoundary>
       })}
     </>

@@ -1,0 +1,12 @@
+{
+  "id": "lounge",
+  "cameras": {},
+  "lights": [],
+  "lightmaps": {
+    "tv": {
+      "path": "/after-hours/zones/lounge/lightmap-tv.webp",
+      "scale": 1.5
+    }
+  },
+  "model": "/after-hours/zones/lounge/model.glb"
+}

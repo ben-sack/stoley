@@ -1,0 +1,57 @@
+{
+  "id": "posters",
+  "cameras": {},
+  "lights": [
+    {
+      "name": "L_poster_lamp",
+      "type": "spot",
+      "position": [
+        1.05,
+        1.97,
+        -8.62
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 2.069,
+      "target": [
+        1.0036,
+        1.0054,
+        -8.8797
+      ],
+      "angle": 1.0297,
+      "penumbra": 0.8
+    },
+    {
+      "name": "L_poster_lamp_right",
+      "type": "spot",
+      "position": [
+        4.22,
+        1.97,
+        -7.7
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 1.273,
+      "target": [
+        4.48,
+        1.0044,
+        -7.7
+      ],
+      "angle": 1.0297,
+      "penumbra": 0.8
+    }
+  ],
+  "lightmaps": {
+    "posters": {
+      "path": "/after-hours/zones/posters/lightmap-posters.webp",
+      "scale": 1.7
+    }
+  },
+  "model": "/after-hours/zones/posters/model.glb"
+}
