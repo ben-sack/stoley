@@ -72,17 +72,17 @@ def synthesize(output):
     t = clock(.145)
     for i, pitch in enumerate([.96, 1, 1.047], 1):
         clack = tap(t, .001, 1960*pitch, .004, .6) + .46*tap(t, .002, 815*pitch, .009)
-        save(f'ball-contact-{i}', clack + .115*tap(t, .018, 1170*pitch, .012), -19)
+        save(f'ball-contact-{i}', clack + .115*tap(t, .018, 1170*pitch, .012), -13)
         save(f'cushion-{i}', tap(t, .002, 237*pitch, .017, .18)
-             + .29*tap(t, .005, 742*pitch, .008), -22)
-    save('cue-strike', tap(t, .001, 553, .015) + .84*tap(t, .002, 1630, .006, .55), -19)
+             + .29*tap(t, .005, 742*pitch, .008), -16)
+    save('cue-strike', tap(t, .001, 553, .015) + .84*tap(t, .002, 1630, .006, .55), -13)
     t = clock(.46)
     save('pocket-drop', .5*tap(t, .003, 358, .016) + tap(t, .096, 135, .032)
-         + .57*tap(t, .168, 212, .024) + .29*tap(t, .221, 182, .018), -20)
+         + .57*tap(t, .168, 212, .024) + .29*tap(t, .221, 182, .018), -14)
     t = clock(1.12)
     felt = grain(t, 65, 330) + .1*grain(t, 480, 2100)
     save('ball-roll', felt * (.8 + .2*np.sin(2*np.pi*(19*t-6*t*t)))
-         * np.minimum(1, t/.055) * (1-t/t[-1])**1.6, -30)
+         * np.minimum(1, t/.055) * (1-t/t[-1])**1.6, -24)
 
 
 if __name__ == '__main__':
