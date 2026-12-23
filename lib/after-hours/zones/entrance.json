@@ -1,0 +1,12 @@
+{
+  "id": "entrance",
+  "cameras": {},
+  "lights": [],
+  "lightmaps": {
+    "entrance": {
+      "path": "/after-hours/zones/entrance/lightmap-entrance.webp",
+      "scale": 1.7696
+    }
+  },
+  "model": "/after-hours/zones/entrance/model.glb"
+}

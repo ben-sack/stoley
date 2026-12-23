@@ -15,7 +15,7 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 | Zone | Runtime x | Runtime z | Contents |
 |---|---|---|---|
 | `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner, with its front wall behind the arrival camera. Required, first view |
-| `entrance` | −1.40 to 1.14 | 4.15 to 3.70 | Door, coats and wall light in the front wall. Optional, first view. **Awaited** |
+| `entrance` | −1.46 to 1.14 | 4.15 to 3.36 | Door, mat, coats and wall light in the front wall. Optional, first view, at most 250 KB. Its lamp is baked only and lights the corner |
 | `beyond` | −3.20 to 4.50 | −2.30 to −8.90 | The back room of floor plan A: shell, beams, lounge pendant, pool table and lamp, coarse balls. Optional, first view |
 | `shelf` | inside `beyond` | | The bottles over the posters: all the arrival camera sees of the bar. Optional, first view |
 | `bar` | inside `beyond` | | Counter, back bar, stools, pendants. Optional, fetched right after the first view (`next`), before every other on-demand zone. If it arrives in sight it fades in. Plan x −1.24 to −0.90, y 7.22 to 7.48 on the counter stays free for the booking cards |
@@ -33,11 +33,7 @@ The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boar
 
 **The sofa** (zone `lounge`) stands at runtime x −2.95 to −0.95, z −4.73 to −5.67. There is no story table: it would block the view of the television.
 
-**Awaited pieces** switch themselves on. `scene/zones.py` and `plan.py` already have entries for `modules/entrance.py` (zone `entrance`); they count as soon as the file exists. When one arrives:
-
-1. Run `plan.py`, so that the walkable map has it.
-2. Bake its zone, then the zones its light or shadow reaches (`context`). `entrance` lights the corner.
-3. For a new zone, add its id to `ZoneId`, and to `registry.ts`: `entrance: { id: 'entrance', data: entranceData as unknown as ZoneData, loadOn: 'first-view' }`.
+**A new piece:** give its solids to `AWAITED` in `plan.py` (they count as soon as its module exists) and run it, so that the walkable map has it. Then add the zone as below, and bake it and the zones its light or shadow reaches.
 
 The opening for the entrance is x 0.05 to 1.05, 2.13 high, in the wall face at runtime z 4.00 (`DOOR` in `room_shell.py`). The skirting leaves x −0.04 to 1.14 free.
 

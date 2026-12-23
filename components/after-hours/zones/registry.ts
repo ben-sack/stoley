@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { ZoneData, ZoneDef, ZoneId } from '@/lib/after-hours/zones/types'
 import cornerData from '@/lib/after-hours/zones/corner.json'
+import entranceData from '@/lib/after-hours/zones/entrance.json'
 import beyondData from '@/lib/after-hours/zones/beyond.json'
 import barData from '@/lib/after-hours/zones/bar.json'
 import shelfData from '@/lib/after-hours/zones/shelf.json'
@@ -36,6 +37,8 @@ const inLounge: ZoneDef['material'] = (src, mesh) => {
 /** One entry per zone. See docs/after-hours/contracts.md, "Adding a zone". */
 export const ZONES: Record<ZoneId, ZoneDef> = {
   corner: { ...corner, id: 'corner', data: cornerData as unknown as ZoneData, loadOn: 'first-view', required: true },
+  // In the front wall, behind the arrival camera: whoever turns round sees it at once
+  entrance: { id: 'entrance', data: entranceData as unknown as ZoneData, loadOn: 'first-view' },
   // Seen through the opening from the overview, so they are part of the first view even though the corner works without them.
   beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
   // The bottles over the posters: all that the arrival camera sees of the bar

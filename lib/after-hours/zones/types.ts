@@ -7,7 +7,7 @@ import type { SoundOwner } from '../sound'
 import type { Television } from '../tv/player'
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
-export type ZoneId = 'corner' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'tvcorner'
+export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'tvcorner'
 
 /** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
 export interface ZoneData {

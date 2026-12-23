@@ -45,7 +45,7 @@ MISSING = ('dj_booth', 'posters', 'sofa')
 # Pieces that are being modelled, by module. Each stands on the map from the moment its file is in scene/modules: before that it would be an
 # invisible wall. Outlines from their makers.
 AWAITED = {
-    'entrance': [solid('entrance_door', rect(-.04, -4.0, 1.14, -3.96), 2.22, 'built'), solid('coats', rect(-1.40, -4.0, -.35, -3.70), 1.85, 'built', z0=.55)],
+    'entrance': [solid('entrance_door', rect(-.04, -4.0, 1.14, -3.96), 2.22, 'built'), solid('coats', rect(-1.46, -4.0, -.28, -3.78), 1.72, 'built', z0=.55)],
     'wall_frames': [solid('wall_shelf', rect(-3.2, 2.26, -2.86, 3.10), 2.45, 'lounge'), solid('wall_crate', rect(-3.2, 3.12, -2.78, 3.56), .36, 'lounge'), solid('wall_records', rect(-3.2, 3.62, -2.83, 4.27), .32, 'lounge')],
     'tv_corner': [solid('tv_shelf', rect(-1.66, 2.22, -.64, 2.43), 1.56, 'lounge', z0=1.17)],      # SHELF in tv_corner.py. The rugs are flat; the rest hangs over the stand or above head height
     'sofa': [solid('sofa', rect(-2.95, 4.728, -.95, 5.672), .934, 'lounge', 'sofa')],

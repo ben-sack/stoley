@@ -5,7 +5,7 @@ from ..materials import *
 GROUP = 'shell'
 # Only the side a visitor can see is baked and exported.
 KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'floor_': (0, 0, 1), 'ceiling': (0, 0, -1), 'right_wall': (-1, 0, 0), 'right_wall_front': (-1, 0, 0),
-        'front_wall_': lambda n: n.y > .5 or abs(n.x) > .5 or n.z < -.5}       # its face and the sides of the door opening
+        'front_wall': lambda n: n.y > .5 or abs(n.x) > .5 or n.z < -.5}       # its face and the sides of the door opening
 PREVIEW = dict(hide=('front_wall', 'floor_front', 'ceiling', 'right_wall', 'beam_'), angle=(28, 24))
 FRONT = -4.0                                         # inside face of the front wall
 DOOR = (.05, 1.05, 2.13)                             # opening for modules/entrance.py: x from, x to, height
@@ -49,10 +49,13 @@ def beams():
         box(f'beam_{i}', (7.2, .14, .17), (1.1, y, H - .085), TIMBER, .008, scale=2.0, grain='y')
 
 def front():
-    """The wall behind the arrival camera, with the opening for the entrance. One plaster surface in three pieces."""
-    x0, x1, top = DOOR; u, v = rng.random(), rng.random()
-    for n, (a, b, c, d) in enumerate(((-2.6, x0, 0, H), (x1, 4.8, 0, H), (x0, x1, top, H))):
-        box(f'front_wall_{n}', (b - a, .2, d - c), ((a + b) / 2, FRONT - .1, (c + d) / 2), PLASTER, 0, scale=3.2, grain='z', offs=(u + (a + b) / 6.4, v + (c + d) / 6.4))
+    """The wall behind the arrival camera, with the opening for the entrance. One face round the door: pieces would show their joints in the lightmap."""
+    x0, x1, top = DOOR; u, v = rng.random(), rng.random(); a, b = -2.6, 4.8; mx, mz = (a + b) / 2, H / 2; bm = bmesh.new()
+    rim = [(a, 0), (x0, 0), (x0, top), (x1, top), (x1, 0), (b, 0), (b, H), (a, H)]
+    near, far = ([bm.verts.new((x - mx, y, z - mz)) for x, z in rim] for y in (.1, -.1)); bm.faces.new(near); bm.faces.new(far)
+    for i in range(len(rim)): j = (i + 1) % len(rim); bm.faces.new((near[i], near[j], far[j], far[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    finish(bm, 'front_wall', PLASTER, (mx, FRONT - .1, mz), None, 3.2, 'z', None, (u + mx / 3.2, v + mz / 3.2), (0, 0, 0))
 
 def skirting():
     box('skirt_back', (3.68, .022, .12), (-.55, 1.99, .06), WALNUT_D, .004)
@@ -85,6 +88,12 @@ def fill():
     # very soft fill standing in for the lit room behind the camera
     fl = bpy.data.lights.new('L_fill', 'AREA'); fl.energy = 85; fl.size = 2.6; fl.color = (1, .74, .52)
     fo = link(bpy.data.objects.new('L_fill', fl)); fo.location = (1.3, -2.6, 2.55); fo.rotation_euler = (math.radians(28), 0, 0)
+    # The fill stands for the lit room behind the camera, so it must not light that room's own wall: its back edge hangs 25 cm in front of it and drew a
+    # hard line at z 1.9. Light leaving towards -y fades out. By direction, everything at y > -1.45 gets what it got before.
+    fl.use_nodes = True; nt = fl.node_tree; e = next(n for n in nt.nodes if n.type == 'EMISSION')
+    g, v, r = (nt.nodes.new(n) for n in ('ShaderNodeNewGeometry', 'ShaderNodeSeparateXYZ', 'ShaderNodeMapRange')); r.interpolation_type = 'SMOOTHSTEP'
+    r.inputs['From Min'].default_value = -.30; r.inputs['From Max'].default_value = 0
+    nt.links.new(g.outputs['Incoming'], v.inputs[0]); nt.links.new(v.outputs['Y'], r.inputs['Value']); nt.links.new(r.outputs['Result'], e.inputs['Strength'])
 
 def build():
     with stream(0): walls()
