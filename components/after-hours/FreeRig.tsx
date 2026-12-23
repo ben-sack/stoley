@@ -77,7 +77,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
 
   useEffect(() => {
     const fingers = new Map<number, { x: number; y: number }>()
-    let from = { x: 0, y: 0 }, moved = 0, wide = 0
+    let from = { x: 0, y: 0 }, moved = 0, wide = 0, slop = FEEL.click.slop
     const apart = () => { const [a, b] = Array.from(fingers.values()); return Math.hypot(a.x - b.x, a.y - b.y) }
     const using = () => walker.get().mode === 'focus'
     const down = (e: PointerEvent) => {
@@ -85,23 +85,24 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (fingers.size === 2) { r.dragging = false; wide = apart(); walker.pinchStart(); return }
       if (using()) return
+      slop = e.pointerType === 'mouse' ? FEEL.click.slop : FEEL.click.slopTouch
       r.dragging = true; moved = 0; from = { x: e.clientX, y: e.clientY }
       el.setPointerCapture(e.pointerId)
     }
     const move = (e: PointerEvent) => {
       r.pointer = { x: e.clientX, y: e.clientY, over: e.pointerType === 'mouse' }
       const f = fingers.get(e.pointerId)
-      if (!f) return
+      if (!f) return // the mouse alone never moves the view
       const dx = e.clientX - f.x, dy = e.clientY - f.y
       f.x = e.clientX; f.y = e.clientY
       if (fingers.size === 2) { const d = apart(); walker.pinch(d - wide); wide = d; return }
       if (!r.dragging) return
       const before = moved
       moved = Math.max(moved, Math.hypot(e.clientX - from.x, e.clientY - from.y))
-      if (moved < FEEL.click.slop) return
-      // the room goes along with the drag, as a map does. The first steps up to the slop count too
-      const k = ((camera.fov * Math.PI) / 180 / el.clientHeight) * FEEL.look.gain, first = before < FEEL.click.slop
-      walker.turn((first ? e.clientX - from.x : dx) * k, (first ? e.clientY - from.y : dy) * k); onMoved()
+      if (moved < slop) return
+      // dragging right turns right, dragging up looks up. The first steps up to the slop count too
+      const k = ((camera.fov * Math.PI) / 180 / el.clientHeight) * FEEL.look.gain, first = before < slop
+      walker.turn(-(first ? e.clientX - from.x : dx) * k, -(first ? e.clientY - from.y : dy) * k); onMoved()
     }
     const up = (e: PointerEvent) => {
       const pinching = fingers.size === 2
@@ -109,7 +110,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
       if (pinching) { walker.pinchEnd(); r.dragging = false; return }
       if (!r.dragging) return
       r.dragging = false
-      if (e.type !== 'pointerup' || moved >= FEEL.click.slop) return
+      if (e.type !== 'pointerup' || moved >= slop) return
       const seen = walker.see(ray(e.clientX, e.clientY))
       if (seen) onMoved()
       if (seen?.kind === 'thing') walker.use(seen.thing); else if (seen) walker.walkTo([seen.at[0], seen.at[2]])
@@ -146,7 +147,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
   useFrame((_, dt) => {
     walker.step(Math.min(dt, 0.1))
     const { mode } = walker.get(), b = el.getBoundingClientRect(), { x, y, over } = r.pointer
-    const p = walker.pose(false, over ? [((x - b.left) / b.width) * 2 - 1, ((y - b.top) / b.height) * 2 - 1] : [0, 0])
+    const p = walker.pose()
     camera.position.set(p.x, p.eye, p.z); camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (Math.abs(camera.fov - p.fov) > 1e-3 || r.shift[0] !== p.shift[0] || r.shift[1] !== p.shift[1]) {
       camera.fov = p.fov; camera.updateProjectionMatrix(); r.shift = p.shift

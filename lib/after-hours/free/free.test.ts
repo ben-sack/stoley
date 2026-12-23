@@ -138,6 +138,8 @@ test('momentum that a busy machine delivers in fits is still one flick; a new pu
   const w = new Walker(WIDE); w.place(1.2, -7.2, 0, 0); const home = w.pose(true); w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); run(w, 0.5)
   for (let i = 0; i < 70; i++) { const gap = i && i % 9 === 0 ? 0.5 : 1 / 60; run(w, gap); w.wheel(90 * Math.exp(-i / 18) + 1, i ? gap : 1) }
   until(w, () => w.get().mode === 'free'); same(w.pose(true), home, 'walked back')
+  // the same again, so late that strong events come after a gap too
+  w.use(thing('poster-london')); until(w, () => w.get().mode === 'focus'); run(w, 0.5); for (let i = 0; i < 40; i++) { const gap = i < 4 ? frame : 0.35; run(w, gap); w.wheel(90 * Math.exp(-i / 18) + 1, i ? gap : 2) } until(w, () => w.get().mode === 'free'); same(w.pose(true), home, 'walked back late')
   run(w, 0.3); for (const px of [4, 12, 30, 40, 30]) wheel(w, px, px === 4 ? 0.3 : 1 / 60); run(w, 1); assert.ok(w.pose(true).z > home.z + 0.1, 'a new push does nothing')
 })
 test('a slow scroll lets go too, and two mouse notches do not', () => {
@@ -176,4 +178,8 @@ test('the sway is barely there', () => {
 test('the same walk at 30 and at 120 frames a second', () => {
   const go = (dt: number) => { const w = new Walker(WIDE); w.setKeys({ ahead: 1, side: 1, turn: 0 }); run(w, 2, undefined, dt); return at(w) }
   assert.ok(dist(go(1 / 30), go(1 / 120)) < 0.06)
+})
+test('the view never moves by itself: standing, or using something', () => {
+  const w = new Walker(WIDE); w.place(2.3, 0.5, 0.4, -0.1); const a = w.pose(); run(w, 30); assert.deepEqual(w.pose(), a)
+  w.use(thing('records')); until(w, () => w.get().mode === 'focus'); run(w, 0.5); const b = w.pose(); run(w, 30); assert.deepEqual(w.pose(), b)
 })

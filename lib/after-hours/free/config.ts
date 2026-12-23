@@ -34,7 +34,7 @@ export const FEEL = {
     stepsPerMetre: 1.35,
   },
   look: {
-    /** 1 keeps the spot under the finger or the mouse; above turns a little faster. The room follows the drag, as on a map. */
+    /** Dragging right turns right, dragging up looks up. 1 turns by as much as the drag covers of the picture; above is a little faster. */
     gain: 1.15,
     /** Time constant of following the drag. */
     follow: 0.055,
@@ -56,8 +56,6 @@ export const FEEL = {
     settleMin: 0.75,
     /** Leaving something reached with a button: this far back from it. Something clicked returns you to where you stood. */
     stepBack: 0.9,
-    /** Looking slightly alive while using something: share of the pointer's way from the middle, sideways and up. */
-    alive: [0.05, 0.028] as const,
     /** How much of the space beside its panel a poster (or a book, later) fills, and the lens for it, degrees. */
     fill: 0.86,
     fov: 42,
@@ -81,8 +79,8 @@ export const FEEL = {
     store: 1,
     /** A flick and its momentum are one gesture until it has been this quiet. The gesture that lets go, or that arrives, does nothing else. */
     quiet: 0.24,
-    /** Late momentum: fading events weaker than a wheel notch still count as the same flick for this long. */
-    tail: 1,
+    /** Late momentum: events weaker than the one before, or weaker than a wheel notch, still count as the same flick for this long. */
+    tail: 1.5,
     notch: 60,
     /** Trackpad pinches arrive as very small wheel steps; two fingers on glass as px between them. */
     pinchWheel: 7,
@@ -103,8 +101,9 @@ export const FEEL = {
     margin: 24,
   },
   click: {
-    /** More movement than this is a drag. */
+    /** More movement than this is a drag, in px. A finger is less steady than a mouse. */
     slop: 6,
+    slopTouch: 12,
   },
   sound: {
     /** The record is at full level this close to it and at its lowest this far away. */

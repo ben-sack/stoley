@@ -14,7 +14,8 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 
 | Zone | Runtime x | Runtime z | Contents |
 |---|---|---|---|
-| `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner. Required, first view |
+| `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner, with its front wall behind the arrival camera. Required, first view |
+| `entrance` | −1.40 to 1.14 | 4.15 to 3.70 | Door, coats and wall light in the front wall. Optional, first view. **Awaited** |
 | `beyond` | −3.20 to 4.50 | −2.30 to −8.90 | The back room of floor plan A: shell, beams, lounge pendant, pool table and lamp, coarse balls. Optional, first view |
 | `bar` | inside `beyond` | | Counter, back counter, two bottle shelves, two pendants. Optional, first view, because the far shelf shows through the opening |
 | `posters` | inside `beyond` | | Nine posters on the far and right walls, with two small lamps whose light is only baked. Optional, first view. Group `posters`, no moving nodes |
@@ -28,6 +29,14 @@ The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boar
 `bar`, `lounge` and `pool` hold furniture only. They stand in `beyond`'s shell, so there is no surface to match between them. `beyond` is baked with them present and carries their shadows.
 
 **Still empty in the back room,** for later modelling (runtime x, z): the sofa at −2.95 to −0.95, −4.75 to −5.65; the story table at −2.40 to −1.50, −3.90 to −4.35.
+
+**Awaited pieces** switch themselves on. `scene/zones.py` and `plan.py` already have entries for `modules/entrance.py` (zone `entrance`) and `modules/sofa.py` (in zone `lounge`); they count as soon as the file exists. When one arrives:
+
+1. Run `plan.py`, so that the walkable map has it.
+2. Bake its zone, then the zones its light or shadow reaches (`context`). `entrance` lights the corner; the sofa shades `beyond`.
+3. For a new zone, add its id to `ZoneId`, and to `registry.ts`: `entrance: { id: 'entrance', data: entranceData as unknown as ZoneData, loadOn: 'first-view' }`.
+
+The opening for the entrance is x 0.05 to 1.05, 2.13 high, in the wall face at runtime z 4.00 (`DOOR` in `room_shell.py`). The skirting leaves x −0.04 to 1.14 free.
 
 Modules built at the origin are placed by `PLACE` in `scene/zones.py`: the pool table at runtime `(2.375, 0, −5.785)`, the television stand at `(−2.088, 0, −2.535)` turned 180°. `POOL_TABLE` and `TV_STAND` in `scene-manifest.ts` repeat them; change both together.
 
@@ -216,6 +225,7 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 - Something clicked returns you to where you stood. Something reached with a button lets you go one step back from it.
 - **Poster panels:** words and pictures are in `lib/after-hours/posters/content.ts`. The panel shows exactly as long as its poster is in use: the cross, Escape, Back and scrolling out are all `walker.leave()`. The lens shifts, so the poster stays square in the space the panel leaves free (`beside()` in `things.ts`; its sizes repeat those of `posters.module.css`). The simple view has the same content in `PosterList`.
 - Before launch: `npm run check:launch` fails while a date or credit is still to come.
+- **Looking is dragging,** with the mouse and with a finger (Ben, 2026-12-23; following the mouse made Ben dizzy). Dragging right turns right, dragging up looks up. The mouse alone never moves the view, not even slightly while something is in use.
 - One scroll gesture, with its momentum, does one thing. Over a panel, list or slider the wheel belongs to that.
 - All zones load right after the first view. Until they have, nobody can get to where the television could be seen (`GATE`).
 - With `?stats=1`: `__afterHoursFree` is the walker and `__afterHoursSpot(id or [x, z])` where something is on the page.

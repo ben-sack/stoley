@@ -41,7 +41,6 @@ const smooth = (t: number) => t * t * (3 - 2 * t)
 const toward = (dt: number, time: number) => 1 - Math.exp(-dt / time)
 const ahead = (yaw: number): P2 => [-Math.sin(yaw), -Math.cos(yaw)]
 const { body, lens, walk, look, use, scroll } = FEEL
-
 /** A person in the room. No scene, no browser and no clock of its own: inputs go in, step(dt) moves, pose() says where the eyes are. */
 export class Walker {
   readonly map: WalkMap
@@ -69,7 +68,8 @@ export class Walker {
   private stored = 0
   /** This gesture has done its one thing. */
   private spent = false
-  private sinceScroll = Infinity
+  /** Seconds since a gesture did its one thing. */
+  private sinceSpent = Infinity
   private lastSign = 0
   private lastSize = 0
   private walked = 0
@@ -151,7 +151,7 @@ export class Walker {
     if (this.mode === 'focus') this.open(null)
     else if (!this.thing) this.home = this.here()
     if (quick) this.home = null
-    this.spent = true
+    this.spent = true; this.sinceSpent = 0
     this.set({ pose: standAt(thing, this.map, this.aspect, this.frame), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
   }
   /** Opens the room at a thing, for a link straight to it. */
@@ -165,7 +165,7 @@ export class Walker {
       const [x, z] = this.map.move([b.x, b.z], [-dx * use.stepBack, -dz * use.stepBack])
       to = { ...this.standing(), x, z, yaw: b.yaw, pitch: clamp(b.pitch, -0.3, 0.1) }
     }
-    this.home = null; this.spent = true
+    this.home = null; this.spent = true; this.sinceSpent = 0
     this.p = this.pose(true)
     this.lean = { px: 0, shown: 0, idle: 0, held: false }
     this.open(null)
@@ -189,8 +189,10 @@ export class Walker {
     const sign = Math.sign(px)
     // A new gesture: a pause, or a deliberate turn of direction. Momentum never changes its mind and only fades, so a weak event that is no
     // stronger than the last one still belongs to the flick, even if a busy machine delivered it late.
-    const size = Math.abs(px), fading = sinceLast < scroll.tail && size < scroll.notch && size <= this.lastSize * 1.1
-    if ((sinceLast > scroll.quiet && !fading) || (sign !== this.lastSign && size > 3)) this.spent = false
+    const size = Math.abs(px), fading = sinceLast < scroll.tail && (size < this.lastSize * 0.985 || (size < scroll.notch && size <= this.lastSize * 1.1))
+    // and one that clearly swells again is a new push, once the last one has had time to end
+    const swelling = size > 8 && size > this.lastSize * 1.5 && this.sinceSpent > 0.5
+    if ((sinceLast > scroll.quiet && !fading) || swelling || (sign !== this.lastSign && size > 3)) this.spent = false
     if (sign) { this.lastSign = sign; this.lastSize = size }
     if (this.spent || !sign) return
     if (this.mode === 'focus') return this.ease(-px)
@@ -239,15 +241,15 @@ export class Walker {
   // ------------------------------------------------------------------ moving
   step(dt: number) {
     if (dt <= 0) return
-    this.sinceScroll += dt
+    this.sinceSpent += dt
     if (this.mode === 'settle') this.settle(dt)
     else if (this.mode === 'focus') this.rest(dt)
     else this.stroll(dt)
     this.publish()
   }
 
-  /** `alive` is the pointer, -1 to 1 from the middle, right and down. It only matters while using something. */
-  pose(still = false, alive: P2 = [0, 0]): Pose {
+  /** Where the eyes are. `still` leaves out the sway of walking. */
+  pose(still = false): Pose {
     const p = { ...this.p }
     if (this.mode === 'focus' && this.thing) {
       const k = this.lean.shown / scroll.letGo, [dx, dz] = ahead(p.yaw), run = Math.cos(p.pitch), out = k * scroll.out
@@ -256,7 +258,6 @@ export class Walker {
       // easing out also starts to stand up and to widen, so that letting go carries on from there
       const s = clamp(-k, 0, 1) * 0.3, up = this.standing()
       p.eye += out * Math.sin(p.pitch) + (up.eye - p.eye) * s; p.fov += (up.fov - p.fov) * s
-      if (!still && !this.reduced) { p.yaw -= alive[0] * use.alive[0]; p.pitch -= alive[1] * use.alive[1] }
       return p
     }
     if (!this.reduced && !still) p.eye += Math.sin(this.walked * walk.stepsPerMetre * Math.PI * 2) * walk.sway * this.swaying
