@@ -1,8 +1,7 @@
 """The back room of floor plan A, 7.7 x 6.7 m: its shell, beams, skirting and the pendant over the lounge. pool.py puts the table in it.
 
-Positions: docs/after-hours/plans/layout.json, option "a". Left empty on purpose, for pieces that are still to be modelled:
-  sofa         x -2.95 to -0.95, y 4.75 to 5.65, up to 0.80 high
-  story table  x -2.40 to -1.50, y 3.90 to 4.35, up to 0.42 high"""
+Positions: docs/after-hours/plans/layout.json, option "a". The sofa (sofa.py) stands at x -2.95 to -0.95, y 4.728 to 5.672, up to 0.934 high.
+The floor between it and the television stays free: that is where the television is watched from."""
 from ..kit import *
 from ..materials import *
 from .room_shell import FAR as Y1, WALL_END, through
@@ -59,5 +58,5 @@ def ceiling_fill():
 
 def build():
     floor(); shell(); through(far=True); beams(); skirting()
-    pendant('pendant_lounge', -1.95, 3.90, 1.75, 420)
+    pendant('pendant_lounge', -1.95, 3.90, 1.75, 420, 156)     # wide enough for the top of the sofa's back
     tv_spot(); ceiling_fill()

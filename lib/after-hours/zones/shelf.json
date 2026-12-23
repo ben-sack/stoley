@@ -1,0 +1,28 @@
+{
+  "id": "shelf",
+  "cameras": {},
+  "lights": [
+    {
+      "name": "L_shelf",
+      "type": "point",
+      "position": [
+        3.0,
+        1.5,
+        -8.4
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 1.114
+    }
+  ],
+  "lightmaps": {
+    "shelf": {
+      "path": "/after-hours/zones/shelf/lightmap-shelf.webp",
+      "scale": 2.0
+    }
+  },
+  "model": "/after-hours/zones/shelf/model.glb"
+}

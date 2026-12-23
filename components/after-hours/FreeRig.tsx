@@ -12,6 +12,8 @@ interface Props {
   reduced: boolean
   /** Every zone that can be seen from inside the room has loaded or failed. */
   open: boolean
+  /** How many zones are there: each new one is drawn once out of sight, so that turning towards it does not stall. */
+  zones: number
   /** Opens the room at one of its views, from the address. */
   start: ViewName
   playback: Playback
@@ -33,7 +35,7 @@ const RECORD = middle(thingOf('deck')!)
  * ?move=free: the room through somebody's eyes. Only inputs, camera and label live here; lib/after-hours/free/walker.ts does the walking.
  * While a thing is in use, clicks belong to the thing, as with the fixed views.
  */
-export default function FreeRig({ reduced, open, start, playback, hooks, stats, onWalker, onMoved }: Props) {
+export default function FreeRig({ reduced, open, zones, start, playback, hooks, stats, onWalker, onMoved }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
@@ -47,7 +49,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
   useEffect(() => { walker.setReduced(reduced) }, [walker, reduced])
   useEffect(() => { const far = camera.far; camera.far = 20; camera.updateProjectionMatrix(); return () => { camera.far = far; camera.updateProjectionMatrix() } }, [camera])
   // The first sight of the back room must not stall: draw everything once, seen or not, before anybody can get there.
-  useEffect(() => { if (open && r.warm < 0) r.warm = 3 }, [open, r])
+  useEffect(() => { r.warm = 3 }, [open, zones, r])
   useEffect(() => {
     if (!stats) return
     const w = window as unknown as Record<string, unknown>
@@ -57,8 +59,9 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
       const m = typeof at === 'string' ? middle(walker.things.find((t) => t.id === at)!) : [at[0], 0, at[1]], v = new THREE.Vector3(m[0], m[1], m[2]).project(camera), b = el.getBoundingClientRect()
       return [b.left + ((v.x + 1) / 2) * b.width, b.top + ((1 - v.y) / 2) * b.height]
     }
-    return () => { delete w.__afterHoursFree; delete w.__afterHoursSpot }
-  }, [walker, stats, camera, el])
+    w.__afterHoursOpacity = (name: string) => { let m: THREE.Material | null = null; scene.getObjectByName(name)?.traverse((o) => { m ??= ((o as THREE.Mesh).material as THREE.Material) ?? null }); return m && (m as THREE.Material).opacity }
+    return () => { delete w.__afterHoursFree; delete w.__afterHoursSpot; delete w.__afterHoursOpacity }
+  }, [walker, stats, camera, el, scene])
 
   // the label at whatever can be used. Outside the canvas, so that it is read out too
   const label = useMemo(() => {
@@ -158,7 +161,7 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
 
     if (r.warm > 0) {
       if (r.warm === 3) scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.frustumCulled) { o.frustumCulled = false; o.userData.warm = true } })
-      if (--r.warm === 0) { scene.traverse((o) => { if (o.userData.warm) { o.frustumCulled = true; delete o.userData.warm } }); walker.setGate(false) }
+      if (--r.warm === 0) { scene.traverse((o) => { if (o.userData.warm) { o.frustumCulled = true; delete o.userData.warm } }); if (open) walker.setGate(false) }
     }
 
     // a tenth of a second is quick enough for the label and the level

@@ -19,15 +19,15 @@ New floor area 51.4 m2. 19 of 19 checks pass.
 | route to the back room, outside the cue space | +0.15 m | 0.00 m | pass |
 | route to the TV lounge | 0.94 m wide at back_wall | 0.90 m | pass |
 | route to the TV lounge, outside the cue space | +0.15 m | 0.00 m | pass |
-| route to the bar | 0.94 m wide at back_wall | 0.90 m | pass |
+| route to the bar | 0.92 m wide at sofa | 0.90 m | pass |
 | route to the bar, outside the cue space | +0.16 m | 0.00 m | pass |
 | route behind the bar | 0.92 m wide at counter | 0.90 m | pass |
 | route behind the bar, outside the cue space | +0.16 m | 0.00 m | pass |
 | camera to pool | 0.53 m to lamp_shade, 7.1 m long | 0.25 m | pass |
 | camera at pool faces its subject | pool_table | pool_table | pass |
-| camera to lounge | 0.32 m to story_table, 10.7 m long | 0.25 m | pass |
+| camera to lounge | 0.51 m to back_wall, 10.7 m long | 0.25 m | pass |
 | camera at lounge faces its subject | tv | tv | pass |
-| camera to bar | 0.36 m to sofa, 12.2 m long | 0.25 m | pass |
+| camera to bar | 0.34 m to sofa, 12.2 m long | 0.25 m | pass |
 | camera at bar faces its subject | counter | counter | pass |
 
 Share of the arrival picture:

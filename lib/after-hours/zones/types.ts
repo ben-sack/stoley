@@ -7,7 +7,7 @@ import type { SoundOwner } from '../sound'
 import type { Television } from '../tv/player'
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
-export type ZoneId = 'corner' | 'beyond' | 'bar' | 'lounge' | 'pool' | 'posters'
+export type ZoneId = 'corner' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters'
 
 /** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
 export interface ZoneData {
@@ -24,6 +24,8 @@ export interface ZoneDef {
   data: ZoneData
   /** 'first-view' zones load at once and are waited for before data-ready. Otherwise: load when one of these views is opened. */
   loadOn: 'first-view' | ViewName[]
+  /** Fetched right after the first view whatever the visitor does, before every other on-demand zone. */
+  next?: boolean
   /** A required zone that fails sends the visitor to the simple view. Any other zone is left out and the rest carries on. */
   required?: boolean
   /** Extra images that belong to this zone, loaded and disposed with it. */
