@@ -291,7 +291,7 @@
   "lightmaps": {
     "rugwall": {
       "path": "/after-hours/zones/tvcorner/lightmap-rugwall.webp",
-      "scale": 3.0
+      "scale": 4.0
     }
   },
   "model": "/after-hours/zones/tvcorner/model.glb"

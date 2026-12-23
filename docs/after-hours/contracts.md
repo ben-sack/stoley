@@ -21,6 +21,7 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 | `bar` | inside `beyond` | | Counter, back bar, stools, pendants. Optional, fetched right after the first view (`next`), before every other on-demand zone. If it arrives in sight it fades in. Plan x −1.24 to −0.90, y 7.22 to 7.48 on the counter stays free for the booking cards |
 | `posters` | inside `beyond` | | Nine posters on the far and right walls, with two small lamps whose light is only baked. Optional, first view. Group `posters`, no moving nodes |
 | `wall` | inside `beyond` | | The lounge's left plaster wall: frames, loose prints, the shelf by the television, a crate and a pile of records. On demand, after `bar`; if it arrives in sight it fades in. Its three small lamps are baked only and light `beyond` and `lounge` |
+| `games` | inside `beyond` | | The wall by the bar: cues, chalkboard, ledge, Stoley's name in neon, papers. On the floor a flat rug, crates and a flight case. On demand, no moving nodes. The neon's light on the plaster is in `beyond` |
 | `tvcorner` | inside `beyond` | | Two rugs before the sofa, and the things on the brick behind the television, with two flyers and a string of bulbs. On demand, no moving nodes. Its lamps are only baked, and they light `beyond` and `lounge` |
 | `lounge` | inside `beyond` | | Television and stand. On demand |
 | `pool` | inside `beyond` | | Sixteen balls and the cue. On demand, nothing baked |
@@ -43,7 +44,11 @@ An object belongs to one zone. It must not stick out into another, because each 
 
 ## Node names and pivots
 
-Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `rugwall` (in `tvcorner`), `bar`, `shelf`, `posters`, `wall` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
+Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `rugwall` (in `tvcorner`), `games`, `bar`, `shelf`, `posters`, `wall` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
+
+Keep thin layers at least 0.4 mm apart (stickers, papers): publishing rounds positions to 1/16384 of a zone's longest side, 0.36 mm in the back room.
+
+After adding a lamp, check that no lightmap is cut off: a surface brighter than its `white` in `zones.py` loses its colour. Neon is listed in `pureGlow` in `registry.ts` and shows the exact colours of its emissive picture.
 
 Moving parts keep a named node whose origin is the pivot. World positions, runtime axes:
 

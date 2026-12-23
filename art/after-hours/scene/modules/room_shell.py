@@ -4,7 +4,7 @@ from ..materials import *
 
 GROUP = 'shell'
 # Only the side a visitor can see is baked and exported.
-KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'floor_': (0, 0, 1), 'ceiling': (0, 0, -1), 'right_wall': (-1, 0, 0), 'right_wall_front': (-1, 0, 0),
+KEEP = {'back_wall': (0, -1, 0), 'left_wall': (1, 0, 0), 'floor': (0, 0, 1), 'floor_': (0, 0, 1), 'ceiling': (0, 0, -1), 'right_wall': (-1, 0, 0),
         'front_wall': lambda n: n.y > .5 or abs(n.x) > .5 or n.z < -.5}       # its face and the sides of the door opening
 PREVIEW = dict(hide=('front_wall', 'floor_front', 'ceiling', 'right_wall', 'beam_'), angle=(28, 24))
 FRONT = -4.0                                         # inside face of the front wall
@@ -20,9 +20,9 @@ def through(far):
     with stream(36): s, t = rng.random(), rng.random()
     if not far:
         a = box('ceiling', (7.4, 10.2, .05), (1.1, 1.0, H + .025), TIMBER, 0, scale=2.0, grain='y', offs=(u, v))
-        b = box('right_wall', (.2, 9.6, H), (4.6, 1.0, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s, t))
+        y0, y1 = FRONT - .2, 5.8; y = (y0 + y1) / 2
+        b = box('right_wall', (.2, y1 - y0, H), (4.6, y, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s + (y - 1) / 3.2, t))
         for o in (a, b): trim_at(o, ZONE_Y, False)
-        box('right_wall_front', (.2, .4, H), (4.6, FRONT, H / 2), PLASTER, 0, scale=3.2, grain='z', offs=(s + (FRONT - 1) / 3.2, t))      # the long piece ends at y -3.8
         return
     # the back room is wider and longer: same boards and plaster, carried on from the near halves' centres. The second piece of ceiling is
     # the strip beside the corner's, behind the brick
@@ -50,8 +50,8 @@ def beams():
 
 def front():
     """The wall behind the arrival camera, with the opening for the entrance. One face round the door: pieces would show their joints in the lightmap."""
-    x0, x1, top = DOOR; u, v = rng.random(), rng.random(); a, b = -2.6, 4.8; mx, mz = (a + b) / 2, H / 2; bm = bmesh.new()
-    rim = [(a, 0), (x0, 0), (x0, top), (x1, top), (x1, 0), (b, 0), (b, H), (a, H)]
+    x0, x1, top = DOOR; u, v = rng.random(), rng.random(); a, b, c = -2.6, 4.8, H + .02; mx, mz = (a + b) / 2, c / 2; bm = bmesh.new()
+    rim = [(a, 0), (x0, 0), (x0, top), (x1, top), (x1, 0), (b, 0), (b, c), (a, c)]          # c: its upper edge is hidden in the ceiling, where the lightmap's last row can do no harm
     near, far = ([bm.verts.new((x - mx, y, z - mz)) for x, z in rim] for y in (.1, -.1)); bm.faces.new(near); bm.faces.new(far)
     for i in range(len(rim)): j = (i + 1) % len(rim); bm.faces.new((near[i], near[j], far[j], far[i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)

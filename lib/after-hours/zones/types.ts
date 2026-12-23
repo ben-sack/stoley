@@ -7,7 +7,7 @@ import type { SoundOwner } from '../sound'
 import type { Television } from '../tv/player'
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
-export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'tvcorner'
+export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'games' | 'tvcorner'
 
 /** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
 export interface ZoneData {
@@ -40,6 +40,8 @@ export interface ZoneDef {
   gloss?: Record<string, number>
   /** Stands behind the brick wall: the corner's lamps reach it only through the opening. */
   behindWall?: boolean
+  /** Materials whose glow is shown in the colours of its picture, untouched by the tone curve. */
+  pureGlow?: string[]
   /** Materials that keep alpha blending. All others with alpha become cut-outs. */
   blend?: string[]
   /** Nodes that must exist. A missing one fails the load instead of breaking an animation later. */

@@ -73,6 +73,21 @@ export function behindWall(mat: THREE.Material) {
   mat.customProgramCacheKey = () => `${key}+behind-wall`
 }
 
+/**
+ * What glows in this material is drawn in exactly the colours of its emissive picture, after tone mapping: the tone curve turns every bright red
+ * into salmon, and a neon sign has the colour of the logo. Works on top of any patch above.
+ */
+export function pureGlow(mat: THREE.Material) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
+  mat.onBeforeCompile = (s, gl) => {
+    before.call(mat, s, gl)
+    s.fragmentShader = swap(s.fragmentShader, '#include <tonemapping_fragment>', `gl_FragColor.rgb = max( gl_FragColor.rgb - totalEmissiveRadiance, 0. );
+      #include <tonemapping_fragment>
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, min( totalEmissiveRadiance, 1. ), smoothstep( .02, .25, max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ) ) );`)
+  }
+  mat.customProgramCacheKey = () => `${key}+pure-glow`
+}
+
 /** Record grooves: highlights stretch across the groove direction, giving the two bright wedges of real vinyl. */
 export function vinyl(src: THREE.MeshStandardMaterial) {
   const n = 256

@@ -5,11 +5,11 @@
   "lightmaps": {
     "sofa": {
       "path": "/after-hours/zones/lounge/lightmap-sofa.webp",
-      "scale": 0.9
+      "scale": 2.2
     },
     "tv": {
       "path": "/after-hours/zones/lounge/lightmap-tv.webp",
-      "scale": 1.5
+      "scale": 2.6
     }
   },
   "model": "/after-hours/zones/lounge/model.glb"

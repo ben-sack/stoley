@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { SHARED_TEXTURES } from '@/lib/after-hours/scene-manifest'
 import type { LoadedZone, ZoneDef, ZoneId, ZoneState, ZoneStates, ZoneStore } from '@/lib/after-hours/zones/types'
-import { behindWall, useBakedLight } from './materials'
+import { behindWall, pureGlow, useBakedLight } from './materials'
 
 /** Written by art/after-hours/externalize.mjs into the glTF material's extras. */
 interface SharedMaps { map?: string; normalMap?: string; armMap?: string; normalScale?: number }
@@ -95,6 +95,7 @@ async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number, ali
         if (group) useBakedLight(c, lightmaps[group], def.data.lightmaps[group].scale, def.gloss?.[src.name])
         if (c.transparent && !def.blend?.includes(src.name)) { c.transparent = false; c.alphaTest = 0.5 }
         if (def.behindWall) behindWall(c)
+        if (def.pureGlow?.includes(src.name)) pureGlow(c)
         made.set(key, c); own(() => c.dispose())
       }
       m.material = mat
