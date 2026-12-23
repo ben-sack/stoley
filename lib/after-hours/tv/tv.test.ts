@@ -10,7 +10,7 @@ function fixture() {
   const calls: string[] = []
   const state: SoundState = { programme: 'record', id: '', status: 'playing', muted: true, effectsMuted: false, error: null }
   const sound: SoundOwner = {
-    get: () => state, subscribe: () => () => {},
+    get: () => state, subscribe: () => () => {}, unlock: () => {},
     tv: {
       attach: el => {
         assert.equal(el.muted, true)

@@ -81,7 +81,10 @@ export class Television implements TimelinePlayer<Settings, Control> {
     else this.notify()
   }
 
-  toggle = () => this.change({ ...this.goal, power: !this.goal.power }, true)
+  toggle = () => {
+    if (!this.goal.power) this.sound.unlock() // switching it on is asking for sound
+    this.change({ ...this.goal, power: !this.goal.power }, true)
+  }
   step = (direction: 1 | -1) => {
     const n = this.stations.length
     this.change({ ...this.goal, channel: (this.goal.channel + n + direction) % n }, true)

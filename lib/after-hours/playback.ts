@@ -1,5 +1,6 @@
 import type { Effects, SoundOwner, SoundState, TvSound } from './sound'
 import { getItem, DEFAULT_ID } from './content'
+import { limiter } from './limiter'
 
 /**
  * selected -> loading -> ready -> playing <-> paused
@@ -43,19 +44,18 @@ export class Playback {
   private buffers = new Map<string, AudioBuffer>()
   private voices = new Map<AudioBufferSourceNode, GainNode>()
 
-  // Call directly from the visitor's TV power-on handler, even for the test pattern.
-  powerOnTV = () => {
+  private unlock = () => {
     try {
       this.ensureGraph()
       if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => {})
     } catch { /* A silent picture still works. */ }
   }
 
-  private loadEffects(ctx: AudioContext) {
+  private loadEffects(ctx: AudioContext, out: AudioNode) {
     const bus = ctx.createGain()
     this.fxGain = bus
     bus.gain.value = this.programme.effectsMuted ? 0 : 0.8
-    bus.connect(ctx.destination)
+    bus.connect(out)
     const ids = [
       'tv-switch', 'tv-static', 'needle-drop', 'run-in', 'sleeve-out', 'sleeve-in',
       'record-lift', 'record-land', 'cue-strike', 'ball-roll', 'pocket-drop',
@@ -122,7 +122,7 @@ export class Playback {
   }
 
   soundOwner(): SoundOwner {
-    return { get: () => this.programme, subscribe: this.subscribe, tv: this.tv, effects: this.effects }
+    return { unlock: this.unlock, get: () => this.programme, subscribe: this.subscribe, tv: this.tv, effects: this.effects }
   }
 
   private tv: TvSound = {
@@ -228,6 +228,7 @@ export class Playback {
     try {
       if (this.ctx?.state === 'suspended') await this.ctx.resume()
       if (intent !== this.intent || token !== this.token) return
+      this.effects.play('run-in', { gain: 0.75 }) // only heard while the record is loading; fades when the music starts
       await this.audio!.play()
     } catch (e) {
       if (intent !== this.intent || token !== this.token || (e as Error).name === 'AbortError') return
@@ -296,8 +297,9 @@ export class Playback {
         this.gain = this.ctx.createGain(); this.gain.gain.value = this.room
         this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 1024
         this.buf = new Float32Array(1024)
-        this.gain.connect(this.analyser); this.analyser.connect(this.ctx.destination)
-        try { this.loadEffects(this.ctx) } catch { /* Programme remains available. */ }
+        const out = limiter(this.ctx); out.output.connect(this.ctx.destination)
+        this.gain.connect(this.analyser); this.analyser.connect(out.input)
+        try { this.loadEffects(this.ctx, out.input) } catch { /* Programme remains available. */ }
       }
     }
   }
