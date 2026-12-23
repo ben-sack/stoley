@@ -11,6 +11,9 @@ import { EffectsMute, MusicSwitch, Player, RecordSelector, ZoneMenu, btn } from 
 import { FlatPool } from './pool/FlatPool'
 import { PoolControls } from './pool/PoolControls'
 import { TvControls } from './tv/TvControls'
+import { PosterList } from './posters/PosterList'
+import PosterPanel from './posters/PosterPanel'
+import { POSTER_IDS, type PosterId } from '@/lib/after-hours/posters/content'
 import type { FreeHooks, Walker, WalkerState } from '@/lib/after-hours/free/walker'
 import { thingOf } from '@/lib/after-hours/free/things'
 import type { ZoneStatus } from './zones/ZoneLayer'
@@ -75,11 +78,12 @@ export default function Experience() {
   // ---- ?move=free. The walker decides where the visitor is; `view` follows it, so everything below works the same either way.
   const [walker, setWalker] = useState<Walker | null>(null)
   const [person, setPerson] = useState<WalkerState | null>(null)
-  const [poster, setPoster] = useState<string | null>(null)
+  const [poster, setPoster] = useState<PosterId | null>(null)
   const [hint, setHint] = useState(true)
   const onMoved = useCallback(() => setHint(false), [])
   const [hooks] = useState<FreeHooks>(() => ({
-    onFocusPoster: setPoster, // HOOK: open the information panel for this poster here; null closes it
+    // The panel shows for as long as the poster is in use: closing it, Escape, Back and scrolling out are all walker.leave()
+    onFocusPoster: (id) => setPoster(POSTER_IDS.find((p) => p === id) ?? null),
     onTurntablePov: () => {}, // HOOK: show the hands while true
   }))
   useEffect(() => {
@@ -148,12 +152,14 @@ export default function Experience() {
         <PoolControls game={pool} sound={sound} />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Television</h2>
         <TvControls tv={tv} simple reduced={reduced} />
+        <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Posters</h2>
+        <PosterList />
       </div>
     </div>
   )
 
   return (
-    <div className="absolute inset-0 font-mono" data-ready={ready} data-view={view} data-status={state.status} data-walking={walking} data-mode={person?.mode} data-thing={person?.thing?.id} data-poster={poster ?? undefined}>
+    <div className="absolute inset-0 font-mono" data-ready={ready} data-view={view} data-status={state.status} data-walking={walking} data-mode={person?.mode} data-thing={person?.thing?.id} data-panel={poster ?? undefined}>
       {mode === '3d' && (
         <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`}>
           <Boundary onError={fail}>
@@ -167,7 +173,7 @@ export default function Experience() {
       {!opts.bare && (
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
-            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
+            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
             <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
               {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => go('deck')}>Turntable</button>}
               {(view !== 'overview' || poster) && <button type="button" className={`${btn} bg-black/50`} onClick={back}>Back</button>}
@@ -186,9 +192,7 @@ export default function Experience() {
           <div ref={panel} tabIndex={-1} className="pointer-events-none absolute inset-x-0 bottom-0 outline-none bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
             {!ready && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the room</p>}
             {music && !walking && <div className="pointer-events-auto mb-2 flex justify-center sm:hidden">{music}</div>}
-            {poster ? (
-              <p role="status" className="sr-only">{person?.thing?.label}</p>
-            ) : view === 'overview' ? (
+            {poster ? null : view === 'overview' ? (
               <>
               {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">Drag to look. Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap the floor to walk, or a thing to use it.</span></p>}
               {person?.waiting && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the back room</p>}
@@ -216,6 +220,7 @@ export default function Experience() {
               </div>
             )}
           </div>
+          {poster && <PosterPanel id={poster} onClose={back} />}
         </>
       )}
     </div>

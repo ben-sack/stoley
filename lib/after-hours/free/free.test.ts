@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { V3 } from '../scene-manifest'
 import { FEEL } from './config'
 import { dist, fromPlan, hit, WalkMap, type P2 } from './map'
-import { GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose, type Thing } from './things'
+import { beside, GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose, type Thing } from './things'
 import { Walker, wheelPx } from './walker'
 
 const WIDE = 1.6, PHONE = 390 / 844, R = FEEL.body.radius, frame = 1 / 60
@@ -64,11 +64,14 @@ test('everything can be reached, is stood in front of, and is what somebody then
     assert.ok([seen, direct].some((x) => x?.kind === 'thing' && x.thing === t), `${t.id}: ${JSON.stringify(seen && 'thing' in seen ? seen.thing.id : seen)}`)
   }
 })
-test('a poster fills the picture squarely', () => {
-  for (const aspect of [WIDE, PHONE]) for (const t of THINGS) if (t.stand.kind === 'face') {
-    const s = standAt(t, map, aspect), { centre: c, size: [w, h] } = t.stand, d = Math.hypot(c[0] - s.x, c[1] - s.eye, c[2] - s.z), tall = 2 * d * Math.tan((s.fov * Math.PI) / 360)
+test('a poster fills the space beside its panel squarely', () => {
+  for (const [W, H] of [[1440, 900], [1280, 720], [1920, 1080], [2560, 1080], [820, 1180], [390, 844], [360, 640], [844, 390]]) for (const t of THINGS) if (t.stand.kind === 'face') {
+    const aspect = W / H, f = beside(W, H), s = standAt(t, map, aspect, f), { centre: c, size: [w, h] } = t.stand, d = Math.hypot(c[0] - s.x, c[1] - s.eye, c[2] - s.z), tall = 2 * d * Math.tan((s.fov * Math.PI) / 360)
     assert.ok(Math.abs(s.pitch) < 0.01 && Math.abs(Math.sin(2 * s.yaw)) < 0.02, `${t.id} is not square: yaw ${s.yaw} pitch ${s.pitch}`)
-    assert.ok(Math.abs(Math.max(h / tall, w / tall / aspect) - FEEL.use.fill) < 0.02, `${t.id} fills ${Math.max(h / tall, w / tall / aspect)}`); assert.ok(s.fov > 20 && s.fov < 80, `${t.id}: ${s.fov} degrees`)
+    // its edges on the screen, 0 to 1
+    const across = w / tall / aspect, up = h / tall, cx = (s.shift[0] + 1) / 2, cy = (1 - s.shift[1]) / 2, what = `${t.id} at ${W}x${H}`
+    assert.ok(cx - across / 2 >= f.x0 - 0.001 && cx + across / 2 <= f.x1 + 0.001 && cy - up / 2 >= f.y0 - 0.001 && cy + up / 2 <= f.y1 + 0.001, `${what} runs under the panel or the buttons`)
+    assert.ok(Math.abs(Math.max(up / (f.y1 - f.y0), across / (f.x1 - f.x0)) - FEEL.use.fill) < 0.02, `${what} does not fill it`); assert.ok(s.fov > 20 && s.fov < 115, `${what}: ${s.fov} degrees`)
   }
 })
 test('use and leave: back to exactly where somebody stood, never through anything', () => {

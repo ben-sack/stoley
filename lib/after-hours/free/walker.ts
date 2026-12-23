@@ -1,7 +1,7 @@
 import type { V3 } from '../scene-manifest'
 import { FEEL } from './config'
 import { dist, type P2, WalkMap } from './map'
-import { arrival, GATE, lookAt, middle, SOLIDS, standAt, standingFov, THINGS, type Opens, type Pose, type Seen, type Thing } from './things'
+import { arrival, GATE, lookAt, middle, SOLIDS, standAt, standingFov, THINGS, WHOLE, type Frame, type Opens, type Pose, type Seen, type Thing } from './things'
 
 /**
  * free     standing or walking about
@@ -78,6 +78,7 @@ export class Walker {
   private skipWanted = false
   private reduced = false
   private aspect: number
+  private frame: Frame = WHOLE
   private listeners = new Set<() => void>()
   private state: WalkerState = { mode: 'free', thing: null, waiting: false }
 
@@ -101,13 +102,15 @@ export class Walker {
 
   // ------------------------------------------------------------------ inputs
   setReduced(on: boolean) { this.reduced = on; if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
-  setAspect(aspect: number) {
-    if (aspect === this.aspect) return
+  /** The window changed shape. `frame` is what a panel would leave free in it. */
+  setAspect(aspect: number, frame: Frame = WHOLE) {
+    if (aspect === this.aspect && frame.x1 === this.frame.x1 && frame.y0 === this.frame.y0 && frame.y1 === this.frame.y1) return
+    this.frame = frame
     const before = this.entered
     this.aspect = aspect
     if (!before && this.mode === 'free') { this.p = arrival(aspect); this.want = { yaw: this.p.yaw, pitch: this.p.pitch } }
-    if (this.mode === 'focus' && this.thing) { this.base = standAt(this.thing, this.map, aspect); this.p = { ...this.base } }
-    else if (this.goal?.exact && this.goal.thing) this.goal.pose = standAt(this.goal.thing, this.map, aspect)
+    if (this.mode === 'focus' && this.thing) { this.base = standAt(this.thing, this.map, aspect, frame); this.p = { ...this.base } }
+    else if (this.goal?.exact && this.goal.thing) this.goal.pose = standAt(this.goal.thing, this.map, aspect, frame)
   }
   /** Keeps people out of the back room until it is there. */
   setGate(closed: boolean) {
@@ -149,10 +152,10 @@ export class Walker {
     else if (!this.thing) this.home = this.here()
     if (quick) this.home = null
     this.spent = true
-    this.set({ pose: standAt(thing, this.map, this.aspect), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
+    this.set({ pose: standAt(thing, this.map, this.aspect, this.frame), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
   }
   /** Opens the room at a thing, for a link straight to it. */
-  startAt(thing: Thing) { this.enter(); this.home = null; this.cut(standAt(thing, this.map, this.aspect), thing) }
+  startAt(thing: Thing) { this.enter(); this.home = null; this.cut(standAt(thing, this.map, this.aspect, this.frame), thing) }
   /** Lets go: back to where somebody stood, or a step back. On the way to a thing it only stops. */
   leave() {
     if (this.mode !== 'focus') { if (this.goal || this.tween) this.stop(); return }
@@ -267,7 +270,7 @@ export class Walker {
     this.publish()
   }
 
-  private standing() { return { eye: body.eye, fov: standingFov(this.aspect) } }
+  private standing(): Pick<Pose, 'eye' | 'fov' | 'shift'> { return { eye: body.eye, fov: standingFov(this.aspect), shift: [0, 0] } }
   private here(): Pose { return { ...this.p, ...this.standing(), pitch: clamp(this.p.pitch, -look.down, look.up) } }
   private enter() { this.entered = true }
   private beyond() { const g = this.goal!, z = g.exact ? g.pose.z : g.at[1]; return this.p.z > GATE[0][1] && z < GATE[0][1] }
@@ -360,7 +363,7 @@ export class Walker {
     this.turning += (keys.turn * look.turn - this.turning) * toward(dt, 0.09)
     this.want.yaw += this.turning * dt
     if (!this.guided) { const f = toward(dt, look.follow); p.yaw += (this.want.yaw - p.yaw) * f; p.pitch += (this.want.pitch - p.pitch) * f }
-    if (this.entered) { const up = this.standing(), f = toward(dt, 1 / lens.settle); p.eye += (up.eye - p.eye) * f; p.fov += (up.fov - p.fov) * f }
+    if (this.entered) { const up = this.standing(), f = toward(dt, 1 / lens.settle); p.eye += (up.eye - p.eye) * f; p.fov += (up.fov - p.fov) * f; p.shift = [p.shift[0] * (1 - f), p.shift[1] * (1 - f)] }
   }
 
   /** Eases into an exact pose, carrying the speed over. */
@@ -370,7 +373,7 @@ export class Walker {
     const { from, to, t } = w, s = smooth(t), h1 = t * t * t - 2 * t * t + t
     const at = (a: number, b: number, v: number) => a + (b - a) * s + v * w.time * h1
     const x = at(from.x, to.x, w.v[0]), z = at(from.z, to.z, w.v[1]), q = this.map.move([this.p.x, this.p.z], [x - this.p.x, z - this.p.z])
-    this.p = { x: q[0], z: q[1], eye: from.eye + (to.eye - from.eye) * s, yaw: from.yaw + wrap(to.yaw - from.yaw) * s, pitch: from.pitch + (to.pitch - from.pitch) * s, fov: from.fov + (to.fov - from.fov) * s }
+    this.p = { x: q[0], z: q[1], eye: from.eye + (to.eye - from.eye) * s, yaw: from.yaw + wrap(to.yaw - from.yaw) * s, pitch: from.pitch + (to.pitch - from.pitch) * s, fov: from.fov + (to.fov - from.fov) * s, shift: [from.shift[0] + (to.shift[0] - from.shift[0]) * s, from.shift[1] + (to.shift[1] - from.shift[1]) * s] }
     this.swaying += -this.swaying * toward(dt, 0.2)
     if (t >= 1) this.cut(to, w.thing)
   }

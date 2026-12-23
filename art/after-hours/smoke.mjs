@@ -206,7 +206,7 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
   test('free: records, turntable, pool, television and a poster: walk up, use, and be back where you were', async (p) => {
     await free(p)
     const each = [['records', [-0.4, 1.0, 0, -0.1], 'cabinet', async () => { await p.getByRole('button', { name: /^Annie/ }).click(); await status(p, 'unavailable') }], ['turntable', [-0.6, 1.0, 0, -0.2], 'deck', null],
-      ['pool', [2.3, -2.4, 0, -0.2], 'pool', async () => { await btn(p, 'Shoot').click(); await p.getByText('Shot in play').waitFor() }], ['tv', [-1.2, -4.9, 2.9, -0.2], 'lounge', async () => { await btn(p, 'Power').click(); await p.getByText(/CH 01/).waitFor() }], ['poster-pinnacle', [3.7, -6.9, 0, -0.1], 'overview', async () => must((await p.locator('[data-poster=pinnacle]').count()) === 1, 'hook not told')]]
+      ['pool', [2.3, -2.4, 0, -0.2], 'pool', async () => { await btn(p, 'Shoot').click(); await p.getByText('Shot in play').waitFor() }], ['tv', [-1.2, -4.9, 2.9, -0.2], 'lounge', async () => { await btn(p, 'Power').click(); await p.getByText(/CH 01/).waitFor() }], ['poster-pinnacle', [3.7, -6.9, 0, -0.1], 'overview', async () => must((await p.getByRole('dialog', { name: /Pinnacle/ }).count()) === 1, 'no panel')]]
     for (const [id, at, view, use] of each) {
       await place(p, ...at); const home = await pose(p), [x, y] = await spot(p, id); await p.mouse.click(x, y); await inMode(p, 'focus'); must((await p.locator(`[data-thing=${id}][data-view=${view}]`).count()) === 1, `${id}: wrong thing`)
       if (use) await use(); await p.keyboard.press('Escape'); await inMode(p, 'free'); const back = await pose(p); must(apart(home, back) < 0.01 && Math.abs(home.yaw - back.yaw) < 0.01, `${id}: back at ${JSON.stringify(back)}, was ${JSON.stringify(home)}`)
@@ -228,6 +228,23 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
     await wheel(p, flick); await inMode(p, 'free'); must(apart(home, await pose(p)) < 0.02, `flick ended at ${JSON.stringify(await pose(p))}`)
     await p.waitForTimeout(500); await wheel(p, Array(12).fill(-100), 60); await p.waitForTimeout(800); const near = await pose(p); must(near.z < home.z - 0.5 && (await p.locator('[data-mode=free]').count()) === 1, 'scrolling did not walk, or grabbed the poster')
     must(await p.evaluate(() => scrollY === 0 && (visualViewport?.scale ?? 1) === 1), 'the page moved')
+  })
+  test('free: poster panel: beside the poster, scrolls itself, and every way out is the same', async (p) => {
+    const urls = []; p.on('request', (r) => urls.push(r.url())); await free(p); must(!urls.some((u) => u.includes('/after-hours/posters/')), 'panel pictures loaded before anybody asked'); const panel = p.getByRole('dialog')
+    await place(p, 3.7, -6.9, 0, -0.1); const home = await pose(p), open = async () => { await p.mouse.click(...(await spot(p, 'poster-pinnacle'))); await inMode(p, 'focus'); await panel.waitFor() }
+    const gone = async (how) => { await inMode(p, 'free'); must((await panel.count()) === 0 && apart(home, await pose(p)) < 0.02, `${how}: ${JSON.stringify(await pose(p))}`) }
+    await open(); const box = await panel.boundingBox(), mid = await spot(p, 'poster-pinnacle'); must(mid[0] < box.x && Math.abs(mid[0] - box.x / 2) < 40, `poster at ${mid}, panel from ${box.x}`); must((await btn(p, 'Shoot').count()) === 0 && (await btn(p, 'Pool table').count()) === 0, 'other controls in the way')
+    const at = await pose(p); await p.mouse.move(box.x + 120, box.y + box.height - 60); await wheel(p, Array(8).fill(90)); must(await panel.evaluate((d) => [...d.querySelectorAll('div')].some((x) => x.scrollTop > 20)), 'the panel did not scroll'); must(apart(at, await pose(p)) < 0.001 && (await panel.count()) === 1, 'the room moved instead')
+    await p.keyboard.press('KeyW'); await p.keyboard.press('ArrowDown'); must((await panel.count()) === 1, 'a key in the panel walked away'); await p.keyboard.press('Escape'); await gone('Escape')
+    await open(); await p.getByRole('button', { name: /^Close/ }).click(); await gone('the cross'); await open(); await btn(p, 'Back').click(); await gone('Back'); await open(); await p.mouse.move(mid[0], mid[1]); await wheel(p, flick); await gone('scrolling out')
+  }, { viewport: { width: 1280, height: 720 } })
+  test('free: poster panel on a phone: the poster stays in sight above the sheet', async (p) => {
+    await free(p); await place(p, 1.2, -7.0, 0.1, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-london'))); const panel = p.getByRole('dialog'); await panel.waitFor({ timeout: 15000 }); await p.waitForTimeout(600); const box = await panel.boundingBox(), y = (await spot(p, 'poster-london'))[1]
+    must(box.y > 844 * 0.43 && y > 80 && y < box.y - 60, `poster at ${y}, sheet from ${box.y}`); must(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sideways scroll'); await p.getByRole('button', { name: /^Close/ }).tap(); await inMode(p, 'free')
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  test('simple view: the posters in words and pictures, loaded one at a time', async (p) => {
+    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?simple=1'); await p.getByRole('heading', { name: 'Posters' }).scrollIntoViewIfNeeded(); must(!urls.some((u) => u.includes('/after-hours/posters/')), 'pictures loaded early')
+    const row = p.getByRole('button', { name: /Gunnersbury Park/ }); await row.click(); must((await row.getAttribute('aria-expanded')) === 'true', 'not open'); await p.waitForTimeout(500); must(urls.some((u) => u.includes('poster-london')) && !urls.some((u) => u.includes('poster-sound')), 'wrong pictures')
   })
   test('free: over a panel, list or slider the wheel leaves the room alone', async (p) => {
     await free(p, '&view=pool'); await inMode(p, 'focus'); const at = await pose(p)

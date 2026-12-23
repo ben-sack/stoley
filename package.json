@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "check:launch": "node lib/after-hours/posters/check-placeholders.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

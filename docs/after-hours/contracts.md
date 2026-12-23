@@ -211,9 +211,11 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 
 - **New furniture** goes into `as_built()` in `plan.py`, then run it. `free.test.ts` walks round everything.
 - **A new thing to use** is one entry in `THINGS`: an id, a label, boxes to point at, where to stand, what opens. The comment on `Thing` shows a book. A new sort of panel is a new kind of `Opens`.
-- **Hooks** (`FreeHooks`): `onFocusPoster(id | null)` for the information panel, `onTurntablePov(active)` with `TURNTABLE_POV` for hands, `onOpen(opens | null)` for anything. They are connected in `Experience.tsx`.
+- **Hooks** (`FreeHooks`): `onFocusPoster(id | null)` opens and closes `PosterPanel`, `onTurntablePov(active)` with `TURNTABLE_POV` for hands, `onOpen(opens | null)` for anything. They are connected in `Experience.tsx`.
 - While something is in use, `view` is that thing's view, so its controls, sounds and tests work as with the fixed views. Otherwise `view` is `overview` and `free` is true.
 - Something clicked returns you to where you stood. Something reached with a button lets you go one step back from it.
+- **Poster panels:** words and pictures are in `lib/after-hours/posters/content.ts`. The panel shows exactly as long as its poster is in use: the cross, Escape, Back and scrolling out are all `walker.leave()`. The lens shifts, so the poster stays square in the space the panel leaves free (`beside()` in `things.ts`; its sizes repeat those of `posters.module.css`). The simple view has the same content in `PosterList`.
+- Before launch: `npm run check:launch` fails while a date or credit is still to come.
 - One scroll gesture, with its momentum, does one thing. Over a panel, list or slider the wheel belongs to that.
 - All zones load right after the first view. Until they have, nobody can get to where the television could be seen (`GATE`).
 - With `?stats=1`: `__afterHoursFree` is the walker and `__afterHoursSpot(id or [x, z])` where something is on the page.

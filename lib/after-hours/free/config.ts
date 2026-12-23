@@ -58,8 +58,8 @@ export const FEEL = {
     stepBack: 0.9,
     /** Looking slightly alive while using something: share of the pointer's way from the middle, sideways and up. */
     alive: [0.05, 0.028] as const,
-    /** How much of the picture a poster (or a book, later) fills, and the lens for it, degrees. */
-    fill: 0.74,
+    /** How much of the space beside its panel a poster (or a book, later) fills, and the lens for it, degrees. */
+    fill: 0.86,
     fov: 42,
   },
   scroll: {
@@ -87,6 +87,20 @@ export const FEEL = {
     /** Trackpad pinches arrive as very small wheel steps; two fingers on glass as px between them. */
     pinchWheel: 7,
     pinchTouch: 1.6,
+  },
+  /** px that the page itself covers while a poster is open. The panel's own sizes are in posters/posters.module.css: change both. */
+  panel: {
+    header: 84,
+    phoneHeader: 66,
+    /** Up to this width a panel is a sheet from below, over this share of the height. */
+    phone: 767,
+    sheet: 0.56,
+    low: 500,
+    lowWidth: 336,
+    share: 0.32,
+    least: 336,
+    most: 432,
+    margin: 24,
   },
   click: {
     /** More movement than this is a drag. */

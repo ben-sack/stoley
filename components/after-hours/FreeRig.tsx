@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { VIEWS, type V3, type ViewName } from '@/lib/after-hours/scene-manifest'
 import type { Playback } from '@/lib/after-hours/playback'
 import { FEEL } from '@/lib/after-hours/free/config'
-import { middle, thingOf, type Thing } from '@/lib/after-hours/free/things'
+import { beside, middle, thingOf, type Thing } from '@/lib/after-hours/free/things'
 import { Walker, wheelPx, type FreeHooks, type Keys } from '@/lib/after-hours/free/walker'
 
 interface Props {
@@ -36,14 +36,14 @@ const RECORD = middle(thingOf('deck')!)
 export default function FreeRig({ reduced, open, start, playback, hooks, stats, onWalker, onMoved }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
-  const aspect = useThree((s) => s.size.width / s.size.height)
+  const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
   const walker = useMemo(() => { const w = new Walker(aspect, hooks); w.setGate(true); return w }, []) // eslint-disable-line react-hooks/exhaustive-deps -- one person per visit
   const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
-  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3() }).current
+  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shift: [0, 0] as [number, number], shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3() }).current
 
+  useEffect(() => { walker.setAspect(aspect, beside(width, height)) }, [walker, aspect, width, height])
   useEffect(() => { onWalker(walker); return () => onWalker(null) }, [walker, onWalker])
   useEffect(() => { const t = start === 'overview' ? null : thingOf(start); if (t) walker.startAt(t) }, [walker, start])
-  useEffect(() => { walker.setAspect(aspect) }, [walker, aspect])
   useEffect(() => { walker.setReduced(reduced) }, [walker, reduced])
   useEffect(() => { const far = camera.far; camera.far = 20; camera.updateProjectionMatrix(); return () => { camera.far = far; camera.updateProjectionMatrix() } }, [camera])
   // The first sight of the back room must not stall: draw everything once, seen or not, before anybody can get there.
@@ -148,7 +148,12 @@ export default function FreeRig({ reduced, open, start, playback, hooks, stats, 
     const { mode } = walker.get(), b = el.getBoundingClientRect(), { x, y, over } = r.pointer
     const p = walker.pose(false, over ? [((x - b.left) / b.width) * 2 - 1, ((y - b.top) / b.height) * 2 - 1] : [0, 0])
     camera.position.set(p.x, p.eye, p.z); camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
-    if (Math.abs(camera.fov - p.fov) > 1e-3) { camera.fov = p.fov; camera.updateProjectionMatrix() }
+    if (Math.abs(camera.fov - p.fov) > 1e-3 || r.shift[0] !== p.shift[0] || r.shift[1] !== p.shift[1]) {
+      camera.fov = p.fov; camera.updateProjectionMatrix(); r.shift = p.shift
+      // a shifted lens: the picture moves aside for a panel without anything in it leaning
+      camera.projectionMatrix.elements[8] = -p.shift[0]; camera.projectionMatrix.elements[9] = -p.shift[1]
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    }
 
     if (r.warm > 0) {
       if (r.warm === 3) scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.frustumCulled) { o.frustumCulled = false; o.userData.warm = true } })

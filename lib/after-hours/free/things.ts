@@ -1,11 +1,27 @@
 import { viewFor, type V3, type ViewName } from '../scene-manifest'
+import { POSTERS, type PosterId } from '../posters/content'
 import { poseOf } from '../walk'
 import { FEEL } from './config'
 import { fromPlan, hit, WalkMap, type P2, type Prism, type Solid } from './map'
 import room from './room.json'
 
 /** Where the eyes are and where they look. `yaw` 0 looks away from the arrival camera (-z) and grows to the left; `fov` is vertical, degrees. */
-export interface Pose { x: number; z: number; eye: number; yaw: number; pitch: number; fov: number }
+export interface Pose {
+  x: number; z: number; eye: number; yaw: number; pitch: number; fov: number
+  /** Where the middle of what is looked at sits in the picture, -1 to 1 right and up. A shifted lens, so that a poster beside a panel stays square. */
+  shift: [number, number]
+}
+/** The part of the picture that nothing covers, 0 to 1 from the left and from the top. */
+export interface Frame { x0: number; x1: number; y0: number; y1: number }
+export const WHOLE: Frame = { x0: 0, x1: 1, y0: 0, y1: 1 }
+
+/** What the poster panel leaves free in a window of this size. */
+export function beside(w: number, h: number): Frame {
+  const p = FEEL.panel
+  if (w <= p.phone && h >= w) return { x0: 0, x1: 1, y0: p.phoneHeader / h, y1: 1 - p.sheet }
+  if (h <= p.low || w <= p.phone) return { x0: 0, x1: 1 - p.lowWidth / w, y0: p.phoneHeader / h, y1: 1 }
+  return { x0: 0, x1: 1 - (Math.min(p.most, Math.max(p.least, w * p.share)) + p.margin) / w, y0: p.header / h, y1: 1 }
+}
 
 /** What using a thing opens. `view` hands over to the controls the room already has. Add a kind here for a new sort of panel. */
 export type Opens = { kind: 'view'; view: ViewName } | { kind: 'poster'; poster: string }
@@ -46,16 +62,11 @@ export const TURNTABLE_POV: Thing['stand'] = { kind: 'view', view: 'deck' }
 
 const part = (id: keyof typeof room.things) => ({ own: room.things[id].own, boxes: room.things[id].boxes.map((b) => ({ ...b, poly: fromPlan(b.poly) })) })
 
-/** Titles only use what is printed on the posters or stated in the asset manifest. */
-const POSTERS: Record<string, string> = {
-  milton: 'May Milton, 1895', london: 'Gunnersbury Park, London', brooklyn: 'Store House, Brooklyn', sound: 'Sound Nightclub, Los Angeles',
-  street: '52nd Street, 1948', bridge: '6th Street Bridge', pinnacle: 'The Pinnacle, Nashville', twilight: 'Twilight Zone', artique: 'The Petite Artique',
-}
 const PAPER = 0.03
 const poster = ({ id, wall, along, z, size: [w, h] }: (typeof room.posters)[number]): Thing => {
   const far = wall === 'far', at = far ? room.walls.far : room.walls.right, a = along - w / 2, b = along + w / 2
   return {
-    id: `poster-${id}`, label: POSTERS[id] ?? 'Poster', own: [far ? 'far_wall' : 'far_right'],
+    id: `poster-${id}`, label: POSTERS[id as PosterId]?.title ?? 'Poster', own: [far ? 'far_wall' : 'far_right'],
     boxes: [{ poly: fromPlan(far ? [[a, at - PAPER], [b, at - PAPER], [b, at], [a, at]] : [[at - PAPER, a], [at, a], [at, b], [at - PAPER, b]]), z0: z - h / 2, z1: z + h / 2 }],
     stand: { kind: 'face', centre: far ? [along, z, -at] : [at, z, -along], from: far ? [0, 0, 1] : [-1, 0, 0], size: [w, h] },
     opens: { kind: 'poster', poster: id },
@@ -77,23 +88,24 @@ export const standingFov = (aspect: number) => Math.max(FEEL.lens.fov, (Math.ata
 /** The first picture is the approved arrival view. */
 export function arrival(aspect: number): Pose {
   const { position: [x, eye, z], yaw, pitch, fov } = poseOf(viewFor('overview', aspect))
-  return { x, z, eye, yaw, pitch, fov }
+  return { x, z, eye, yaw, pitch, fov, shift: [0, 0] }
 }
 
 /** The pose for using a thing on this screen. */
-export function standAt(thing: Thing, map: WalkMap, aspect: number): Pose {
+export function standAt(thing: Thing, map: WalkMap, aspect: number, free: Frame = WHOLE): Pose {
   if (thing.stand.kind === 'view') {
     const v = viewFor(thing.stand.view, aspect), [x, z] = map.nearest([v.position[0], v.position[2]]), { yaw, pitch } = poseOf(v)
-    return { x, z, eye: v.position[1], yaw, pitch, fov: v.fov }
+    return { x, z, eye: v.position[1], yaw, pitch, fov: v.fov, shift: [0, 0] }
   }
   const { centre: c, from, size: [w, h] } = thing.stand, l = Math.hypot(...from), n = from.map((v) => v / l)
-  const need = Math.max(h, w / aspect) / FEEL.use.fill, flat = Math.hypot(n[0], n[2])
+  const f = thing.opens.kind === 'poster' ? free : WHOLE
+  const need = Math.max(h / (f.y1 - f.y0), w / aspect / (f.x1 - f.x0)) / FEEL.use.fill, flat = Math.hypot(n[0], n[2])
   let d = need / 2 / Math.tan((FEEL.use.fov * Math.PI) / 360)
   // step closer if the best distance is inside something; the lens then opens to keep the size
   const at = (d: number): P2 => [c[0] + n[0] * d, c[2] + n[2] * d]
   if (flat > 0.9) while (d > 0.4 && !map.reachable(at(d))) d -= 0.03
   const [x, z] = map.nearest(at(d)), eye = c[1] + n[1] * d, dx = c[0] - x, dy = c[1] - eye, dz = c[2] - z, run = Math.hypot(dx, dz)
-  return { x, z, eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, run), fov: (Math.atan(need / 2 / Math.hypot(run, dy)) * 360) / Math.PI }
+  return { x, z, eye, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, run), fov: (Math.atan(need / 2 / Math.hypot(run, dy)) * 360) / Math.PI, shift: [f.x0 + f.x1 - 1, 1 - f.y0 - f.y1] }
 }
 
 export type Seen = { kind: 'thing'; thing: Thing; at: V3; d: number } | { kind: 'floor'; at: V3 } | null
