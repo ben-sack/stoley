@@ -9,13 +9,13 @@ import { Target } from './Target'
 const damp = THREE.MathUtils.damp
 
 /** Platter and tonearm, following the real state of the music. Owns tt_platter and tt_tonearm. */
-export default function Turntable({ zone, state, playback, view, reduced, onView }: ZoneViewProps) {
+export default function Turntable({ zone, state, playback, sound, view, reduced, onView }: ZoneViewProps) {
   const { platter, arm } = useMemo(() => {
     const arm = zone.node('tt_tonearm')
     arm.rotation.order = 'YXZ'
     return { platter: zone.node('tt_platter'), arm }
   }, [zone])
-  const anim = useRef({ speed: 0, cued: '' }).current
+  const anim = useRef({ speed: 0, cued: '', down: false }).current
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
@@ -33,6 +33,11 @@ export default function Turntable({ zone, state, playback, view, reduced, onView
     if (reduced || !far || arm.rotation.x < TONEARM.lift * 0.8) {
       arm.rotation.y = reduced ? yaw : damp(arm.rotation.y, yaw, engaged ? 4 : 9, dt)
     }
+    // The needle is heard once, when it reaches the groove of a record that is playing.
+    const down = engaged && playing && Math.abs(arm.rotation.y - yaw) < 0.02 && arm.rotation.x > TONEARM.lift * 0.1
+    if (down && !anim.down && !reduced) sound.effects.play('needle-drop', { gain: 0.85 })
+    if (down) anim.down = true
+    else if (!engaged || arm.rotation.x < TONEARM.lift * 0.5) anim.down = false
   }, -2)
 
   return view === 'cabinet' ? <Target position={[-0.6, 0.82, -1.7]} size={[0.5, 0.2, 0.4]} onPick={() => onView('deck')} /> : null

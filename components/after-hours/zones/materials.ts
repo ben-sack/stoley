@@ -31,6 +31,45 @@ export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.T
   mat.customProgramCacheKey = () => 'after-hours-baked'
 }
 
+/**
+ * Balls and cue under the pool lamp. The runtime has one light over the table and none of the light that comes back up from the cloth and the
+ * rails, so without this the lower half of every ball would be black.
+ */
+export function overCloth(src: THREE.MeshStandardMaterial, bounce: THREE.Color) {
+  const m = src.clone()
+  m.onBeforeCompile = (s) => {
+    s.uniforms.ahBounce = { value: bounce }
+    s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 ahBounce;'), '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ahBounce * ( .62 - .38 * inverseTransformDirection( normal, viewMatrix ).y );')
+  }
+  m.customProgramCacheKey = () => 'after-hours-over-cloth'
+  return m
+}
+
+/**
+ * Runtime lamps cast no shadows, apart from the one on the deck, so the corner's would shine through the brick wall and put grey highlights on
+ * everything behind it. In the back room a lamp counts only if the straight line to it passes through the opening: right of the wall's end and
+ * under the header. Works on top of any patch above.
+ */
+export function behindWall(mat: THREE.Material) {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
+  mat.onBeforeCompile = (s, gl) => {
+    before.call(mat, s, gl)
+    const lights = swap(chunk.lights_fragment_begin, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tdirectLight.color *= ahOpen( spotLight.position - geometryPosition );')
+    s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', `#include <common>
+      float ahOpen( vec3 toLight ) {
+        vec3 p = cameraPosition + ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz, d = ( vec4( toLight, 0. ) * viewMatrix ).xyz;
+        if ( p.z > -2.11 || p.z + d.z < -2.11 ) return 1.; // both on the same side
+        vec3 q = p + d * ( ( -2.11 - p.z ) / d.z );
+        return step( 1.32, q.x ) * step( q.y, 2.38 );
+      }`), '#include <lights_fragment_begin>', lights)
+    // vViewPosition is declared after the shared functions: bring its declaration forward
+    s.fragmentShader = swap(s.fragmentShader, 'varying vec3 vViewPosition;', '')
+    s.fragmentShader = `varying vec3 vViewPosition;\n${s.fragmentShader}`
+  }
+  mat.customProgramCacheKey = () => `${key}+behind-wall`
+}
+
 /** Record grooves: highlights stretch across the groove direction, giving the two bright wedges of real vinyl. */
 export function vinyl(src: THREE.MeshStandardMaterial) {
   const n = 256

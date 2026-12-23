@@ -1,5 +1,5 @@
 import type { ZoneDef } from '@/lib/after-hours/zones/types'
-import { SLEEVE_IDS, getItem } from '@/lib/after-hours/content'
+import { ITEMS, SLEEVE_IDS, getItem } from '@/lib/after-hours/content'
 import { vinyl } from '../zones/materials'
 import ListeningCorner from '../ListeningCorner'
 
@@ -17,7 +17,8 @@ export const corner: Pick<ZoneDef, 'textures' | 'material' | 'materialKey' | 'bl
     const m = src.clone(); m.map = covers[id]
     return m
   },
-  blend: ['logo_print'],
-  nodes: ['tt_platter', 'tt_record', 'tt_tonearm', 'vu_needle_0', 'vu_needle_1', ...SLEEVE_IDS.flatMap((id) => [`sleeve_${id}`, `cover_${id}`])],
+  blend: ['logo_print', 'tumbler_glass'],
+  nodes: ['tt_platter', 'tt_record', 'tt_tonearm', 'vu_needle_0', 'vu_needle_1', 'tumbler', 'candle_flame', ...SLEEVE_IDS.flatMap((id) => [`sleeve_${id}`, `cover_${id}`]),
+    ...ITEMS.flatMap(({ id }) => [`record_${id}`, `label_${id}`])],
   View: ListeningCorner,
 }

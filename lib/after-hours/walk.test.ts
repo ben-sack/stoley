@@ -57,6 +57,13 @@ test('changing your mind anywhere on the way is just as safe and does not jump',
     follow(plan(now, from, c, views), `${size} ${a} to ${b}, at ${t.toFixed(2)} to ${c}`, now)
   }
 })
+test('the way from the records passes well above the low table, never at its height', () => {
+  const table = { x: -0.36, z: 0.1, r: 0.35, top: 0.48 } // scene/modules/foreground.py, with the candle
+  for (const [size, views] of sets) for (const to of ['pool', 'lounge'] as const) {
+    const w = plan(poseOf(views.cabinet), ['cabinet'], to, views)
+    for (let i = 0; i <= 200; i++) { const [x, y, z] = w.at(i / 200).position; if (Math.hypot(x - table.x, z - table.z) < table.r + GAP) assert.ok(y - table.top > 0.8, `${size} to ${to}: only ${(y - table.top).toFixed(2)} m above it`) }
+  }
+})
 test('the television is reached through a gate in the opening; nothing inside the room has one', () => {
   for (const [, views] of sets) {
     const w = plan(poseOf(views.overview), ['overview'], 'lounge', views)
