@@ -1,365 +1,364 @@
-"""The lounge chair: our own design. One moulded walnut shell wraps the sitter from arm to arm. Its rim carries a broad solid walnut
-rail that is both arms and the back's shoulder, and two loose, deep leather cushions sit inside. Low swivel base in dark steel.
+"""The lounge chair: black tufted sling cushion on a walnut slab frame. The shape is a Tripo Studio model Ben picked and owns (id
+f791ed9c-7ca4-4802-94f2-476f3b82b578), cleaned, cut down, unwrapped and textured here by script. The original file is never changed.
 
-build() bends flat cushions into the shell. They are inflated once by a cloth simulation and stored with their texture atlas in
-AH_ASSETS/chair/<REV>, because simulating them takes minutes and is not bit-for-bit repeatable. To make them again, choose a new REV
-(shared files are never changed) and run from the worktree root. It uses the CPU only:
+make() reads AH_ASSETS/models/chair-tripo-sling/original and writes the low-polygon mesh and the leather atlas to .../<REV>. build() only
+reads those, so a machine without the original can build the room. To make them again, choose a new REV (shared files are never changed)
+and run from the worktree root. It uses the CPU only and takes a few minutes:
 
   $B --python-expr "import sys; sys.path.insert(0, 'art/after-hours'); from scene.modules import lounge_chair as c; c.make()"
 
-AH_CHAIR=<folder> reads and writes another folder, for trials. The grain comes from the scan in tex/fabric_leather_02.
+AH_CHAIR=<folder> reads and writes another folder, for trials. Leather grain comes from the scan in tex/fabric_leather_02.
 
-The floor lamp stands behind the chair and the browser gives it no shadow, so any leather that faces up on the front of the back
-cushion lights up as a hard white line. That is why the back has no rolls or cross seams: its front stays turned away from the lamp.
+The floor lamp stands behind the chair and the browser gives it no shadow, so leather on the front of the back cushion that tilts up
+lights as a hard white line. unlit() prevents that where the lamp cannot really reach, and sheen() puts the soft light of the record wall in the colour instead.
 
-Chair space: origin on the floor under the column, front to -Y. Pad space: x across, s up the cushion, w out of it."""
+Source and chair space are the same: metres, origin on the floor, front to -Y."""
+import glob
 import numpy as np
+from mathutils.bvhtree import BVHTree
 from ..kit import *
 from ..materials import *
 
 GROUP = 'props'
-REV = 'r2'
-DATA = os.environ.get('AH_CHAIR', C + 'chair/' + REV) + '/'
-PLACE = (1.20, .52, .012), math.radians(-38)            # where the first chair stood; the feet rest on the rug
-
-# ------------------------------------------------------------------ what the cushions rest on
-class Surface:
-    """A profile curve in the YZ plane, given by its direction at stations along its length, with a cross curve on top."""
-    def __init__(self, start, stations, cross):
-        s = np.linspace(-.2, 1.2, 2801); a = np.radians(np.interp(s, *zip(*stations)))
-        k = np.hanning(161); a = np.convolve(np.pad(a, 80, 'edge'), k / k.sum(), 'valid')
-        d = s[1] - s[0]; y = np.cumsum(np.cos(a)) * d; z = np.cumsum(np.sin(a)) * d; i = np.searchsorted(s, 0)
-        self.s, self.y, self.z, self.cross = s, y - y[i] + start[0], z - z[i] + start[1], cross
-    def at(self, x, s):
-        dy, dz = self.cross(x, s)
-        return np.stack([x, np.interp(s, self.s, self.y) + dy, np.interp(s, self.s, self.z) + dz], -1)
-    def bend(self, P):
-        x, s, w = P[..., 0], P[..., 1], P[..., 2]; e = .004
-        n = np.cross(self.at(x + e, s) - self.at(x - e, s), self.at(x, s + e) - self.at(x, s - e))
-        return self.at(x, s) + n / np.linalg.norm(n, axis=-1, keepdims=True) * w[..., None]
-SEAT = Surface((-.395, .236), [(0, -3), (.7, -5)], lambda x, s: (0, .10 * x * x))
-BACK = Surface((.168, .352), [(0, 60), (.25, 66), (.6, 72)], lambda x, s: (-.62 * x * x, 0))
-TH = .016                                                # shell thickness
-
-# ------------------------------------------------------------------ cushions: size, softness and rest shape
-PADS = {   # w, h: size; edge: height of the side; t: height of the middle before inflating; at: s of the lower end; fall: fuller at the low end
-    'seat': dict(w=.690, h=.645, edge=.130, t=.195, seams=(), deep=0, on='SEAT', at=0, press=6.0, grow=.030, fall=0, g=(0, 0, -.5)),
-    'back': dict(w=.690, h=.520, edge=.112, t=.185, seams=(), deep=0, on='BACK', at=0, press=4.5, grow=.038, fall=.20, g=(0, -2.2, -.6)),
-}
-ATLAS = 1.42                                             # metres across the texture square
-# island origins in the atlas, metres: top panel, then the side in two halves
-SPOT = {'seat': [(.02, .02), (.02, .70), (.02, .84)], 'back': [(.72, .02), (.02, .98), (.02, 1.10)]}
-STEP = .0065                                             # simulation grid
-LOW = 3                                                  # every third grid line goes into the exported mesh
-K = 12                                                   # rows up the side
-P = 7                                                    # corner tightness
-
-def outline(a, b, w, h):
-    """Unit square to a rounded rectangle centred on 0."""
-    k = 1 / (1 + P); return a * (1 - k * np.abs(b) ** P) * w / 2, b * (1 - k * np.abs(a) ** P) * h / 2
-def rim(A):
-    """The border of a grid [rows, cols, ...], anticlockwise from the front left corner."""
-    return np.concatenate([A[0, :-1], A[:-1, -1], A[-1, :0:-1], A[:0:-1, 0]])
-def counts(d): return round(d['w'] / STEP / 4) * 4, round(d['h'] / STEP / 4) * 4
-
-def simulate(name):
-    """Inflate one pad over a flat shell. Seam rows are held down, and the leather is cut slightly too large so it puckers."""
-    d = PADS[name]; nu, nv = counts(d); a, b = np.meshgrid(np.linspace(-1, 1, nu + 1), np.linspace(-1, 1, nv + 1))
-    x, y = outline(a, b, d['w'], d['h']); m = np.maximum(np.abs(a), np.abs(b))
-    r = np.random.default_rng(sum(map(ord, name)))
-    z = d['edge'] + (d['t'] - d['edge']) * (1 - m ** 4) * (1 - d['fall'] * b)
-    rows = [round((q + 1) / 2 * nv) for q in (2 * np.array(d['seams']) - 1)] if d['seams'] else []
-    for q in rows: z -= (z - d['deep']) * np.exp(-((np.arange(nv + 1) - q) / 1.6) ** 2)[:, None] * (1 - np.abs(a) ** 14)
-    nz = sum(np.sin(a * r.uniform(-9, 9) + b * r.uniform(-9, 9) + r.uniform(0, 7)) for _ in range(14)) / 14
-    z += .0022 * nz * (m < .97)
-    top = np.stack([x, y, z], -1); T = (nv + 1) * (nu + 1); idx = np.arange(T).reshape(nv + 1, nu + 1); R = rim(idx); M = len(R)
-    V = [top.reshape(-1, 3)]; ring = rim(top)
-    for k in range(1, K + 1):
-        q = ring.copy(); q[:, 2] *= 1 - k / K; q[:, :2] *= 1 + .012 * math.sin(math.pi * k / K); V.append(q)
-    V.append(np.zeros((1, 3))); V = np.concatenate(V); sid = np.vstack([R] + [T + (k - 1) * M + np.arange(M) for k in range(1, K + 1)])
-    F = [(idx[j, i], idx[j, i + 1], idx[j + 1, i + 1], idx[j + 1, i]) for j in range(nv) for i in range(nu)]
-    F += [(sid[k + 1, i], sid[k + 1, (i + 1) % M], sid[k, (i + 1) % M], sid[k, i]) for k in range(K) for i in range(M)]
-    F += [(len(V) - 1, sid[K, (i + 1) % M], sid[K, i]) for i in range(M)]
-    me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], [tuple(map(int, f)) for f in F]); ob = link(bpy.data.objects.new(name, me))
-    pin = ob.vertex_groups.new(name='pin'); pin.add([int(i) for i in sid[K]] + [len(V) - 1], 1, 'REPLACE'); pin.add([int(i) for i in R], .35, 'REPLACE')
-    for q in rows: pin.add([int(i) for i in idx[q, 2:-2]], .9, 'REPLACE')
-    gr = ob.vertex_groups.new(name='grow')
-    for i, v in enumerate(np.concatenate([(np.clip(.5 + 1.6 * nz, 0, 1) * (m < 1)).ravel(), np.append(r.uniform(.2, .8, (K, M // 6 + 1)).repeat(6, 1)[:, :M].ravel(), 0)])): gr.add([i], float(v), 'REPLACE')
-    c = ob.modifiers.new('c', 'CLOTH'); s = c.settings; c.point_cache.frame_end = 90
-    s.quality = 12; s.mass = .12; s.air_damping = 4; s.vertex_group_mass = 'pin'; s.pin_stiffness = 6
-    s.tension_stiffness = s.compression_stiffness = 60; s.shear_stiffness = 25; s.bending_stiffness = 1.2
-    s.tension_damping = s.compression_damping = 12; s.shear_damping = 8; s.bending_damping = 1.5
-    s.use_pressure = True; s.uniform_pressure_force = d['press']; s.use_pressure_volume = False
-    s.vertex_group_shrink = 'grow'; s.shrink_min = -d['grow'] * .4; s.shrink_max = -d['grow'] * 1.6
-    s.effector_weights.gravity = 1; scene.gravity = d['g']; c.collision_settings.use_collision = False
-    for f in range(1, 91): scene.frame_set(f)
-    e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()); O = np.empty(len(V) * 3); e.data.vertices.foreach_get('co', O); O = O.reshape(-1, 3)
-    print('[chair]', name, 'top', O[:T, 2].max().round(4), 'moved', np.abs(O - V).max().round(4), flush=True)
-    bpy.data.objects.remove(ob)
-    return dict(top=O[:T].reshape(nv + 1, nu + 1, 3), side=O[sid], rest=top[..., :2], rows=np.array(rows, int))
-
-# ------------------------------------------------------------------ building meshes from grids of points
-class Mesh:
-    def __init__(self): self.v, self.f, self.uv, self.m, self.n = [], [], [], [], 0
-    def grid(self, Q, U, mat=0, close=False, flip=False):
-        """Rows x columns of points. Seen from outside, columns run right and rows run up."""
-        r, c = Q.shape[:2]; i = self.n + np.arange(r * c).reshape(r, c); self.v.append(Q.reshape(-1, 3)); self.n += r * c
-        if close: i = np.hstack([i, i[:, :1]])
-        u = np.broadcast_to(U, (i.shape[0], i.shape[1], 2))
-        o = [(0, 0), (0, 1), (1, 1), (1, 0)][::-1 if flip else 1]
-        k = [np.s_[y:i.shape[0] - 1 + y, x:i.shape[1] - 1 + x] for y, x in o]
-        self.f.append(np.stack([i[q] for q in k], -1).reshape(-1, 4)); self.uv.append(np.stack([u[q] for q in k], 2).reshape(-1, 2))
-        self.m.append(np.full(len(self.f[-1]), mat)); return self
-    def make(self, name, mats, parent, sharp=50, weld=1e-5):
-        V = np.concatenate(self.v); F = np.concatenate(self.f); me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist())
-        me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.concatenate(self.uv).astype(np.float32).ravel())
-        for m in mats: me.materials.append(m)
-        me.polygons.foreach_set('material_index', np.concatenate(self.m).astype(np.int32))
-        bm = bmesh.new(); bm.from_mesh(me)
-        if weld: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
-        bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges); bm.to_mesh(me); bm.free()
-        me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(sharp))
-        return link(bpy.data.objects.new(name, me), parent)
-
-def along(Q): return np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
-def resample(Q, n):
-    t = along(Q); return np.stack([np.interp(np.linspace(0, t[-1], n), t, Q[:, i]) for i in range(Q.shape[1])], -1)
-def sweep(name, Q, side, width, th, mats, parent, bevel=.002, seg=2, ply=False, round_ends=0, off=(0, 0)):
-    """A flat bar along points Q. `side` is the direction of its width; plies show on the narrow edges."""
-    Q = np.asarray(Q, float); n = len(Q); t = np.gradient(Q, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
-    S = np.broadcast_to(np.asarray(side, float), Q.shape); S = S - (S * t).sum(1, keepdims=True) * t; S = S / np.linalg.norm(S, axis=1, keepdims=True); N = np.cross(S, t)
-    w = np.broadcast_to(np.asarray(width, float), (n,)) / 2; L = along(Q)
-    if round_ends:
-        e = np.minimum(L, L[-1] - L); w = w * np.sqrt(np.clip(1 - (1 - np.minimum(e / round_ends, 1)) ** 2, .02, 1))
-    b = min(bevel, th / 2 - 1e-4); arc = [(math.cos(a), math.sin(a)) for a in np.linspace(0, math.pi / 2, seg + 1)]
-    sec = [(1, 1, c, s) for c, s in arc] + [(-1, 1, -s, c) for c, s in arc] + [(-1, -1, -c, -s) for c, s in arc] + [(1, -1, s, -c) for c, s in arc]
-    G = np.stack([Q + S * (sx * (w - b) + b * cx)[:, None] + N * (sy * (th / 2 - b) + b * cy) for sx, sy, cx, cy in sec], 1)
-    G = np.concatenate([G, G[:, :1]], 1); m = Mesh(); g = seg + 1
-    face = lambda i, j: np.stack([np.broadcast_to(((G[:, i:j] - Q[:, None]) * S[:, None]).sum(-1) / 1.8 + off[0], (n, j - i)), np.broadcast_to(L[:, None] / 1.8 + off[1], (n, j - i))], -1)
-    edge = lambda i, j: np.stack([np.broadcast_to(L[:, None] / .16, (n, j - i)), ((G[:, i:j] - Q[:, None]) * N[:, None]).sum(-1) / th + .5], -1)
-    if ply:
-        for i, j, k in ((g - 1, g + 1, 0), (g, 2 * g, 1), (2 * g - 1, 3 * g, 1), (3 * g - 1, 3 * g + 1, 0), (3 * g, 4 * g + 1, 1), (0, g, 1)):
-            m.grid(G[:, i:j], edge(i, j) if k else face(i, j), k, flip=True)
-    else: m.grid(G, face(0, G.shape[1]), flip=True)
-    for i, f in ((0, False), (-1, True)):                # end caps: a strip between the two broad sides
-        h = len(sec) // 2; A = G[i, :h]; B_ = G[i, h:2 * h][::-1]; m.grid(np.stack([A, B_]), np.full((2, h, 2), .5), 1 if ply else 0, flip=f)
-    return m.make(name, mats, parent)
-
-def pipe(name, Q, r, m, parent, uv=(.93, .93), seg=6):
-    """A closed welt cord. It takes a plain patch of the leather atlas."""
-    t = np.roll(Q, -1, 0) - np.roll(Q, 1, 0); t /= np.linalg.norm(t, axis=1, keepdims=True); mid = Q.mean(0); o = Q - mid
-    a = o - (o * t).sum(1, keepdims=True) * t; a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(t, a)
-    q = 2 * np.pi * np.arange(seg) / seg; G = Q[:, None] + r * (np.cos(q)[None, :, None] * a[:, None] + np.sin(q)[None, :, None] * b[:, None])
-    G = np.concatenate([G, G[:1]]); G = np.concatenate([G, G[:, :1]], 1); L = np.linspace(0, 1, len(G))
-    U = np.stack(np.broadcast_arrays(uv[0] + .05 * np.abs((L * 24) % 2 - 1)[:, None], uv[1] + .012 * np.abs(np.linspace(-1, 1, seg + 1))[None]), -1)
-    return Mesh().grid(G, U).make(name, [m], parent, 80)
-
-# ------------------------------------------------------------------ the shell: one profile carried round a rounded plan
+REV = 'r3'
+SRC = C + 'models/chair-tripo-sling/'
+DATA = os.environ.get('AH_CHAIR', SRC + REV) + '/'
+PLACE = (1.20, .52, .012), math.radians(-38)            # where the first chair stood; the legs rest on the rug
+SCALE = .92                                              # the export is 0.94 m high; this gives a low lounge chair, 0.87 m
+FOCUS = np.array([0, -.25, .95])                         # about where the sitter's chest is: the cushion curves round this point
+PX = 2048
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-HALF, FRONT, REAR = .425, .372, .385                     # plan, at the start of the lean
-START = .15                                              # the profile starts this far inside the plan
-rise = lambda f: .172 + .292 * ss(.150, .300, f) + .062 * ss(.45, .95, f)      # length of the profile: low lip in front, arms, back
-lean = lambda f: np.radians(38 + 45 * ss(.12, .27, f) - 9 * ss(.55, .95, f))   # how upright the wall stands
-def plan(n):
-    """n + 1 points round the chair from the front centre, anticlockwise from above, with outward normals and f: 0 front, 1 back."""
-    a = np.linspace(0, 2 * np.pi, 6001); s, c = np.sin(a), -np.cos(a); e = np.where(c < 0, 3.6, 2.5); b = np.where(c < 0, FRONT, REAR)
-    r = (np.abs(s / HALF) ** e + np.abs(c / b) ** e) ** (-1 / e); Q = np.stack([r * s, r * c], -1); L = along(Q); k = np.linspace(0, L[-1], n + 1)
-    T = np.stack([np.interp(k, L, np.gradient(Q[:, i], L)) for i in (0, 1)], -1); T[0] = T[-1] = (1, 0); T /= np.linalg.norm(T, axis=1, keepdims=True)
-    return np.stack([np.interp(k, L, Q[:, i]) for i in (0, 1)], -1), np.stack([T[:, 1], -T[:, 0]], -1), 1 - np.abs(k / k[-1] * 2 - 1), k
-def wall(n, u, d, trim=0, z0=.208):
-    """The shell surface at offset d from its middle. u: 0 under the cushion .. 1 at the rim."""
-    Q, N, f, k = plan(n); H, W = rise(f) - trim, lean(f); fine = np.linspace(0, 1, 121); G = np.empty((len(u), n + 1, 3))
-    for i in range(n + 1):
-        q = fine * H[i]; al = W[i] * ss(.045, .225, q); t = np.diff(q, prepend=0); o = np.cumsum(np.cos(al) * t) - START - np.sin(al) * d; z = np.cumsum(np.sin(al) * t) + z0 + np.cos(al) * d
-        o, z = np.interp(u, fine, o), np.interp(u, fine, z); G[:, i] = np.stack([Q[i, 0] + N[i, 0] * o, Q[i, 1] + N[i, 1] * o, z], -1)
-    return G, f, k, H
-def shell(name, m, ply, parent, n=104):
-    h, e = TH / 2, .0028; M = Mesh(); off = rng.random(), rng.random(); uv = lambda u, H, k: np.stack(np.broadcast_arrays(u[:, None] * H[None] / 1.8 + off[0], k[None] / 1.8 + off[1]), -1)
-    u = np.linspace(0, 1, 17) ** .9; G, f, k, H = wall(n, u, -h, e); M.grid(G, uv(u, H, k), 0)
-    c = G[0].mean(0); M.grid(np.stack([c + (G[0] - c) * t for t in (.02, 1)]), uv(np.array([-.9, 0]), H, k), 0)
-    v = np.linspace(.30, 1, 11); G, f, k, H = wall(n, v, h, e); M.grid(G, uv(v, H, k), 0, flip=True)
-    prof = [(e, -h), (e * .29, e * .29 - h), (0, e - h), (0, h - e), (e * .29, h - e * .29), (e, h)]
-    R = np.stack([wall(n, np.array([1.]), w, t)[0][0] for t, w in prof])
-    M.grid(R, np.stack(np.broadcast_arrays(k[None] / .16, np.array([w / TH + .5 for _, w in prof])[:, None]), -1), 1)
-    return M.make(name, [m, ply], parent, 50)
-def rail(name, m, parent, n=58, seg=24, nose=.066):
-    """The solid walnut band on the rim: broad at the arms, narrower round the back, with soft noses in front."""
-    G, f, k, _ = wall(720, np.array([1.]), 0); on = f > .287; Q = G[0][on]; f = f[on]; d = np.array([0, -1, -.10]); d = d / np.linalg.norm(d)
-    Q = np.vstack([Q[0] + d * t for t in (.05, .025)] + [Q] + [Q[-1] + d * t for t in (.025, .05)]); f = np.r_[f[0], f[0], f, f[-1], f[-1]]; Q = smooth(resample(Q, 400), 0, 60)
-    f = np.interp(np.linspace(0, 1, 400), np.linspace(0, 1, len(f)), f); L = along(Q); x = nose * (1 - np.cos(np.linspace(.10, math.pi / 2, 12))); x = np.concatenate([x, np.linspace(nose, L[-1] - nose, n)[1:-1], L[-1] - x[::-1]])
-    q = np.stack([np.interp(x, L, Q[:, i]) for i in range(3)], -1); f = np.interp(x, L, f); T = np.gradient(q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
-    S = np.cross(T, (0, 0, 1.)); S /= np.linalg.norm(S, axis=1, keepdims=True); S = S - np.array([0, 0, .05]); N = np.cross(S, T); e = np.minimum(x, L[-1] - x)
-    a = np.linspace(0, 2 * np.pi, seg + 1); p = lambda v: np.sign(v) * np.abs(v) ** .55
-    w = (.124 - .046 * ss(.50, .85, f)) / 2 * np.sqrt(np.clip(1 - (1 - np.minimum(e / nose, 1)) ** 2, 0, 1)); t = .036 / 2 * (.74 + .26 * np.sqrt(1 - (1 - np.minimum(e / .012, 1)) ** 2))
-    G = q[:, None] + S[:, None] * (p(np.cos(a))[None] * w[:, None] + .004)[..., None] + N[:, None] * (p(np.sin(a))[None] * t[:, None])[..., None] + (0, 0, .010)
-    U = np.stack(np.broadcast_arrays(p(np.cos(a))[None] * w[:, None] / 1.8 + rng.random(), x[:, None] / 1.8 + rng.random()), -1)
-    M = Mesh().grid(G, U, flip=True)
-    for i, b in ((0, True), (-1, False)): M.grid(np.stack([np.broadcast_to(G[i, :-1].mean(0), G[i].shape), G[i]]), np.stack([U[i], U[i]]), flip=b)
-    return M.make(name, [m], parent, 60)
+unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
-# ------------------------------------------------------------------ pads as low-polygon meshes
+# ------------------------------------------------------------------ the source, cleaned
+class Part:
+    """A loose piece: vertices, faces (lists of indices), and what it is."""
+    def __init__(self, V, F, kind=''): self.V, self.F, self.kind = np.asarray(V, float), [list(map(int, f)) for f in F], kind
+    lo = property(lambda s: s.V.min(0)); hi = property(lambda s: s.V.max(0))
+    def bm(self):
+        b = bmesh.new(); v = [b.verts.new(p) for p in self.V]
+        for f in self.F:
+            try: b.faces.new([v[i] for i in f])
+            except ValueError: pass                      # the same face twice
+        return b
+    def take(self, b):
+        b.verts.index_update(); self.V = np.array([v.co[:] for v in b.verts]); self.F = [[v.index for v in f.verts] for f in b.faces]; b.free(); return self
+
+def pieces():
+    before = set(bpy.data.objects); bpy.ops.wm.fbx_import(filepath=glob.glob(SRC + 'original/unzipped/*.fbx')[0])
+    o = next(o for o in bpy.data.objects if o not in before and o.type == 'MESH'); m = np.array(o.matrix_world)
+    V = np.array([v.co[:] for v in o.data.vertices]) @ m[:3, :3].T + m[:3, 3]; F = [list(p.vertices) for p in o.data.polygons]
+    for x in [x for x in bpy.data.objects if x not in before]: bpy.data.objects.remove(x)
+    root = np.arange(len(V))
+    def find(i):
+        while root[i] != i: root[i] = root[root[i]]; i = root[i]
+        return i
+    for f in F:
+        for i in f[1:]: root[find(i)] = find(f[0])
+    group = {}
+    for f in F: group.setdefault(find(f[0]), []).append(f)
+    out = []
+    for fs in group.values():
+        k = sorted({i for f in fs for i in f}); at = {i: n for n, i in enumerate(k)}; out.append(Part(V[k], [[at[i] for i in f] for f in fs]))
+    return out
+
+def sort(p):
+    """Name a piece by its place and size. None: not wanted."""
+    lo, hi = p.lo, p.hi; w, mid = hi - lo, (lo + hi) / 2
+    if (lo > (-.37, .26, .73)).all() and (hi < (.37, .38, .82)).all() and (w[0] > .1 or len(p.V) < 12): return None   # the hidden slat that broke through at the top buttons
+    if w[0] > .7 and w[2] > .6: return 'cushion'
+    if w[2] > .8 and w[1] > .9: return 'side'
+    if w[1] > .5 and w[0] < .15 and w[2] < .3: return 'arm'
+    if w[0] > .7:                                        # cross rails. Two spare bars beside the lower back rail have no use and are not in the photo
+        return None if w[2] < .06 else 'rail'
+    if w[2] > .15: return None                           # webbing that dips in and out of the cushion: webbing() replaces it
+    if w[0] > .2: return 'strap' if w[2] > .04 else 'slot'
+    return 'stud' if len(p.V) > 60 else 'button'
+
+def clean(P):
+    """Close small holes, drop stray flaps and make sure that every piece faces outwards."""
+    log = {}
+    for p in P:
+        b = p.bm(); bmesh.ops.dissolve_degenerate(b, dist=1e-6, edges=b.edges)
+        for e in [e for e in b.edges if len(e.link_faces) > 2]:                    # three faces on an edge: the smallest is a stray flap
+            if e.is_valid and len(e.link_faces) > 2: bmesh.ops.delete(b, geom=[min(e.link_faces, key=lambda f: f.calc_area())], context='FACES_ONLY')
+        bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS')
+        new = bmesh.ops.holes_fill(b, edges=[e for e in b.edges if e.is_boundary], sides=24)['faces'] if p.kind in ('cushion', 'arm') else []
+        filled = len(new)
+        for f in new:                                    # turn each patch the way its neighbours face. The source's own directions are right
+            if sum(1 if e.is_contiguous else -1 for e in f.edges if len(e.link_faces) == 2) < 0: f.normal_flip()
+        vol = sum(f.verts[0].co.dot(f.normal) * f.calc_area() for f in b.faces)
+        if vol < 0: bmesh.ops.reverse_faces(b, faces=b.faces)
+        l = log.setdefault(p.kind, [0, 0, 0, 0]); l[0] += 1; l[1] += filled; l[2] += sum(e.is_boundary for e in b.edges); l[3] += sum(len(e.link_faces) > 2 for e in b.edges); p.take(b)
+    print('[chair] kind: pieces, holes closed, open edges left, edges with 3 faces left', log, flush=True)
+
+def tree(P):
+    V, F, n = [], [], 0
+    for p in P: V.append(p.V); F += [[i + n for i in f] for f in p.F]; n += len(p.V)
+    return BVHTree.FromPolygons(np.concatenate(V).tolist(), F)
+
 def smooth(A, axis, n=1, wrap=False):
     for _ in range(n):
         p = np.take(A, range(-1, A.shape[axis] + 1), axis, mode='wrap' if wrap else 'clip'); s = lambda i: np.take(p, range(i, i + A.shape[axis]), axis)
         A = (s(0) + 2 * s(1) + s(2)) / 4
     return A
-def picks(n, step, keep=()):
-    """Grid lines to keep: regular spacing between the kept lines, with a close pair either side of a seam."""
-    k = [0, *keep, n]; out = set(k)
-    for a, b in zip(k, k[1:]):
-        lo, hi = a + (2 if a else 1), b - (2 if b < n else 1); q = max(1, round((hi - lo) / step)); out |= {lo + round(i * (hi - lo) / q) for i in range(q + 1)}
-    return sorted(out)
-def pad_grids(name, D, step):
-    """Low-polygon top and side of a pad, in pad space with s from 0, and their atlas positions in metres."""
-    d = PADS[name]; top, side, rest = D['top'], D['side'], D['rest']; nv, nu = top.shape[0] - 1, top.shape[1] - 1; rows = [int(r) for r in D['rows']]
-    if step > 1:
-        q = smooth(smooth(top, 0), 1); q[0], q[-1], q[:, 0], q[:, -1] = top[0], top[-1], top[:, 0], top[:, -1]
-        for r in rows: q[r] = smooth(top, 1)[r]
-        top = q
-    I, J = (picks(nv, step, rows), picks(nu, step)) if step > 1 else (range(nv + 1), range(nu + 1)); I, J = list(I), list(J)
-    T = top[np.ix_(I, J)]; UT = rest[np.ix_(I, J)] + (d['w'] / 2 + SPOT[name][0][0], d['h'] / 2 + SPOT[name][0][1])
-    g = rim(np.arange((nv + 1) * (nu + 1)).reshape(nv + 1, nu + 1)); want = set(rim(np.arange((nv + 1) * (nu + 1)).reshape(nv + 1, nu + 1)[np.ix_(I, J)]).tolist())
-    cols = [i for i, v in enumerate(g) if v in want] + [0]; up = [0, 2, 5, 9, 12] if step > 1 else range(K + 1)
-    S = side[list(up)][::-1][:, cols]; l = np.append(along(rim(rest)), 0); l[-1] = l[-2] + STEP; l = l[[*cols[:-1], -1]]; wv = np.array([d['edge'] * (1 - k / K) for k in up])[::-1]
-    half = len(cols) // 2; out = [(T, UT)]
-    for (ou, ov), s in zip(SPOT[name][1:], (np.s_[:half + 1], np.s_[half:])):
-        out.append((S[:, s], np.stack(np.broadcast_arrays(l[s][None] - l[s][0] + ou, wv[:, None] + ov), -1)))
-    lift = np.array([0, d['h'] / 2, 0]); return [(q + lift, u) for q, u in out]
 
-def pad_mesh(name, D, step, place):
-    m = Mesh()
-    for q, u in pad_grids(name, D, step): m.grid(place(q), u / ATLAS)
-    return m
-
-SAG = {'seat': lambda x, s: 1 - .13 * np.exp(-(x / .19) ** 2 - ((s - .36) / .19) ** 2) - .03 * np.exp(-((x - .12) / .10) ** 2 - ((s - .20) / .12) ** 2),
-       'back': lambda x, s: 1 - .10 * np.exp(-((x + .02) / .20) ** 2 - ((s - .27) / .17) ** 2)}
-def seated(name, lift=0):
-    """Pad space to chair space: narrower at the foot, dented where people sit, slumped at the top, then laid in the shell."""
-    d = PADS[name]; srf = globals()[d['on']]
-    def f(q):
-        q = q.copy(); x, s, w = q[..., 0], q[..., 1], q[..., 2]; k = 1 - (.13 if name == 'seat' else .10) * np.clip(1 - w / d['edge'], 0, 1) ** 1.4; v = s / d['h']
-        w = w * SAG[name](x, s); x = x * k; s = (s - d['h'] / 2) * k + d['h'] / 2
-        if name == 'back': s = s - (.020 * np.exp(-((x - .03) / .20) ** 2) + .010 * x / .3) * np.clip(v, 0, 1) ** 2; x = x * (1 + .035 * (1 - v)) + .008 * v
-        return srf.bend(np.stack([x, s + d['at'], w + lift], -1))
-    return f
-
-# ------------------------------------------------------------------ texture atlas
-def room(p, q=(0, 0, 0)):
-    """A direction in the room, from the middle of the chair (or q) to p, in chair space."""
-    d = np.array(p, float) - ((PLACE[0][0], PLACE[0][1], .60) if q == (0, 0, 0) else q); c, k = math.cos(-PLACE[1]), math.sin(-PLACE[1]); d = np.array([d[0] * c - d[1] * k, d[0] * k + d[1] * c, d[2]]); return d / np.linalg.norm(d)
-LAMP = room((1.60, 1.38, 1.40))                          # the floor lamp, behind the chair
-VIEW, GLOW = room((.42, -2.85, 1.50)), room((-.70, 1.70, 1.35))      # the arrival camera, and the lit wall over the records
-def laid(v, name, x):
-    """Direction v from chair space to the pad space of a cushion lying in place, at x across it."""
-    a = math.radians(66 if name == 'back' else -4); b = np.arctan(1.24 * x) if name == 'back' else 0 * x
-    s, w = v[1] * math.cos(a) + v[2] * math.sin(a), -v[1] * math.sin(a) + v[2] * math.cos(a)
-    return np.stack(np.broadcast_arrays(v[0] * np.cos(b) + w * np.sin(b), s, w * np.cos(b) - v[0] * np.sin(b)), -1)
-def panels(px):
-    """Each cushion's top panel in the atlas: name, pixel window, x across from the middle, s up."""
-    for n, d in PADS.items():
-        (u, v), k = SPOT[n][0], px / ATLAS; j, i = (np.arange(int(o * k), int((o + l) * k)) for o, l in ((u, d['w']), (v, d['h'])))
-        yield n, np.s_[i[0]:i[-1] + 1, j[0]:j[-1] + 1], *np.meshgrid(j / k - u - d['w'] / 2, i / k - v)
-def unlit(N, px):
-    """Turn creases on the front of the back cushion away from the floor lamp. The browser lets that lamp shine through the chair."""
-    for n, at, x, s in panels(px):
-        if n == 'back':
-            L = laid(LAMP, n, x); q = N[at]; over = np.maximum((q * L).sum(-1) + .04, 0) * (1 - ss(.80, .93, s / PADS[n]['h'])); q = q - L * over[..., None]; N[at] = q / np.linalg.norm(q, axis=-1, keepdims=True)
-    return N
-def sheen(N, px):
-    """The soft light the lit wall leaves on polished leather, seen from the arrival camera. The runtime dims reflections where the
-    bake is dark, which leaves black leather looking like felt, so this goes into the colour."""
-    out = np.zeros((px, px))
-    for n, at, x, s in panels(px):
-        h = VIEW + GLOW; c = (N[at] * laid(h / np.linalg.norm(h), n, x)).sum(-1); m = np.minimum(1 - np.abs(x) / PADS[n]['w'] * 2, np.minimum(s, PADS[n]['h'] - s) / PADS[n]['h'] * 2)
-        out[at] = np.clip(c, 0, 1) ** 26 * np.clip(m * 14, 0, 1) * (1 if n == 'back' else .5)
+def webbing(cushion):
+    """Two plain leather straps under the seat and up the back, laid on the cushion, at the places of the two wide ones in the source."""
+    t = tree([cushion]); out = []
+    for cx in (-.165, .165):
+        Q = []
+        for a in np.radians(np.linspace(-108, -6, 90)):
+            d = np.array([0, math.cos(a), math.sin(a)]); hit = [t.ray_cast(Vector(FOCUS + (x, 0, 0) + d * 1.6), Vector(-d))[0] for x in cx + np.linspace(-.06, .06, 7)]
+            r = [(np.array(h) - FOCUS) @ d for h in hit if h]
+            if r: Q.append(np.append(d[1:] * (max(r) + .003), 0) + (FOCUS[1], FOCUS[2], 0))
+        Q = np.array(Q)[:, :2]; Q = smooth(Q, 0, 10); s = np.append(0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))); k = np.linspace(.01, s[-1] - .012, 34)
+        q = np.stack([np.interp(k, s, Q[:, i]) for i in (0, 1)], -1); n = unit(q - FOCUS[1:])
+        rows = [(-.066, 0), (-.066, .0045), (.066, .0045), (.066, 0)]; V = np.array([[(cx + x, *(q[i] + n[i] * h)) for x, h in rows] for i in range(len(q))]).reshape(-1, 3)
+        F = [[4 * i + j, 4 * i + j + 1, 4 * i + j + 5, 4 * i + j + 4] for i in range(len(q) - 1) for j in range(3)] + [[0, 1, 2, 3], [4 * len(q) - 4 + j for j in (3, 2, 1, 0)]]
+        p = Part(V, F, 'web'); c = V[4 * 17:4 * 18].mean(0); f = p.F[17 * 3 + 1]; N = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]])
+        if N @ (c - FOCUS) < 0: p.F = [f[::-1] for f in p.F]
+        out.append(p)
     return out
-def bake_normals(D, px):
-    """Creases of the simulated leather as a tangent-space map for the low-polygon pads. Both share one atlas, so nothing is ray cast:
-    the fine mesh bakes its own object-space normals, then the coarse mesh converts them."""
-    scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 1; out = None
-    im = [bpy.data.images.new('atlas_%d' % i, px, px, float_buffer=True) for i in (0, 1)]
-    for i in im: i.colorspace_settings.name = 'Non-Color'
-    flat = {n: (lambda o: lambda q: q + (o * 2., 0, 0))(k) for k, n in enumerate(D)}
-    for i, step in enumerate((1, LOW)):
-        obs = []
-        m = bpy.data.materials.new('bake%d' % i); m.use_nodes = True; nt = m.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = im[i]
-        if i:
-            s = nt.nodes.new('ShaderNodeTexImage'); s.image = im[0]; n = nt.nodes.new('ShaderNodeNormalMap'); n.space = 'OBJECT'
-            nt.links.new(s.outputs[0], n.inputs[1]); nt.links.new(n.outputs[0], nt.nodes['Principled BSDF'].inputs['Normal'])
-        nt.nodes.active = t
-        for n in D: obs.append(pad_mesh(n, D[n], step, flat[n]).make('b_' + n, [m], None, 180))
-        bpy.ops.object.select_all(action='DESELECT')
-        for o in obs: o.select_set(True)
-        bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active
-        bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT' if i else 'OBJECT', margin=12, use_clear=True); bpy.data.objects.remove(o)
-        q = np.empty(px * px * 4, np.float32); im[i].pixels.foreach_get(q); q = q.reshape(px, px, 4); out = q[..., :3] * 2 - 1
-        if not i: fine = unlit(out, px); q[..., :3] = fine * .5 + .5; im[0].pixels.foreach_set(q.ravel()); im[0].update()
-    return out, fine                                           # rows run up, like texture coordinates
 
-def pixels(path):
-    i = img(path, True); w, h = i.size; q = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(q); return q.reshape(h, w, 4)[..., :3]
+def flatten(p):
+    """The source's buttons are round knobs. Press them flatter, as covered buttons are."""
+    b = p.bm(); ring = np.array([v.co[:] for v in b.verts if any(e.is_boundary for e in v.link_edges)]); b.free()
+    c = ring.mean(0); a = unit(p.V.mean(0) - c); h = (p.V - c) @ a; p.V = p.V + a * (np.clip(h, 0, None) * -.38 - .0015)[:, None]
+
+def source():
+    P = pieces()
+    for p in P: p.kind = sort(p)
+    print('[chair] pieces', len(P), 'dropped', [(p.lo.round(3).tolist(), p.hi.round(3).tolist()) for p in P if not p.kind], flush=True)
+    P = [p for p in P if p.kind]; clean(P)
+    for p in P:
+        if p.kind == 'button': flatten(p)
+    return P + webbing(next(p for p in P if p.kind == 'cushion'))
+
+# ------------------------------------------------------------------ the low-polygon chair
+KEEP_FACES = {'cushion': .68, 'arm': .56, 'stud': .55, 'strap': .40, 'slot': .30, 'side': 1, 'rail': 1, 'button': 1, 'web': 1}
+WOODEN = ('side', 'rail')
+
+def seen(P):
+    """Drop faces nobody can see: ends inside the frame, the lining of the arm pads, the feet of the buttons."""
+    t = tree(P); r = np.random.default_rng(5); D = unit(r.normal(size=(160, 3)))
+    for p in P:
+        keep = []
+        for f in p.F:
+            v = p.V[f]; n = np.cross(v[1] - v[0], v[2] - v[0]) if len(f) == 3 else np.cross(v[2] - v[0], v[3] - v[1])
+            n = unit(n); pts = [v.mean(0)] + [v.mean(0) * .25 + q * .75 for q in v]
+            keep.append(n[2] > -.9 and v[:, 2].max() < .005 or any(t.ray_cast(Vector(q + n * .0006), Vector(d))[0] is None for q in pts for d in D[D @ n > .08][:44]))
+        n = len(p.F); p.F = [f for f, k in zip(p.F, keep) if k]; b = p.bm(); bmesh.ops.delete(b, geom=[v for v in b.verts if not v.link_faces], context='VERTS'); p.take(b)
+    return P
+
+def lighter(p):
+    k = KEEP_FACES[p.kind]; b = p.bm(); bmesh.ops.triangulate(b, faces=b.faces)
+    if k < 1:
+        me = bpy.data.meshes.new('d'); b.to_mesh(me); b.free(); o = link(bpy.data.objects.new('d', me)); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = k
+        b = bmesh.new(); b.from_mesh(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data); bpy.data.objects.remove(o)
+        bmesh.ops.triangulate(b, faces=b.faces)
+    return p.take(b)
+
+def normals(p): F = np.array(p.F); return np.cross(p.V[F[:, 1]] - p.V[F[:, 0]], p.V[F[:, 2]] - p.V[F[:, 0]])
+
+def charts(p):
+    """Which sheet of leather each face belongs to. Seams go where the two meet, near the piping."""
+    F = np.array(p.F); n = normals(p); area = np.linalg.norm(n, axis=1); n = unit(n); c = p.V[F].mean(1)
+    if p.kind == 'cushion': d = FOCUS - c; d[:, 0] = 0; score = (n * unit(d)).sum(1)
+    elif p.kind == 'arm': d = c - (math.copysign(.376, c[0, 0]), 0, 0); d[:, 1] = 0; d[:, 2] = c[:, 2] - np.interp(c[:, 1], (-.35, -.1, .05, .18), (.47, .48, .53, .60)); score = (n * unit(d)).sum(1)
+    elif p.kind in ('web', 'strap'): return np.zeros(len(F), int) + (n[:, 2] < -.5) * (p.kind == 'strap')
+    else: return np.zeros(len(F), int)
+    near = {}
+    for i, f in enumerate(F):
+        for a, b in ((0, 1), (1, 2), (2, 0)): near.setdefault((min(f[a], f[b]), max(f[a], f[b])), []).append(i)
+    E = np.array([q for q in near.values() if len(q) == 2]); w = area.copy()
+    for _ in range(60):                                  # blur the choice so that the border runs smoothly
+        s = score * w; t = w.copy(); np.add.at(s, E[:, 0], (score * w)[E[:, 1]]); np.add.at(s, E[:, 1], (score * w)[E[:, 0]]); np.add.at(t, E[:, 0], w[E[:, 1]]); np.add.at(t, E[:, 1], w[E[:, 0]]); score = s / t
+    return (score < 0).astype(int)
+
+def mesh(name, V, F, U, m, sharp):
+    """The same mesh for the bake and for the room, so that the normal map fits."""
+    me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist()); me.uv_layers.new(name='UVMap').data.foreach_set('uv', U.astype(np.float32).ravel())
+    me.materials.append(m); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(sharp)); return bpy.data.objects.new(name, me)
+
+def join(P):
+    V, F, n = [], [], 0
+    for p in P: V.append(p.V); F.append(np.array(p.F) + n); n += len(p.V)
+    return np.concatenate(V), np.concatenate(F)
+
+def unwrap(P):
+    """Leather: a seam between the sheets of each piece, then a low-stretch unwrap, all at one scale except what faces the floor or the back."""
+    V, F = join(P); L = np.concatenate([charts(p) for p in P]); K = np.concatenate([np.full(len(p.F), i) for i, p in enumerate(P)]); me = bpy.data.meshes.new('u'); me.from_pydata(V.tolist(), [], F.tolist())
+    b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table()
+    for e in b.edges:
+        q = [f.index for f in e.link_faces]; e.seam = bool(len(q) != 2 or L[q[0]] != L[q[1]] or (P[K[q[0]]].kind in ('web', 'strap', 'slot') and e.calc_face_angle(0) > 1.0))
+    b.to_mesh(me); b.free(); me.uv_layers.new(name='UVMap'); o = link(bpy.data.objects.new('u', me)); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    op = bpy.ops; op.object.mode_set(mode='EDIT'); op.mesh.select_all(action='SELECT'); op.uv.unwrap(method='MINIMUM_STRETCH', iterations=60, margin=.002); op.uv.select_all(action='SELECT'); op.uv.average_islands_scale(); op.object.mode_set(mode='OBJECT')
+    U = np.empty(len(F) * 6, np.float32); me.uv_layers[0].data.foreach_get('uv', U); U = U.reshape(-1, 3, 2)
+    small = (L == 1) | np.isin(K, [i for i, p in enumerate(P) if p.kind in ('web', 'slot')]); U[small] *= .55; me.uv_layers[0].data.foreach_set('uv', U.ravel())
+    op.object.mode_set(mode='EDIT'); op.mesh.select_all(action='SELECT'); op.uv.select_all(action='SELECT'); op.uv.pack_islands(rotate=True, scale=True, margin=.004, shape_method='CONCAVE'); op.object.mode_set(mode='OBJECT')
+    me.uv_layers[0].data.foreach_get('uv', q := np.empty(len(F) * 6, np.float32)); U = q.reshape(-1, 3, 2); bpy.data.objects.remove(o)
+    a = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); e, f = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; t = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]); big = ~small
+    size = math.sqrt(a[big].sum() / t[big].sum()); s = np.sqrt(a[big] / np.maximum(t[big], 1e-12)) / size
+    print('[chair] atlas: %.2f m across, %.0f%% used, texel %.2f mm, stretch 5..95%% of area %s' % (size, 50 * t.sum(), size / PX * 1e3, np.round(np.interp((.05, .95), np.cumsum(a[big][np.argsort(s)]) / a[big].sum(), np.sort(s)), 2)), flush=True)
+    return V, F, U.reshape(-1, 2), size, small
+
+def timber(P):
+    """Wood: each side is a front post, a back post and a sloping arm between them, as in the photo, with the grain along each."""
+    out = []
+    for k, p in enumerate(P):
+        b = p.bm(); front = back = None
+        if p.kind == 'side':
+            foot = p.V[p.V[:, 2] < .10]; front = foot[foot[:, 1] < 0][:, 1].max() - .004; back = foot[foot[:, 1] > 0][:, 1].min() + .004
+            for y in (front, back): bmesh.ops.bisect_plane(b, geom=[*b.verts, *b.edges, *b.faces], plane_co=(0, y, 0), plane_no=(0, 1, 0), dist=1e-4)
+        bmesh.ops.triangulate(b, faces=b.faces); p.take(b); F = np.array(p.F); n = np.abs(unit(normals(p))); T = p.V[F]; c = T.mean(1); U = np.empty((len(F), 3, 2)); r = np.random.default_rng(20 + k); o = r.random((3, 2))
+        if p.kind == 'side':
+            ys = np.linspace(front, back, 30); t = tree([p]); x = p.V[:, 0].mean(); up = np.array([(t.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1)))[0] or Vector((0, 0, .5)))[2] for y in ys]); lo = np.array([(t.ray_cast(Vector((x, y, 0)), Vector((0, 0, 1)))[0] or Vector((0, 0, .5)))[2] for y in ys])
+            mid = smooth(np.minimum((up + lo) / 2, up - .05), 0, 12); s = np.append(0, np.cumsum(np.hypot(np.diff(ys), np.diff(mid)))); slope = np.gradient(mid, ys)
+            for i in range(len(F)):
+                q = T[i]; y = np.clip(q[:, 1], front, back)
+                if front < c[i, 1] < back: m_ = np.interp(y, ys, mid); g = np.interp(y, ys, s); u = (q[:, 2] - m_) / np.hypot(1, np.interp(y, ys, slope)); j = 0
+                else: g, u, j = q[:, 2], q[:, 1], 1 if c[i, 1] < 0 else 2
+                U[i] = np.stack([(u if n[i].argmax() == 0 else q[:, 0] + .4), g], -1) / GRAIN + o[j]
+        else:
+            for i in range(len(F)): U[i] = np.stack([T[i][:, 1 if n[i].argmax() == 2 else 2], T[i][:, 0]], -1) / GRAIN + o[0]
+        out.append(U)
+    V, F = join(P); return V, F, np.concatenate(out).reshape(-1, 2)
+GRAIN = 1.3                                              # metres across the veneer scan
+
+# ------------------------------------------------------------------ the leather atlas
+def in_chair(p):
+    """A point in the room, in chair space."""
+    d = np.array(p, float) - PLACE[0]; c, k = math.cos(-PLACE[1]), math.sin(-PLACE[1]); return np.array([d[0] * c - d[1] * k, d[0] * k + d[1] * c, d[2]]) / SCALE
+room = lambda p: unit(in_chair(p) - (0, 0, .64))         # the direction to it from the middle of the chair
+VIEW, GLOW = room((.42, -2.85, 1.50)), room((-.70, 1.70, 1.35))      # the arrival camera, and the lit wall over the records
+
+def image(name, px=PX):
+    i = bpy.data.images.new(name, px, px, float_buffer=True); i.colorspace_settings.name = 'Non-Color'; return i
+def read(i): q = np.empty(i.size[0] * i.size[1] * 4, np.float32); i.pixels.foreach_get(q); return q.reshape(i.size[1], i.size[0], 4)[..., :3]      # rows run up, like texture coordinates
+def fill(i, A): i.pixels.foreach_set(np.dstack([A, np.ones(A.shape[:2])]).astype(np.float32).ravel()); i.update()
+def pixels(path): return read(img(path, True))
 def write(name, A):
     h, w = A.shape[:2]; i = bpy.data.images.new(name, w, h); i.colorspace_settings.name = 'Non-Color'
     i.pixels.foreach_set(np.dstack([np.clip(A, 0, 1), np.ones((h, w))]).astype(np.float32).ravel()); i.filepath_raw = DATA + name + '.png'; i.file_format = 'PNG'; i.save()
 
-def atlas(D, px=2048):
-    n, fine = bake_normals(D, px); mm = ATLAS / px; y, x = np.mgrid[0:px, 0:px] * mm
-    # scanned grain (0.5 m square). Column 0.39 of the scan is a stitched seam, so mirror the clean part instead of tiling across it
-    scan = C + 'tex/fabric_leather_02/'; q = np.abs((x * 1.15 / .5) % 1.8 - .9); u = .43 + q; sign = np.where((x * 1.15 / .5) % 1.8 < .9, -1, 1)
-    iu = (u * 2048).astype(int) % 2048; iv = (y * 1.15 / .5 * 2048).astype(int) % 2048
-    g = pixels(scan + 'nor_gl.jpg')[iv, iu] * 2 - 1; g[..., 0] *= sign; arm = pixels(scan + 'arm.jpg')[iv, iu, 1]; dif = pixels(scan + 'diffuse.jpg')[iv, iu].mean(-1)
-    h = np.zeros((px, px)); thread = np.zeros((px, px))
-    def stitches(o, lo, hi, c, axis):
-        """A row of stitches sunk into the leather. o: island origin; c: position across; lo..hi: range along."""
-        s, t = (x - o[0], y - o[1]) if axis == 0 else (y - o[1], x - o[0]); on = (s > lo) & (s < hi) & (np.abs(t - c) < .008); f = (s / .0062) % 1
-        dash = np.clip(1 - (np.abs(f - .5) / .36) ** 4, 0, 1) * np.clip(1 - ((t - c) / .0012) ** 2, 0, 1)
-        h[on] += (.0007 * dash - .0011 * np.exp(-((t - c) / .0022) ** 2))[on]; thread[on] = np.maximum(thread, dash)[on]
-    for k, d in PADS.items():
-        o = SPOT[k][0]; w_, h_ = d['w'], d['h']
-        for q in d['seams']:
-            for e in (-.0085, .0085): stitches(o, .02, w_ - .02, q * h_ + e, 0)
-        for i in (1, 2): stitches(SPOT[k][i], 0, w_ + h_, d['edge'] - .010, 0)
-        for c in (.011, h_ - .011): stitches(o, .035, w_ - .035, c, 0)
-        for c in (.011, w_ - .011): stitches(o, .035, h_ - .035, c, 1)
-    gy, gx = np.gradient(h, mm)
-    nz = np.maximum(n[..., 2:], .2); f = np.concatenate([n[..., :2] / nz + 1.1 * g[..., :2] / np.maximum(g[..., 2:], .3) - np.stack([gx, gy], -1), np.ones((px, px, 1))], -1)
-    f /= np.linalg.norm(f, axis=-1, keepdims=True); write('leather_nor', f * .5 + .5)
-    crease = np.clip(np.hypot(n[..., 0], n[..., 1]) * .9, 0, 1); e = smooth(smooth(n, 0, 12), 1, 12)
-    fold = np.clip((np.gradient(e[..., 0], axis=1) + np.gradient(e[..., 1], axis=0)) * 26, -1, 1); glow = smooth(smooth(sheen(fine, px), 0, 4), 1, 4); glow = glow / (1 + .7 * glow)     # fold: 1 on a ridge, -1 in a valley
-    worn = (dif - dif.mean()) / dif.std()
-    half = lambda A: A.reshape(px // 2, 2, px // 2, 2, -1).mean((1, 3))
-    ro = np.clip(.46 + (arm - arm.mean()) * .32 + .05 * crease + .15 * thread, .36, .72); write('leather_arm', half(np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)])))
-    col = (1 + .07 * np.clip(worn, -2, 2) + .25 * crease)[..., None] * (.158, .140, .126) + thread[..., None] * .022; col = (np.maximum(col, 0) ** 2.2 * np.exp(.45 * fold)[..., None] + glow[..., None] * (.110, .088, .068)) ** (1 / 2.2); write('leather_col', half(col))
+class Bench:
+    """Bakes onto the low-polygon leather, on the CPU."""
+    def __init__(self, V, F, U):
+        scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 1; self.m = bpy.data.materials.new('bench'); self.m.use_nodes = True
+        self.low = link(mesh('bench', V, F, U, self.m, 75))
+    def bake(self, kind, normal=None, space='OBJECT', high=None, spp=1, reach=.012):
+        nt = self.m.node_tree; nt.nodes.clear(); out = nt.nodes.new('ShaderNodeOutputMaterial'); im = image(kind); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im
+        if kind == 'POSITION':
+            g = nt.nodes.new('ShaderNodeNewGeometry'); e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(g.outputs['Position'], e.inputs[0]); nt.links.new(e.outputs[0], out.inputs[0])
+        else:
+            b = nt.nodes.new('ShaderNodeBsdfDiffuse'); nt.links.new(b.outputs[0], out.inputs[0])
+            if normal is not None:
+                a = image('in'); fill(a, normal * .5 + .5); s = nt.nodes.new('ShaderNodeTexImage'); s.image = a; n = nt.nodes.new('ShaderNodeNormalMap'); n.space = 'OBJECT' if space == 'TANGENT' else 'TANGENT'; nt.links.new(s.outputs[0], n.inputs[1]); nt.links.new(n.outputs[0], b.inputs['Normal'])
+        nt.nodes.active = t; scene.cycles.samples = spp; bpy.ops.object.select_all(action='DESELECT'); self.low.select_set(True); bpy.context.view_layer.objects.active = self.low
+        if high: high.select_set(True)
+        kw = dict(margin=10, use_clear=True)
+        if kind == 'NORMAL': kw['normal_space'] = space
+        if high: kw.update(use_selected_to_active=True, cage_extrusion=reach, max_ray_distance=reach * 2.2)
+        bpy.ops.object.bake(type='EMIT' if kind == 'POSITION' else kind, **kw); A = read(im); return A * 2 - 1 if kind == 'NORMAL' else A
 
+def detailed(P):
+    """The full-detail leather, one object per kind so that a button never prints itself on the cushion under it."""
+    out = {}
+    for k in ('cushion', 'arm', 'rest'):
+        q = [p for p in P if (p.kind if p.kind in ('cushion', 'arm') else 'rest') == k]; V, n, F = [], 0, []
+        for p in q: V.append(p.V); F += [[i + n for i in f] for f in p.F]; n += len(p.V)
+        me = bpy.data.meshes.new('hi_' + k); me.from_pydata(np.concatenate(V).tolist(), [], F); me.shade_smooth(); o = link(bpy.data.objects.new('hi_' + k, me)); me.materials.append(bpy.data.materials.new('hi'))
+        if k != 'rest': m = o.modifiers.new('s', 'SUBSURF'); m.levels = m.render_levels = 1
+        out[k] = o
+    return out
+
+def waves(P, seed, size, n=22, warp=0):
+    """Smooth noise at 3D points, about -1..1, with features of the given size in metres."""
+    r = np.random.default_rng(seed); D = unit(r.normal(size=(n, 3))) * (2 * math.pi / size) * r.uniform(.6, 1.4, (n, 1)); f = r.uniform(0, 7, n); out = np.zeros(P.shape[:2], np.float32)
+    if warp: P = P + warp * np.stack([waves(P, seed + 50 + i, size * 2.2, 8) for i in range(3)], -1)
+    for d, k in zip(D.astype(np.float32), f): out += np.sin(P @ d + k)
+    return out / math.sqrt(n / 2) / 1.6
+
+def creases(P, N, buttons, studs):
+    """Fine folds the model is too coarse for: gathers that run out from every button, and slack creases between them. Height in metres."""
+    h = np.zeros(P.shape[:2], np.float32)
+    for k, (c, a, big) in enumerate([(*b, 1) for b in buttons] + [(*b, 0) for b in studs]):
+        d = P - c; r = np.linalg.norm(d, axis=-1); R = .055 if big else .042; on = r < R * 3.2
+        if not on.any(): continue
+        t = unit(np.cross(a, (.3, .9, .2))); q = d[on]; g = np.arctan2(q @ np.cross(a, t), q @ t); z = r[on]; rr = np.random.default_rng(90 + k); s = np.zeros(len(z))
+        for f in (5, 7, 9, 12, 16): s += np.sin(f * g + rr.uniform(0, 7) + 9 * rr.uniform(-1, 1) * z / R * .4) * (9 / f) ** .4
+        s = 1 - np.abs(np.clip(s / 2.6, -1, 1)); h[on] += (.0017 if big else .0017) * (s ** 2 - .4) * ss(.010, .024, z) * np.exp(-(z / R) ** 1.6)
+    n = waves(P, 3, .085, warp=.022); m = np.clip(waves(P, 4, .22, 12) * .7 + .55, 0, 1); h += .0006 * m * (1 - np.minimum(np.abs(n) * 1.6, 1)) ** 2
+    n = waves(P, 8, .034, warp=.010); m = np.clip(waves(P, 9, .16, 12) * .8 + .35, 0, 1); h -= .00025 * m * (1 - np.minimum(np.abs(n) * 2.4, 1)) ** 2
+    return h + .0005 * waves(P, 12, .05)
+
+def textures(low, hi, woods, size, small, buttons, studs):
+    V, F, U = low; B = Bench(V, F, U); H = detailed(hi); kinds = [p.kind if p.kind in ('cushion', 'arm') else 'rest' for p in LOWS]; face = np.concatenate([np.full(len(p.F), i) for i, p in enumerate(LOWS)])
+    # which piece owns each texel: paint it by triangles through the position bake of one-kind meshes
+    P = B.bake('POSITION'); N = B.bake('NORMAL'); plain = N.copy(); own = np.zeros((PX, PX), bool)
+    for k, o in H.items():
+        f = np.isin(face, [i for i, q in enumerate(kinds) if q == k]); full = B.low; u = U.reshape(-1, 3, 2)[f].reshape(-1, 2); B.low = link(mesh('part', V, F[f], u, B.m, 75)); a = B.bake('NORMAL', high=o, reach=.010 if k == 'cushion' else .006); c = B.bake('POSITION')
+        bpy.data.objects.remove(B.low); B.low = full; got = (np.abs(c).sum(-1) > 1e-6) & (np.linalg.norm(a, axis=-1) > .5) & (np.linalg.norm(a, axis=-1) < 1.5) & ((a * N).sum(-1) > .1); N[got] = a[got]; own |= got
+    print('[chair] fine normals on %.0f%% of the used atlas' % (100 * own.sum() / max((np.abs(P).sum(-1) > 1e-6).sum(), 1)), flush=True)
+    N = unit(N); on = np.abs(P).sum(-1) > 1e-6
+    for o in H.values(): o.hide_render = True
+    bpy.ops.object.select_all(action='DESELECT'); w = scene.world or bpy.data.worlds.new('w'); scene.world = w; w.light_settings.distance = .16; wood = [link(mesh('w', *WOOD_LOW, B.m, 40))]; ao = B.bake('AO', spp=48)[..., 0]; [bpy.data.objects.remove(o) for o in wood]
+    n = B.bake('NORMAL', normal=N, space='TANGENT'); mm = size / PX; y, x = np.mgrid[0:PX, 0:PX] * mm
+    step = np.linalg.norm(np.stack([np.gradient(P[..., i], axis=1) for i in range(3)], -1), axis=-1); k = np.where(np.clip(smooth(smooth(step, 0, 3), 1, 3), .5 * mm, 2.4 * mm) > 1.4 * mm, 1 / .55, 1.)      # metres per texel: the small islands
+    h = creases(P.astype(np.float32), N, buttons, studs); h = smooth(smooth(h, 0, 2), 1, 2); gy, gx = np.gradient(h, mm); gx, gy = np.clip(gx / k, -.6, .6), np.clip(gy / k, -.6, .6)
+    edge = ~on; e = smooth(smooth(edge.astype(np.float32), 0, 3), 1, 3) > .01; gx[e] = gy[e] = 0
+    # scanned grain (0.5 m square). Column 0.39 of the scan is a stitched seam, so mirror the clean part instead of tiling across it
+    scan = C + 'tex/fabric_leather_02/'; X, Y = x * k * 1.15 / .5, y * k * 1.15 / .5; q = np.abs(X % 1.8 - .9); sign = np.where(X % 1.8 < .9, -1, 1); iu = ((.43 + q) * 2048).astype(int) % 2048; iv = (Y * 2048).astype(int) % 2048
+    g = pixels(scan + 'nor_gl.jpg')[iv, iu] * 2 - 1; g[..., 0] *= sign; arm = pixels(scan + 'arm.jpg')[iv, iu, 1]; dif = pixels(scan + 'diffuse.jpg')[iv, iu].mean(-1)
+    def pack(grain): nz = np.maximum(n[..., 2:], .2); return unit(np.concatenate([n[..., :2] / nz + grain * g[..., :2] / np.maximum(g[..., 2:], .3) - np.stack([gx, gy], -1), np.ones((PX, PX, 1))], -1))
+    full = unit(B.bake('NORMAL', normal=pack(.35)))       # object space again, with the folds: for the light
+    lamp = lit(P, on, [*hi, *woods]); fine = unit(B.bake('NORMAL', normal=pack(GRIT))); f = unlit(fine, plain, P, lamp)[0]; full, matt = unlit(full, plain, P, lamp); f = unit(B.bake('NORMAL', normal=f, space='TANGENT'))
+    write('leather_nor', f * .5 + .5); half = lambda A: A.reshape(PX // 2, 2, PX // 2, 2, -1).mean((1, 3))
+    lap = lambda a: (np.gradient(a[..., 0], axis=1) + np.gradient(a[..., 1], axis=0)); m_ = pack(.0); fold = np.clip(lap(smooth(smooth(m_, 0, 6), 1, 6)) * 14, -1, 1); fold[e] = 0
+    glow = sheen(full, P, small); glow = smooth(smooth(glow, 0, 3), 1, 3); glow = glow / (1 + .7 * glow); worn = (dif - dif.mean()) / dif.std(); dark = .30 + .70 * np.clip(ao, 0, 1) ** 1.2
+    ro = np.clip(.49 + (arm - arm.mean()) * .18 - .05 * fold + .14 * (1 - ao), .34, .78); matt = smooth(smooth(matt, 0, 3), 1, 3); ro = ro + (.93 - ro) * matt; write('leather_arm', half(np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)])))
+    col = (1 + .06 * np.clip(worn, -2, 2))[..., None] * LEATHER_TINT; col = ((np.maximum(col, 0) ** 2.2 * (np.exp(.40 * fold) * dark)[..., None] + (glow * dark)[..., None] * GLOSS)) ** (1 / 2.2); write('leather_col', half(col))
+LEATHER_TINT = np.array([.082, .079, .076]); GLOSS = np.array([.102, .095, .087]); GRIT = .55      # colours, and the strength of the scanned grain
+
+def lit(P, on, everything):
+    """How much of the floor lamp really reaches each texel, 0..1: rays past the whole chair to its shade opening, on a coarse grid."""
+    n = 8; Q = P[n // 2::n, n // 2::n]; O = on[n // 2::n, n // 2::n]; t = tree(everything); c = in_chair((1.60, 1.38, 1.36)); r = np.random.default_rng(6); spots = c + r.normal(size=(10, 3)) * .05; out = np.zeros(O.shape)
+    for i, j in zip(*np.nonzero(O)):
+        q = Q[i, j]
+        for a in spots: d = unit(a - q); out[i, j] += t.ray_cast(Vector(q + d * .012), Vector(d))[0] is None
+    k = smooth(smooth(O.astype(float), 0, 2), 1, 2); out = np.where(O, out / len(spots), 0); out = smooth(smooth(out, 0, 2), 1, 2) / np.maximum(k, 1e-3)
+    return np.clip(smooth(smooth(np.repeat(np.repeat(out, n, 0), n, 1), 0, 6), 1, 6), 0, 1)
+def unlit(N, low, P, lamp):
+    """Where the chair itself keeps the lamp off, the browser still shines it on. Two things follow there: the crease must face the lamp just
+    as much as the smooth surface under it, or the site's shader lightens or darkens it with a hard edge; and the leather must be matt.
+    Gives the new normals and how matt, 0..1."""
+    L = unit(in_chair((1.60, 1.38, 1.40)) - P); g = (low * L).sum(-1); w = 1 - ss(.15, .75, lamp); M = N
+    for _ in range(3): M = unit(M + L * (w * (g - (M * L).sum(-1)))[..., None])
+    return M, ss(-.25, -.02, np.maximum(g, (N * L).sum(-1))) * np.maximum(w, .45 * (1 - ss(.10, .50, g)))      # and matt where it only grazes
+def sheen(N, P, small):
+    """The soft light the lit wall leaves on polished leather, seen from the arrival camera. The runtime dims reflections where the bake is
+    dark, which leaves black leather looking like felt, so this goes into the colour."""
+    c = np.clip((N * unit(VIEW + GLOW)).sum(-1), 0, 1); up = np.clip((N * unit(VIEW + np.array([0, -.2, 1.]))).sum(-1), 0, 1); return .85 * c ** 26 + .50 * up ** 18
+
+LOWS, WOOD_LOW = [], ()
 def make():
-    os.makedirs(DATA, exist_ok=True); D = {}
-    if os.path.exists(DATA + 'leather_nor.png') and 'AH_CHAIR' not in os.environ: sys.exit(DATA + ' exists: choose a new REV')
-    for n in PADS: D[n] = simulate(n); np.savez_compressed(DATA + n + '.npz', **{k: v.astype(np.float32 if v.dtype.kind == 'f' else np.int32) for k, v in D[n].items()})
-    atlas(D)
-    # laminated edge: nine plies, the faces dark like the veneer
-    t = np.random.default_rng(3); r = np.arange(64) / 64 * 9; i = r.astype(int); c = np.where((i % 2 == 0)[:, None], (.36, .22, .13), (.66, .49, .32)) * (1 - .55 * np.exp(-(np.minimum(r % 1, 1 - r % 1) / .10) ** 2))[:, None]
-    a = c[:, None] * (1 + .10 * np.repeat(np.cumsum(t.normal(0, .3, (9, 512)), 1) * .3, 8, 0)[:64, :, None]); write('ply_edge', a)
+    global WOOD_LOW
+    os.makedirs(DATA, exist_ok=True)
+    if os.path.exists(DATA + 'chair.bin') and 'AH_CHAIR' not in os.environ: sys.exit(DATA + ' exists: choose a new REV')
+    hi = source(); low = seen([Part(p.V.copy(), p.F, p.kind) for p in hi]); low = [lighter(p) for p in low]; count = {}
+    for p in low: count[p.kind] = count.get(p.kind, 0) + len(p.F)
+    leather = [p for p in low if p.kind not in WOODEN]; wood = [p for p in low if p.kind in WOODEN]; LOWS[:] = leather
+    V, F, U, size, small = unwrap(leather); WOOD_LOW = timber(wood); print('[chair] triangles', count, 'total', len(F) + len(WOOD_LOW[1]), flush=True)
+    with open(DATA + 'chair.bin', 'wb') as f: np.savez_compressed(f, **{a + b: v.astype(np.int32 if b == 'F' else np.float32) for a, q in (('leather', (V, F, U)), ('wood', WOOD_LOW)) for b, v in zip('VFU', q)})
+    def spot(p):
+        q = p.V.mean(0); return q, unit((FOCUS - q) * (0, 1, 1)) if p.kind == 'button' else (q, unit(q - (math.copysign(.376, q[0]), q[1], q[2])))[1]
+    textures((V, F, U), [p for p in hi if p.kind not in WOODEN], [p for p in hi if p.kind in WOODEN], size, small, [spot(p) for p in hi if p.kind == 'button'], [spot(p) for p in hi if p.kind == 'stud'])
 
 # ------------------------------------------------------------------ the chair
 def build():
-    D = {n: dict(np.load(DATA + n + '.npz')) for n in PADS}
-    LEATHER = mat('chair_leather', col=DATA + 'leather_col.png', roughtex=DATA + 'leather_arm.png', nortex=DATA + 'leather_nor.png')
-    WOOD = mat('chair_walnut', 'walnut_veneer', (.52, .32, .19), nor=.6); PLY = mat('chair_ply_edge', col=DATA + 'ply_edge.png', color=(.62, .50, .40), rough=.55)
-    STEEL = mat('chair_steel', color=(.15, .138, .124), rough=.34, metal=1)
-    r = empty('lounge_chair', *PLACE)
-    shell('chair_shell', WOOD, PLY, r); rail('chair_arm_rail', WOOD, r)
-    for n in PADS:
-        place = seated(n); g = pad_grids(n, D[n], LOW); m = Mesh()
-        for q, u in g: m.grid(place(q), u / ATLAS)
-        if n == 'back':                                  # its rear shows above the rail from the next room: a plain, slightly full panel
-            b = np.vstack([g[1][0][0], g[2][0][0][1:]]); c = b[:-1].mean(0); m.grid(np.stack([place(c + (b - c) * k - (0, 0, .042 * (1 - k ** 3))) for k in (1, .86, .55, .02)]), np.stack([(b[:, :2] - c[:2]) * k * .30 / ATLAS + (.80, .90) for k in (1, .86, .55, .02)]), flip=True)
-        m.make('chair_pad_' + n, [LEATHER], r, 60)
-        t = rim(g[0][0]).copy(); o = t[:, :2] - (0, PADS[n]['h'] / 2); t[:, :2] += o / np.linalg.norm(o, axis=1, keepdims=True) * .0015; pipe('chair_welt_' + n, place(t), .0045, LEATHER, r)
-
-    # swivel: a plate under the shell, a short column and four tapered blades on glides
-    lathe('chair_column', [(0, .060), (.040, .060), (.046, .064), (.046, .092), (.041, .097), (.030, .101), (.030, .150), (.037, .152), (.039, .155), (.039, .172), (.037, .175), (.125, .186), (.128, .189), (.128, .199), (0, .201)], (0, 0, 0), STEEL, 36, parent=r)
-    for k in range(4):
-        t = math.pi / 4 + k * math.pi / 2; d = np.array([math.cos(t), math.sin(t)]); q = np.array([(.030, .078), (.10, .076), (.18, .060), (.27, .034), (.345, .017)])
-        q = resample(smooth(resample(q, 40), 0, 12), 14); u = np.linspace(0, 1, 14)
-        sweep('chair_leg', np.column_stack([q[:, 0] * d[0], q[:, 0] * d[1], q[:, 1]]), (-d[1], d[0], 0), .066 - .026 * u, .015, [STEEL], r, .0035, 2, round_ends=.016)
-        lathe('chair_glide', [(0, 0), (.013, 0), (.014, .002), (.014, .008), (0, .010)], (d[0] * .325, d[1] * .325, 0), STEEL, 16, parent=r)
+    with open(DATA + 'chair.bin', 'rb') as f: D = dict(np.load(f))
+    m = {'leather': mat('chair_leather', col=DATA + 'leather_col.png', roughtex=DATA + 'leather_arm.png', nortex=DATA + 'leather_nor.png'), 'wood': mat('chair_walnut', 'walnut_veneer', (.27, .220, .155), nor=.9)}
+    r = empty('lounge_chair', *PLACE); r.scale = (SCALE,) * 3
+    for k, sharp in (('leather', 75), ('wood', 40)): o = link(mesh('chair_' + k, D[k + 'V'], D[k + 'F'], D[k + 'U'], m[k], sharp), r)
+    w = o.modifiers.new('flat', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 100        # long thin triangles would shade the slabs in wedges
