@@ -8,13 +8,22 @@ SRC = os.path.expanduser(os.environ.get('AH_ASSETS', '~/Projects/stoley-assets')
 idx = np.argsort(-A.W, 1)[:, :4]; w = np.take_along_axis(A.W, idx, 1); w /= w.sum(1, keepdims=True)
 for n, a, t in (('position', A.v, 'f4'), ('normal', A.n, 'f4'), ('uv', Z['uv'], 'f4'), ('joints', idx, 'u2'), ('weights', w, 'f4'), ('index', A.tri, 'u4')): np.asarray(a).astype(t).tofile(f'{D}/arm.{n}.bin')
 
+# the shape each hand has instead of the shared one, round the thumb: number, change in position (micrometres), normal
+blob, shapes = b'', {}
+for h in ('left', 'right'):
+    q = np.load(f'{D}/shape_{h}.npz'); i = np.where(q['on'])[0]; shapes[h] = [len(blob), len(i)]
+    blob += i.astype('<u2').tobytes() + b'\0' * (len(i) % 2 * 2) + ((q['v'][i] - A.v[i]) * 1e6).round().clip(-32767, 32767).astype('<i2').tobytes() + b'\0' * (len(i) % 2 * 2) + (q['n'][i] * 127).round().astype('i1').tobytes(); blob += b'\0' * (-len(blob) % 4)
+open(D + '/shape.bin', 'wb').write(blob)
+
 used = Image.new('L', size); dr = ImageDraw.Draw(used); uv = Z['uv'] * size
 for t in A.tri: dr.polygon([tuple(uv[i]) for i in t], fill=255)
 used = used.filter(ImageFilter.MaxFilter(9))                              # nothing of the body but the arm is kept
 for name, f, k, flat in (('skin_color', 'diffuse.png', 2, (190, 140, 115)), ('skin_normal', 'NRM.png', 1, (128, 128, 255))):
     im = Image.open(SRC + f).convert('RGB'); assert im.size == (2048, 2048); base = Image.new('RGB', size, flat); out = base.copy()
     for x0, y0, x1, y1, x in at['rects']: out.paste(im.crop((x0, y0, x1, y1)), (x, 0))
-    Image.composite(out, base, used).resize((size[0] * k, size[1] * k), Image.LANCZOS).save(f'{D}/{name}.png')
+    im = Image.composite(out, base, used).resize((size[0] * k, size[1] * k), Image.LANCZOS)
+    if 'color' in name: im = im.filter(ImageFilter.UnsharpMask(14, 28, 0)).filter(ImageFilter.UnsharpMask(3, 45, 0))       # nails, creases and veins read from arm's length
+    im.save(f'{D}/{name}.png')
 
 head = {'hand': 'wrist', 'cuff': 'wrist', 'fore': 'elbow', 'upper': 'elbow'}; bones = []
 for b in A.bones:
@@ -29,12 +38,16 @@ def but(p, **k):
     return q
 hands = {}
 for h in ('left', 'right'):
-    f = np.load(f'{D}/fit_{h}.npz'); p = f['p'][6:]; s = {'left': 1., 'right': 1.12}[h]
-    rest = np.radians([14, 14, -8, 8, 14, 0, 20, 24, 0, 27 * s, 32, 0, 31 * s, 36, -2, 34, 34])
-    P = {'hold': p, 'open': but(p, base=-13 * s, middle=-4, k2=-9 / s, m2=-6, knuckles=-6, middles=-7), 'soft': but(p, knuckles=7 * s, middles=9), 'rest': rest}
+    f = np.load(f'{D}/hold_{h}.npz'); p = f['p'][6:]; s = {'left': 1., 'right': 1.12}[h]
+    rest = p * .55 + .45 * np.radians([18, 8, 0, 10, 14, 0, 24, 26, 0, 32 * s, 36, 0, 36 * s, 40, -2, 40, 40])
+    # letting go: the thumb lifts off the edge and back, the pointer finger straight back, with as little bending as that takes
+    pads = [A.pad[1], A.pad[2]]; at_ = lambda q: A.skin(A.matrices(A.local(q), f['root']), pads); v0 = at_(p); go = [unit(x * (1, 0, 1)) for x in v0]
+    want = v0 + np.array((go[0] * .007 + (0, .010, 0), go[1] * .009 + (0, .002, 0))); w_ = np.r_[[1, 1, 1.5, 1, 1], [1.5, .8, .8], [3] * 9]
+    opened, _ = lm(lambda q: np.r_[((at_(q) - want) * 300).ravel(), (q - p) * w_ * 1.2], p, 40); opened[[9, 12, 15]] += np.radians(3); opened[[10, 13, 16]] += np.radians(4)        # the free fingers tuck away from the platter
+    P = {'hold': p, 'open': opened, 'soft': but(p, knuckles=4 * s, middles=5), 'rest': rest}
     hands[h] = {'grip': {'position': f['root'][:3, 3].round(6).tolist(), 'rotation': quat(f['root'][:3, :3])}, 'poses': {k: {b: quat(R) for b, R in A.local(q).items()} for k, q in P.items()}}
 up = unit(A.j['shoulder'] - A.j['elbow'])
-json.dump({'bones': bones, 'hands': hands, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
+json.dump({'bones': bones, 'shapes': shapes, 'hands': hands, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
            'skinTile': [round(s * at['metresPerPixel'] / .014, 2) for s in size]}, open(D + '/pov.json', 'w')); print('packed', D, len(A.v), 'vertices', len(A.tri), 'triangles')
 
 # fine lines of the skin, our own: a small repeating relief, one tile is 14 mm

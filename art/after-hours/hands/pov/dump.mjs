@@ -2,15 +2,17 @@
 // check_pov.mjs writes the same files from what the browser really draws.
 import fs from 'fs'
 import * as THREE from 'three'
+import { reshape } from './shape.mjs'
 import { createPov } from './pov.mjs'
-const [dir, out, fps = 60] = process.argv.slice(2), data = JSON.parse(fs.readFileSync(`${dir}/pov.json`)), pov = createPov(data); fs.mkdirSync(out)
+const [dir, out, fps = 60] = process.argv.slice(2), data = JSON.parse(fs.readFileSync(`${dir}/pov.json`)), pov = createPov(data, JSON.parse(fs.readFileSync(new URL('./record-down-pov.json', import.meta.url)))); fs.mkdirSync(out)
 const bin = (n, T) => { const b = fs.readFileSync(`${dir}/arm.${n}.bin`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
-const P = bin('position', Float32Array), J = bin('joints', Uint16Array), W = bin('weights', Float32Array), n = P.length / 3, B = data.bones, files = {}, frames = []
+const both = {}; for (const s of ['left', 'right']) { both[s] = bin('position', Float32Array); const b = fs.readFileSync(`${dir}/shape.bin`); reshape(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), data.shapes[s], both[s]) }
+const P0 = both.left, J = bin('joints', Uint16Array), W = bin('weights', Float32Array), n = P0.length / 3, B = data.bones, files = {}, frames = []
 for (const s of ['left', 'right']) files[s] = fs.openSync(`${out}/${s}.f32`, 'w')
 for (let i = 0; i <= Math.round(pov.duration * fps); i++) {
   const f = pov.at(i / fps), info = { t: i / fps, held: f.held, landed: f.landed, record: { p: f.record.p.toArray(), q: f.record.q.toArray() }, angles: {}, wrist: {}, elbow: {}, open: {}, bones: {} }
   for (const s of ['left', 'right']) {
-    const m = s === 'left' ? -1 : 1, M = {}
+    const m = s === 'left' ? -1 : 1, M = {}, P = both[s]
     for (const b of B) {
       const h = new THREE.Vector3(m * b.head[0], b.head[1], b.head[2]), x = f[s].bones[b.name], up = b.parent && B.find((q) => q.name === b.parent)
       const local = new THREE.Matrix4().compose(x.p ?? h.clone().sub(new THREE.Vector3(m * up.head[0], up.head[1], up.head[2])), x.q, new THREE.Vector3(1, 1, 1))

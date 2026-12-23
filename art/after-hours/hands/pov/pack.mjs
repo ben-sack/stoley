@@ -17,7 +17,7 @@ for (const b of data.bones) {
 const inv = new Float32Array(data.bones.length * 16); data.bones.forEach((b, i) => inv.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -b.head[0], -b.head[1], -b.head[2], 1], i * 16))
 const skin = doc.createSkin('arm').setInverseBindMatrices(acc('MAT4', inv)).setSkeleton(rig); data.bones.forEach((b) => skin.addJoint(nodes[b.name]))
 const tex = (n) => doc.createTexture(n).setMimeType('image/png').setImage(fs.readFileSync(`${dir}/${n}.png`))
-const look = doc.createMaterial('arm_skin').setBaseColorTexture(tex('skin_color')).setNormalTexture(tex('skin_normal')).setNormalScale(0.8).setRoughnessFactor(0.52).setMetallicFactor(0)
+const look = doc.createMaterial('arm_skin').setBaseColorTexture(tex('skin_color')).setNormalTexture(tex('skin_normal')).setNormalScale(1).setRoughnessFactor(0.52).setMetallicFactor(0)
 const p = doc.createPrimitive().setMaterial(look).setIndices(acc('SCALAR', bin('index', Uint32Array)))
 for (const [k, n, t, T] of [['POSITION', 'position', 'VEC3', Float32Array], ['NORMAL', 'normal', 'VEC3', Float32Array], ['TEXCOORD_0', 'uv', 'VEC2', Float32Array], ['JOINTS_0', 'joints', 'VEC4', Uint16Array], ['WEIGHTS_0', 'weights', 'VEC4', Float32Array]]) p.setAttribute(k, acc(t, bin(n, T)))
 scene.addChild(doc.createNode('arm_mesh').setMesh(doc.createMesh('arm').addPrimitive(p)).setSkin(skin))
@@ -26,6 +26,7 @@ await doc.transform(textureCompress({ encoder: sharp, targetFormat: 'webp', qual
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })      // keeps the vertex order, so measure.py can judge what the browser draws
 await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).write(`${out}/arm.glb`, doc)
 await sharp(`${dir}/skin_detail.png`).webp({ quality: 84 }).toFile(`${out}/skin_detail.webp`)
+fs.copyFileSync(`${dir}/shape.bin`, `${out}/shape.bin`)
 fs.writeFileSync(`${out}/pov.json`, JSON.stringify(data)); let total = 0
 for (const f of fs.readdirSync(out)) { const s = fs.statSync(path.join(out, f)).size; total += s; console.log(f, s) }
 console.log('total bytes', total, '| triangles drawn for both arms', 2 * p.getIndices().getCount() / 3)

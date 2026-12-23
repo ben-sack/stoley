@@ -7,6 +7,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createPov, povCamera, SPINDLE } from './pov.mjs'
+import { recordAt } from './track.mjs'
+import { reshape } from './shape.mjs'
+import track from './record-down-pov.json'
 
 const URL_ = '/after-hours/hands-pov/'
 /** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
@@ -54,13 +57,14 @@ function catchShadows(scene) {
 }
 
 /** One arm in metres from the packed model. The left one is the mirror image of the same mesh; its poses and movement are its own. */
-function build(gltf, data, mirrored, material) {
+function build(gltf, data, shape, mirrored, material) {
   let src; gltf.scene.traverse((o) => { if (o.isSkinnedMesh) src = o })
   gltf.scene.updateMatrixWorld(true)
   const k = mirrored ? -1 : 1, geo = new THREE.BufferGeometry(), a = src.geometry.attributes, n = a.position.count, v = new THREE.Vector3()
   // the packed positions are whole numbers; any bone's rest matrix turns them back into metres
   const real = src.skeleton.bones[0].matrixWorld.clone().multiply(src.skeleton.boneInverses[0]), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(real).toArray(pos, i * 3); pos[i * 3] *= k; v.fromBufferAttribute(a.normal, i).normalize().toArray(nor, i * 3); nor[i * 3] *= k }
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(real).toArray(pos, i * 3); v.fromBufferAttribute(a.normal, i).normalize().toArray(nor, i * 3) }
+  reshape(shape, data.shapes[mirrored ? 'left' : 'right'], pos, nor); for (let i = 0; i < n; i++) { pos[i * 3] *= k; nor[i * 3] *= k }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
   // plain number types, the same as the primer's: the graphics card builds a pipeline for each combination
   const plain = (x, size, T) => { const o = new T(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = x.getComponent(i, c); return new THREE.BufferAttribute(o, size) }
@@ -102,15 +106,15 @@ export default function PovLayer() {
     if (!go) { if (new URLSearchParams(window.location.search).get('pov') === 'later') window.__povLoad = () => setGo(true); else setGo(true); return }      // ?pov=later: on request, for perf_pov.mjs
     let gone = false; const made = [], t0 = performance.now()
     const tex = async (n) => { const t = await new THREE.TextureLoader().loadAsync(URL_ + n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t }
-    Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(URL_ + 'arm.glb'), fetch(URL_ + 'pov.json').then((r) => r.json()), tex('skin_detail.webp')]).then(([gltf, data, detail]) => {
+    Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(URL_ + 'arm.glb'), fetch(URL_ + 'pov.json').then((r) => r.json()), tex('skin_detail.webp'), fetch(URL_ + 'shape.bin').then((r) => r.arrayBuffer())]).then(([gltf, data, detail, shape]) => {
       if (gone) return
       let src; gltf.scene.traverse((o) => { if (o.isMesh) src = o.material })
       const mat = prime.mat, old = [mat.map, mat.normalMap, prime.fine.value]; mat.map = src.map; mat.normalMap = src.normalMap; prime.fine.value = detail; prime.tile.value.set(...data.skinTile); mat.normalScale.copy(src.normalScale)
       for (const t of [mat.map, mat.normalMap, detail]) { t.anisotropy = 8; gl.initTexture(t) }
       old.forEach((t) => t.dispose())
-      const root = new THREE.Group(), left = build(gltf, data, true, mat), right = build(gltf, data, false, mat); root.add(left.root, right.root); root.visible = false
+      const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat); root.add(left.root, right.root); root.visible = false
       made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, detail, mat]) x.dispose() })
-      setRig({ root, left, right, pov: createPov(data), loadMs: performance.now() - t0 })
+      setRig({ root, left, right, pov: createPov(data, track), loadMs: performance.now() - t0 })
     })
     return () => { gone = true; made.forEach((f) => f()) }
   }, [on, go, prime, gl])
@@ -118,6 +122,11 @@ export default function PovLayer() {
   const st = useMemo(() => ({ warm: 0, time: 0, playing: false, hands: true, camera: true, frame: null }), [])
   useFrame((_, dt) => {
     if (prime && prime.root.visible && ++prime.frames > 8) prime.root.visible = false
+    // The record first, from its own track. It does not know whether there are hands: with their files missing it moves just the same.
+    if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= track.duration) { st.time = track.duration; st.playing = false } }
+    const player = window.__afterHoursTimeline, disc = on && !st.still && player && scene.getObjectByName('record_' + player.get().goal)
+    if (disc) { const r = recordAt(track, st.time); st.disc = disc; disc.position.set(...r.position); disc.quaternion.set(...r.rotation); disc.visible = true }
+    if (on) window.__povRecord = st
     if (!rig) return
     if (st.warm < 4) {                     // drawn a few times under the floor first, so that nothing is compiled when the hands first appear
       st.warm++; rig.root.visible = true; rig.root.position.y = -5
@@ -125,7 +134,6 @@ export default function PovLayer() {
       return
     }
     rig.root.position.y = 0
-    if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= rig.pov.duration) { st.time = rig.pov.duration; st.playing = false } }
     if (st.still) {                        // storyboard: one arranged picture, nothing moves
       const x = st.still, p = rig.pov.still(x); rig.root.visible = true
       for (const s of ['left', 'right']) { rig[s].root.visible = !!p[s]; if (p[s]) for (const [n, b] of Object.entries(p[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) } }
@@ -136,8 +144,6 @@ export default function PovLayer() {
     const f = (st.frame = rig.pov.at(st.time))
     rig.root.visible = f.visible && st.hands
     for (const s of ['left', 'right']) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) }
-    const player = window.__afterHoursTimeline, disc = player && scene.getObjectByName('record_' + player.get().goal)
-    if (disc) { st.disc = disc; disc.position.copy(f.record.p).sub(SPINDLE); disc.quaternion.copy(f.record.q); disc.visible = true }
     if (st.camera) {
 const c = povCamera(size.width / size.height); camera.position.set(...c.position); camera.lookAt(...c.target); camera.fov = c.fov; camera.updateProjectionMatrix()
     }
