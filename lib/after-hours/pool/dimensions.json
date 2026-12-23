@@ -1,0 +1,40 @@
+{
+  "units": "m",
+  "axes": "Origin on floor under table centre. Width along X, length along Z. Break towards -Z. Pocket centres at cushion nose intersections and long rail midpoints.",
+  "table": {
+    "playLength": 1.981,
+    "playWidth": 0.991,
+    "outerLength": 2.36,
+    "outerWidth": 1.37,
+    "bedHeight": 0.76,
+    "railTop": 0.81
+  },
+  "ball": { "diameter": 0.05715 },
+  "pocket": {
+    "cornerMouth": 0.1143,
+    "sideMouth": 0.127,
+    "dropRadius": 0.052
+  },
+  "cushion": { "noseHeightAboveBed": 0.0363, "depth": 0.05 },
+  "cue": {
+    "length": 1.47,
+    "tipDiameter": 0.013,
+    "buttDiameter": 0.032,
+    "readyGap": 0.012,
+    "backswing": 0.15,
+    "followThrough": 0.085,
+    "bridgeFromBall": 0.23,
+    "gripFromButt": 0.14
+  },
+  "sources": {
+    "table": "Task G, approved measurements except railTop. ah-plan/docs/after-hours/floor-plan.md Clearances cites Dimensions.com 7-foot-billiards-pool-table for outside and overall height (railTop assumed), PoolTables.com room-size for rounded play dimensions and WPA for bed height range.",
+    "ball": "Task G, standard US pool ball.",
+    "pocket.cornerMouth, pocket.sideMouth": "Unconfirmed. Nominal WPA Recommended Equipment Specifications lower limits, adapted to a bar table. Straight distance between nose tips. Corner setback = cornerMouth / sqrt(2), side setback = sideMouth / 2.",
+    "pocket.dropRadius": "Unconfirmed design choice. Capture ball centre within this radius or beyond the nose line in an opening. No shelf.",
+    "cushion.noseHeightAboveBed": "Unconfirmed. Approximate WPA nominal 63.5% of ball diameter, rounded.",
+    "cushion.depth": "Unconfirmed design choice from nose to wood. Straight cushions with point ends in plan.",
+    "cue.length, cue.backswing": "ah-plan/docs/after-hours/floor-plan.md Clearances, Brunswick and Dr. Dave respectively (rounded).",
+    "cue.tipDiameter, cue.buttDiameter, cue.readyGap, cue.followThrough, cue.bridgeFromBall, cue.gripFromButt": "Unconfirmed design choices for a tapered house cue and its animation. Cue pivot at tip, butt along local +Z.",
+    "verification": "Local plan and assignment only. No external pages checked."
+  }
+}
