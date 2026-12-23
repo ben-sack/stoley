@@ -1,0 +1,87 @@
+{
+  "id": "bar",
+  "cameras": {},
+  "lights": [
+    {
+      "name": "L_back_shelf",
+      "type": "point",
+      "position": [
+        -1.95,
+        1.5,
+        -8.4
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 1.114
+    },
+    {
+      "name": "L_pendant_bar_0",
+      "type": "spot",
+      "position": [
+        -2.55,
+        1.9,
+        -7.375
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 5.57,
+      "target": [
+        -2.55,
+        0.9,
+        -7.375
+      ],
+      "angle": 1.0472,
+      "penumbra": 0.5
+    },
+    {
+      "name": "L_pendant_bar_1",
+      "type": "spot",
+      "position": [
+        -1.35,
+        1.9,
+        -7.375
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 5.57,
+      "target": [
+        -1.35,
+        0.9,
+        -7.375
+      ],
+      "angle": 1.0472,
+      "penumbra": 0.5
+    },
+    {
+      "name": "L_shelf",
+      "type": "point",
+      "position": [
+        3.0,
+        1.5,
+        -8.4
+      ],
+      "color": [
+        1.0,
+        0.64,
+        0.345
+      ],
+      "intensity": 1.114
+    }
+  ],
+  "lightmaps": {
+    "bar": {
+      "path": "/after-hours/zones/bar/lightmap-bar.webp",
+      "scale": 1.8373
+    }
+  },
+  "model": "/after-hours/zones/bar/model.glb"
+}
