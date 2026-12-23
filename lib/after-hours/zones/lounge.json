@@ -5,7 +5,7 @@
   "lightmaps": {
     "tv": {
       "path": "/after-hours/zones/lounge/lightmap-tv.webp",
-      "scale": 0.5
+      "scale": 1.5
     }
   },
   "model": "/after-hours/zones/lounge/model.glb"

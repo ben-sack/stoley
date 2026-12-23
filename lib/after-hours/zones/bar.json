@@ -30,7 +30,7 @@
         0.64,
         0.345
       ],
-      "intensity": 5.57,
+      "intensity": 8.754,
       "target": [
         -2.55,
         0.9,
@@ -52,7 +52,7 @@
         0.64,
         0.345
       ],
-      "intensity": 5.57,
+      "intensity": 8.754,
       "target": [
         -1.35,
         0.9,
@@ -80,7 +80,7 @@
   "lightmaps": {
     "bar": {
       "path": "/after-hours/zones/bar/lightmap-bar.webp",
-      "scale": 1.8373
+      "scale": 1.8282
     }
   },
   "model": "/after-hours/zones/bar/model.glb"

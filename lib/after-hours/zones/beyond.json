@@ -7,19 +7,19 @@
       "type": "spot",
       "position": [
         -1.95,
-        1.97,
-        -4.12
+        1.77,
+        -3.9
       ],
       "color": [
         1.0,
         0.64,
         0.345
       ],
-      "intensity": 8.754,
+      "intensity": 33.423,
       "target": [
         -1.95,
-        0.97,
-        -4.12
+        0.77,
+        -3.9
       ],
       "angle": 1.2217,
       "penumbra": 0.5
@@ -37,7 +37,7 @@
         0.74,
         0.5
       ],
-      "intensity": 7.958
+      "intensity": 3.581
     },
     {
       "name": "L_pool_b",
@@ -52,7 +52,7 @@
         0.74,
         0.5
       ],
-      "intensity": 7.958
+      "intensity": 3.581
     },
     {
       "name": "L_pool_c",
@@ -67,13 +67,13 @@
         0.74,
         0.5
       ],
-      "intensity": 7.958
+      "intensity": 3.581
     }
   ],
   "lightmaps": {
     "beyond": {
       "path": "/after-hours/zones/beyond/lightmap-beyond.webp",
-      "scale": 1.923
+      "scale": 3.0
     },
     "pool": {
       "path": "/after-hours/zones/beyond/lightmap-pool.webp",
