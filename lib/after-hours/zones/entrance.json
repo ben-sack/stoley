@@ -5,7 +5,7 @@
   "lightmaps": {
     "entrance": {
       "path": "/after-hours/zones/entrance/lightmap-entrance.webp",
-      "scale": 1.9715
+      "scale": 1.7688
     }
   },
   "model": "/after-hours/zones/entrance/model.glb"
