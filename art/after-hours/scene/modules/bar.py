@@ -22,5 +22,5 @@ def build():
     box('counter_top', (2.50, .55, .05), (-1.95, 7.375, 1.045), WALNUT, .008)
     box('back_bar', (2.50, .33, .95), (-1.95, 8.735, .475), WALNUT_D, .006, grain='z')
     shelf('back_shelf', -3.0, -.9); shelf('far_shelf', 1.9, 4.1)
-    for i, x in enumerate((-2.55, -1.35)): pendant(f'pendant_bar_{i}', x, 7.375, 1.88, 70, 120)
+    for i, x in enumerate((-2.55, -1.35)): pendant(f'pendant_bar_{i}', x, 7.375, 1.88, 110, 120)
     light('L_shelf', 'POINT', (3.0, 8.40, 1.50), 14, .1); light('L_back_shelf', 'POINT', (-1.95, 8.40, 1.50), 14, .1)

@@ -24,7 +24,7 @@ R, DROP, DEPTH, NOSE = D['ball']['diameter'] / 2, P['dropRadius'], CU['depth'], 
 CORNER, SIDE = P['cornerMouth'] / math.sqrt(2), P['sideMouth'] / 2                             # nose tip to pocket centre, along the rail
 RISE = TOP - BED
 LAMP_Z = 1.80                                          # underside of the lamp
-LAMP_W = 100                                           # each of three bulbs
+LAMP_W = 45                                            # each of three bulbs. Low enough that the cloth stays dimmer than the record sleeves
 S2 = math.sqrt(.5)
 
 TEX = C + 'gen/'

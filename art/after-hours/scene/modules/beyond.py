@@ -46,4 +46,4 @@ def pendant(name, x, y, z, power, angle=140):
 
 def build():
     floor(); shell(); through(far=True); beams(); skirting()
-    pendant('pendant_lounge', -1.95, 4.12, 1.95, 110)
+    pendant('pendant_lounge', -1.95, 3.90, 1.75, 420)
