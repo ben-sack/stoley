@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import CameraRig from './CameraRig'
+import FreeRig from './FreeRig'
 import ZoneLayer, { type ZoneStatus } from './zones/ZoneLayer'
 import { NEEDS } from './zones/registry'
 import type { ViewName } from '@/lib/after-hours/scene-manifest'
@@ -11,20 +12,23 @@ import type { Playback, PlaybackState } from '@/lib/after-hours/playback'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
 import type { SoundOwner } from '@/lib/after-hours/sound'
 import type { Television } from '@/lib/after-hours/tv/player'
+import type { FreeHooks, Walker } from '@/lib/after-hours/free/walker'
 
 interface Props {
   view: ViewName; state: PlaybackState; playback: Playback; reduced: boolean; stats: boolean; quality: 'auto' | 'high' | 'low'
   sound: SoundOwner; tv: Television; pool: PoolGame; skips: number
   onView: (v: ViewName) => void; onSelect: (id: string) => void; onReady: () => void; onLost: () => void
+  free: boolean; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void
   onWalking: (walking: boolean) => void; onZones: (s: ZoneStatus) => void
 }
 
-export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, ...p }: Props) {
+export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, hooks, onWalker, onMoved, ...p }: Props) {
   const [high, setHigh] = useState(quality !== 'low')
   const [ready, setReady] = useState(false)
   const [zones, setZones] = useState<ZoneStatus>({})
   const { onReady } = p
   const report = useCallback((s: ZoneStatus) => { setZones(s); onZones(s) }, [onZones])
+  const [start] = useState(p.view), settled = (s?: string) => s === 'ready' || s === 'error'
   const need = NEEDS[p.view], wait = !!need && zones[need] !== 'ready' && zones[need] !== 'error'
   const done = useCallback(() => { setReady(true); onReady() }, [onReady])
   return (
@@ -38,8 +42,10 @@ export default function Scene({ stats, quality, onLost, onWalking, onZones, skip
     >
       {ready && quality === 'auto' && <PerformanceMonitor bounds={() => [40, 58]} flipflops={1} onDecline={() => setHigh(false)} />}
       <ContextLoss onLost={onLost} />
-      <CameraRig view={p.view} reduced={p.reduced} wait={wait} skips={skips} onWalking={onWalking} />
-      <ZoneLayer {...p} high={high} debug={stats} onReady={done} onZones={report} />
+      {p.free
+        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} start={start} playback={p.playback} hooks={hooks} stats={stats} onWalker={onWalker} onMoved={onMoved} />
+        : <CameraRig view={p.view} reduced={p.reduced} wait={wait} skips={skips} onWalking={onWalking} />}
+      <ZoneLayer {...p} high={high} debug={stats} everything={p.free && ready} onReady={done} onZones={report} />
       {stats && <Stats high={high} />}
     </Canvas>
   )

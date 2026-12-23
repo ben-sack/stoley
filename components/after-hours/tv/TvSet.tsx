@@ -18,6 +18,8 @@ type Props = {
   reduced: boolean
   /** The visitor is at the television. */
   seen: boolean
+  /** The dials answer to clicks. */
+  usable: boolean
 }
 const controls: Control[] = ['power', 'channel', 'volume']
 
@@ -25,7 +27,7 @@ const controls: Control[] = ['power', 'channel', 'volume']
  * Front is +Z. The screen owns the full UV square and sits just above the dark glass.
  * The knob origins are at the face centres. Their local +Z is the rotation axis.
  */
-export function TvSet({ tv, position, screen, knobs, children, reduced, seen }: Props) {
+export function TvSet({ tv, position, screen, knobs, children, reduced, seen, usable }: Props) {
   const { power, channel, volume } = knobs
   useSeen(tv, seen)
   useLayoutEffect(() => {
@@ -62,7 +64,7 @@ export function TvSet({ tv, position, screen, knobs, children, reduced, seen }: 
   useFrame((_, dt) => tv.advance(dt))
 
   const pick = (key: Control, e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 8) return
+    if (e.delta > 8 || !usable) return
     e.stopPropagation()
     // Use the parent's X axis so the sides don't swap as the dial rotates.
     const node = knobs[key]

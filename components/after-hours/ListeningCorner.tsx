@@ -19,7 +19,7 @@ export default function ListeningCorner(p: ZoneViewProps) {
       <Turntable {...p} />
       <Meters {...p} />
       <Candle {...p} />
-      {p.view === 'overview' && <Target position={[-0.5, 0.95, -1.75]} size={[2.9, 1.5, 0.5]} onPick={() => p.onView('cabinet')} />}
+      {p.view === 'overview' && !p.free && <Target position={[-0.5, 0.95, -1.75]} size={[2.9, 1.5, 0.5]} onPick={() => p.onView('cabinet')} />}
     </>
   )
 }

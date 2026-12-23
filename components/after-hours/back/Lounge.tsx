@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { TV_STAND } from '@/lib/after-hours/scene-manifest'
@@ -9,16 +9,19 @@ import { useTimelineSlot } from '../debug'
 import { TvSet } from '../tv/TvSet'
 
 /** The television corner. The set goes on playing when somebody walks away from it, like the record does. */
-export default function Lounge({ zone, view, reduced, tv }: ZoneViewProps) {
+export default function Lounge({ zone, view, free, reduced, tv }: ZoneViewProps) {
   const { screen, knobs } = useMemo(() => ({
     screen: zone.node('tv_screen') as THREE.Mesh,
     knobs: { power: zone.node(tv.names.power), channel: zone.node(tv.names.channel), volume: zone.node(tv.names.volume) },
   }), [zone, tv])
   useTimelineSlot(tv, view === 'lounge')
+  // walking about, the set is in sight from anywhere behind the brick wall
+  const [inside, setInside] = useState(false)
+  useFrame(({ camera }) => { if (free && camera.position.z < -1.6 !== inside) setInside(!inside) })
   return (
     <>
       <primitive object={zone.root} />
-      <TvSet tv={tv} position={[0, 0, 0]} screen={screen} knobs={knobs} reduced={reduced} seen={view === 'lounge'} />
+      <TvSet tv={tv} position={[0, 0, 0]} screen={screen} knobs={knobs} reduced={reduced} seen={view === 'lounge' || (free && inside)} usable={view === 'lounge'} />
       <Spill tv={tv} />
     </>
   )

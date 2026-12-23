@@ -6,7 +6,7 @@ import type { ZoneViewProps } from '@/lib/after-hours/zones/types'
 import { Target } from '../corner/Target'
 
 /** The back room with the table and its lamp. Coarse balls show from the corner until the zone with the real ones is there. */
-export default function BackRoom({ zone, view, loaded, onView }: ZoneViewProps) {
+export default function BackRoom({ zone, view, free, loaded, onView }: ZoneViewProps) {
   const real = loaded.has('pool')
   useLayoutEffect(() => {
     const far = zone.node('pool_balls_far')
@@ -17,7 +17,7 @@ export default function BackRoom({ zone, view, loaded, onView }: ZoneViewProps) 
   return (
     <>
       <primitive object={zone.root} />
-      {view === 'overview' && <Target name="to-pool" position={[POOL_TABLE[0], 1.45, POOL_TABLE[2]]} size={[1.4, 1.3, 2.4]} onPick={() => onView('pool')} />}
+      {view === 'overview' && !free && <Target name="to-pool" position={[POOL_TABLE[0], 1.45, POOL_TABLE[2]]} size={[1.4, 1.3, 2.4]} onPick={() => onView('pool')} />}
     </>
   )
 }

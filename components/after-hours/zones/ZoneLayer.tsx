@@ -22,10 +22,10 @@ class ZoneBoundary extends Component<{ onError: (e: Error) => void; children: Re
 }
 
 export type ZoneStatus = Partial<Record<ZoneId, ZoneState['status']>>
-type Props = Omit<ZoneViewProps, 'zone' | 'loaded'> & { debug: boolean; onReady: () => void; onZones: (s: ZoneStatus) => void }
+type Props = Omit<ZoneViewProps, 'zone' | 'loaded'> & { debug: boolean; /** Fetch the on-demand zones as well, once the first view is there. */ everything: boolean; onReady: () => void; onZones: (s: ZoneStatus) => void }
 
 /** Owns zone loading: asks for zones, draws the ones that are ready, and reports when the first view is complete. */
-export default function ZoneLayer({ debug, onReady, onZones, ...view }: Props) {
+export default function ZoneLayer({ debug, everything, onReady, onZones, ...view }: Props) {
   const gl = useThree((s) => s.gl)
   const [zones] = useState(() => new ZoneManager(gl, ZONES))
   const states = useSyncExternalStore(zones.subscribe, zones.get, zones.get)
@@ -34,11 +34,11 @@ export default function ZoneLayer({ debug, onReady, onZones, ...view }: Props) {
   // First-view zones are asked for once: a failed one that came back later would pop into sight.
   useEffect(() => { FIRST.forEach((id) => void zones.load(id)); return () => zones.disposeAll() }, [zones])
   useEffect(() => {
-    const ids = wanted(view.view)
+    const ids = everything ? IDS.filter((id) => !FIRST.includes(id)) : wanted(view.view)
     ids.forEach((id) => void zones.load(id))
     const t = setTimeout(() => ids.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }), STALL_MS)
     return () => clearTimeout(t)
-  }, [zones, view.view])
+  }, [zones, view.view, everything])
   useEffect(() => onZones(Object.fromEntries(Object.entries(states).map(([k, s]) => [k, s!.status]))), [states, onZones])
   const loaded = useMemo(() => new Set(IDS.filter((id) => states[id]?.status === 'ready')), [states])
   useEffect(() => {

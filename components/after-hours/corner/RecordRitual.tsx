@@ -51,15 +51,15 @@ function bindLabels(zone: ZoneViewProps['zone']) {
 
 // A real button outside the aria-hidden canvas, in the same tab order as
 // the other cabinet controls. Escape still belongs to camera navigation.
-function skipControl(root: HTMLElement, player: RitualPlayer) {
+function skipControl(root: HTMLElement, player: RitualPlayer, shortcut: boolean) {
   const skip = document.createElement('button')
   skip.type = 'button'
   skip.className = btn + ' absolute left-4 top-20 bg-black/70 font-mono sm:left-6'
   skip.textContent = 'Skip change'
-  skip.setAttribute('aria-keyshortcuts', 'S')
+  if (shortcut) skip.setAttribute('aria-keyshortcuts', 'S')
   skip.onclick = player.skip
   const key = (e: KeyboardEvent) => {
-    if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') player.skip()
+    if (shortcut && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') player.skip()
   }
   const update = () => {
     const hidden = player.get().status === 'idle'
@@ -72,7 +72,7 @@ function skipControl(root: HTMLElement, player: RitualPlayer) {
   return () => { off(); skip.remove(); window.removeEventListener('keydown', key) }
 }
 
-export default function RecordRitual({ zone, state, playback, sound, view, reduced, onSelect }: ZoneViewProps) {
+export default function RecordRitual({ zone, state, playback, sound, view, free, reduced, onSelect }: ZoneViewProps) {
   const canvas = useThree((s) => s.gl.domElement)
   const { player, platter, spindle, targets } = useMemo(() => {
     const platter = zone.node('tt_platter')
@@ -86,7 +86,7 @@ export default function RecordRitual({ zone, state, playback, sound, view, reduc
     const debug = window as Window & { __afterHoursTimeline?: RitualPlayer }
     if (query.has('stats')) debug.__afterHoursTimeline = player
     const root = canvas.closest<HTMLElement>('[data-ready]')
-    const remove = root && !query.has('bare') ? skipControl(root, player) : null
+    const remove = root && !query.has('bare') ? skipControl(root, player, !free) : null // walking about, S is a step back
     const unbind = bindLabels(zone)
     SLEEVE_IDS.forEach((id) => { zone.node('cover_' + id).castShadow = false })
     let previous: ReturnType<typeof player.get>['frame']['nodes'] = {}
@@ -112,7 +112,7 @@ export default function RecordRitual({ zone, state, playback, sound, view, reduc
       unbind()
       if (debug.__afterHoursTimeline === player) delete debug.__afterHoursTimeline
     }
-  }, [canvas, player, zone, targets, sound])
+  }, [canvas, player, zone, targets, sound, free])
 
   useLayoutEffect(() => {
     player.setReduced(reduced)

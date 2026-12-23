@@ -81,6 +81,8 @@ export interface ZoneViewProps {
   playback: Playback
   reduced: boolean
   high: boolean
+  /** ?move=free: the eyes can be anywhere, and `view` is 'overview' while nothing is in use. */
+  free: boolean
   /** Zones that are drawn in this same render. */
   loaded: ReadonlySet<ZoneId>
   sound: SoundOwner

@@ -5,7 +5,7 @@
 
 Metres, plan axes as in Blender: x to the right, y away from the arrival camera. Runtime z is -y.
 No GPU. Boxes and prisms only: this tests space and sightlines, not looks."""
-import json, math, os, sys
+import json, math, os, re, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +38,44 @@ CORNER = [
     solid('posters', rect(4.45, .55, 4.5, 2.05), 2.0, 'later', 'posters', z0=1.0, at=(4.30, 1.3, 90)),
 ]
 RUG = (.05, .12, 2.68, 1.94, -3)
+
+# What stands in the room today, for walking about freely: option A and the corner without the pieces that are not modelled yet, and with the
+# pieces that were modelled to other sizes. Written to lib/after-hours/free/room.json, which is the only map the site walks on.
+MISSING = ('dj_booth', 'posters', 'sofa', 'story_table', 'stool_0', 'stool_1', 'stool_2')
+TV_AT, TV_W, STAND = (-2.088, 2.535), .672, (1.16, .58, .42)            # PLACE in scene/zones.py; tv.py
+def as_built(option):
+    s = [x for x in CORNER + option['solids'] if x['id'] not in MISSING + ('tv', 'tv_stand', 'counter')]
+    x, y = TV_AT
+    return s + [
+        solid('low_table', disc(-.36, -.10, .35), .48, 'built'),        # scene/modules/foreground.py, up to the candle
+        solid('tv_stand', rect(x - STAND[0] / 2, y - STAND[1] / 2, x + STAND[0] / 2, y + STAND[1] / 2), STAND[2], 'lounge'),
+        solid('tv', rect(x - TV_W / 2, 2.25, x + TV_W / 2, 2.66), .88, 'lounge', z0=STAND[2]),
+        solid('counter', rect(-3.2, 7.06, -.70, 7.65), 1.07, 'bar'),    # scene/modules/bar.py
+        # The site has no floor and no wall here: the bake uses them, but nothing exports them, because no fixed view showed them
+        solid('unfinished_front', rect(-2.4, -4.0, 4.5, -3.10), H, 'wall')]
+# Where the television corner could first be seen from. Closed until it has loaded. free.test.ts checks that it hides all of it
+GATE = rect(1.32, 1.80, 4.5, 1.90)
+# What can be used, as boxes to point at. `own` are the solids that are part of the thing, so they do not hide it
+THINGS = {
+    'records': dict(own=('cabinet', 'back_wall'), boxes=[(rect(-1.40, 1.90, .40, 2.0), 1.18, 1.56), (rect(-1.35, 1.47, .35, 1.95), .10, .72)]),   # the ledge with its sleeves; the console
+    'turntable': dict(own=('cabinet', 'back_wall'), boxes=[(rect(-.80, 1.50, -.32, 1.89), .72, .92)]),
+    'pool': dict(own=('pool_table', 'pool_lamp'), boxes=[(rect(1.69, 4.605, 3.06, 6.965), 0., .84), (rect(2.19, 5.03, 2.56, 6.54), 1.80, 2.12)]),
+    'tv': dict(own=('tv', 'tv_stand'), boxes=[(rect(x0 := TV_AT[0] - STAND[0] / 2, 2.245, x0 + STAND[0], 2.825), 0., STAND[2]), (rect(TV_AT[0] - TV_W / 2, 2.25, TV_AT[0] + TV_W / 2, 2.67), STAND[2], .88)]),
+}
+def posters():
+    """Places from scene/modules/posters.py, sizes from its atlas; both stay the only source."""
+    src = open(HERE + '/../../../art/after-hours/scene/modules/posters.py').read()
+    size = json.load(open(os.path.expanduser(os.environ.get('AH_ASSETS') or '~/Projects/stoley-assets') + '/tex/posters/atlas.json'))
+    moulding = float(re.search(r'^MOULDING.*?= ([.\d]+)', src, re.M).group(1)); out = []
+    for n, wall, along, z, how in re.findall(r"'(\w+)':\s*\('(far|right)', ([\d.]+), ([\d.]+), [-\d.]+, dict\((.*)\)\),", src):
+        w, h = size[n]['size']; edge = 2 * (moulding + float((re.search(r'mat=([.\d]+)', how) or [0, 0])[1])) if 'frame' in how else 0
+        out.append(dict(id=n, wall=wall, along=float(along), z=float(z), size=[round(w + edge, 4), round(h + edge, 4)]))
+    return out
+def write_room():
+    num = lambda p: [[round(float(a), 4) for a in q] for q in p]
+    room = dict(solids=[dict(id=s['id'], poly=num(s['poly']), z0=s['z0'], z1=s['z1']) for s in as_built(OPTIONS['a'])], gate=num(GATE), walls=dict(far=8.9, right=4.5),
+                things={k: dict(own=v['own'], boxes=[dict(poly=num(p), z0=a, z1=b) for p, a, b in v['boxes']]) for k, v in THINGS.items()}, posters=posters())
+    json.dump(room, open(HERE + '/../../../lib/after-hours/free/room.json', 'w'), separators=(',', ':'))
 
 def pool(cx, cy, along):
     f = (lambda s: s) if along == 'x' else (lambda s: s[::-1])
@@ -270,5 +308,6 @@ if __name__ == '__main__':
         md += ['', 'How much of it can be seen from the listening corner:', '', '| From | Pool table top | TV screen |', '|---|---|---|'] + [f'| {n} | {100 * v["pool table top"]:.0f}% | {100 * v["TV screen"]:.0f}% |' for n, v in sight.items()] + ['']
     open(HERE + '/checks.md', 'w').write('\n'.join(md))
     json.dump({k: dict(name=o['name'], solids=o['solids'], areas=o['areas'], screen=o['screen'], play=o['pool']['play'], cams={n: dict(pos=(*c['path'][-1], c['z']), target=c['target'], fov=c['fov']) for n, c in o['cams'].items()}) for k, o in OPTIONS.items()}, open(HERE + '/layout.json', 'w'), indent=1)
+    write_room()
     print('\n'.join(md)); print('FAILED:' if any(fails.values()) else 'all checks pass', {k: v for k, v in fails.items() if v} or '')
     sys.exit(any(map(bool, fails.values())))

@@ -40,6 +40,16 @@ async function screen(p) {
 }
 const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
 
+// ---- ?move=free
+const free = async (p, q = '') => { await p.goto(lab + '?move=free&stats=1' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 30000 }) }
+const pose = (p) => p.evaluate(() => window.__afterHoursFree.pose(true))
+const place = (p, ...a) => p.evaluate((a) => window.__afterHoursFree.place(...a), a).then(() => p.waitForTimeout(120))
+const spot = (p, at) => p.evaluate((a) => window.__afterHoursSpot(a), at)
+const inMode = (p, m, t = 15000) => p.waitForSelector(`[data-mode=${m}]`, { timeout: t })
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const wheel = async (p, steps, gap = 16) => { for (const d of steps) { await p.mouse.wheel(0, d); await p.waitForTimeout(gap) } }
+const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i / 18)) + 1) // a trackpad flick and its long tail
+
 {
   test('homepage opens with 13 covers, does not load 3D files', async (p) => {
     const urls = []; p.on('request', (r) => urls.push(r.url()))
@@ -185,6 +195,61 @@ const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
   test('clip whose file is missing: poster and a word about it, in both views', async (p) => {
     await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await standIn(p, true); await btn(p, 'Power').click(); await btn(p, 'Previous channel').click(); await p.getByText('Stand-in · Unavailable').waitFor({ timeout: 8000 }); await p.waitForTimeout(1500)
     const still = await screen(p); must(isRed(still), `no poster on the screen: ${still}`); must((await btn(p, 'Play TV').count()) === 0, 'Play offered'); await btn(p, 'Simple view').click(); await p.getByText('Stand-in').scrollIntoViewIfNeeded(); await p.getByText('Stand-in · Unavailable').waitFor({ timeout: 8000 }); return 'the 404 is deliberate'
+  })
+  test('free: drag looks, keys walk and turn, a click on the floor walks there', async (p) => {
+    await free(p); const a = await pose(p)
+    await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(650, 320, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400); const b = await pose(p); must(b.yaw > a.yaw + 0.1 && b.pitch > a.pitch && apart(a, b) < 0.01, 'dragging to the right did not turn the view with it')
+    await p.keyboard.down('KeyW'); await p.waitForTimeout(900); await p.keyboard.up('KeyW'); await p.waitForTimeout(500); const c = await pose(p); must(apart(b, c) > 0.6 && apart(b, c) < 1.9, `walked ${apart(b, c)} m`); await p.waitForTimeout(300); must(apart(c, await pose(p)) < 0.02, 'did not stop')
+    await p.keyboard.down('ArrowRight'); await p.waitForTimeout(500); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(400); must((await pose(p)).yaw < c.yaw - 0.4, 'arrow right did not turn')
+    await place(p, 2.3, 1.5, 0, -0.7); const [x, y] = await spot(p, [2.2, 0]); await p.mouse.click(x, y); await p.waitForTimeout(300); must((await p.locator('[data-mode=travel]').count()) === 1, 'the click did nothing'); await inMode(p, 'free'); must(apart(await pose(p), { x: 2.2, z: 0 }) < 0.12, `ended at ${JSON.stringify(await pose(p))}`)
+  })
+  test('free: records, turntable, pool, television and a poster: walk up, use, and be back where you were', async (p) => {
+    await free(p)
+    const each = [['records', [-0.4, 1.0, 0, -0.1], 'cabinet', async () => { await p.getByRole('button', { name: /^Annie/ }).click(); await status(p, 'unavailable') }], ['turntable', [-0.6, 1.0, 0, -0.2], 'deck', null],
+      ['pool', [2.3, -2.4, 0, -0.2], 'pool', async () => { await btn(p, 'Shoot').click(); await p.getByText('Shot in play').waitFor() }], ['tv', [-1.2, -4.9, 2.9, -0.2], 'lounge', async () => { await btn(p, 'Power').click(); await p.getByText(/CH 01/).waitFor() }], ['poster-pinnacle', [3.7, -6.9, 0, -0.1], 'overview', async () => must((await p.locator('[data-poster=pinnacle]').count()) === 1, 'hook not told')]]
+    for (const [id, at, view, use] of each) {
+      await place(p, ...at); const home = await pose(p), [x, y] = await spot(p, id); await p.mouse.click(x, y); await inMode(p, 'focus'); must((await p.locator(`[data-thing=${id}][data-view=${view}]`).count()) === 1, `${id}: wrong thing`)
+      if (use) await use(); await p.keyboard.press('Escape'); await inMode(p, 'free'); const back = await pose(p); must(apart(home, back) < 0.01 && Math.abs(home.yaw - back.yaw) < 0.01, `${id}: back at ${JSON.stringify(back)}, was ${JSON.stringify(home)}`)
+    }
+  })
+  test('free: keyboard alone: come near, hear the label, Enter, step back; no trap, and sliders keep their keys', async (p) => {
+    await free(p); await place(p, -2.08, -4.6, 3.0, -0.3); await p.waitForTimeout(300); const cue = p.locator('[data-cue]'); must(/Television/.test(await cue.getAttribute('aria-label') ?? ''), 'no label')
+    await p.keyboard.press('Enter'); await inMode(p, 'focus'); await btn(p, 'Power').focus(); await p.keyboard.press('Enter'); await p.getByText(/CH 01/).waitFor(); must((await p.locator('[data-mode=focus]').count()) === 1, 'Enter on a button did something else')
+    await p.keyboard.press('KeyS'); await inMode(p, 'free'); await btn(p, 'Pool table').click(); await inMode(p, 'focus'); const power = p.getByRole('slider', { name: /^Power/ }), v = +(await power.inputValue()); await power.focus(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('KeyS')
+    must(+(await power.inputValue()) === v - 1 && (await p.locator('[data-mode=focus]').count()) === 1, 'the slider lost its keys'); const seen = new Set(); for (let i = 0; i < 14; i++) { await p.keyboard.press('Tab'); seen.add(await p.evaluate(() => document.activeElement?.textContent ?? '')) } must(seen.size > 6 && seen.has('Back') && seen.has('Shoot'), `Tab reaches only ${[...seen]}`)
+  })
+  test('free: the buttons are quick travel; leaving steps back; skip works', async (p) => {
+    await free(p); await btn(p, 'Television').click(); await btn(p, 'Skip walk').click(); await inMode(p, 'focus', 1500); const a = await pose(p); await btn(p, 'Back').click(); await inMode(p, 'free'); const b = await pose(p); must(apart(a, b) > 0.3 && apart(a, b) < 1.1 && b.eye > 1.5, JSON.stringify(b))
+    await btn(p, 'Go to the records').click(); await inMode(p, 'focus', 20000); await btn(p, 'Turntable').click(); await p.waitForSelector('[data-view=deck]')
+  })
+  test('free: scrolling back a little settles again, further lets go, and the momentum walks nobody', async (p) => {
+    await free(p); await place(p, 1.3, -7.0, 0, -0.05); const home = await pose(p), [x, y] = await spot(p, 'poster-london'); await p.mouse.click(x, y); await inMode(p, 'focus'); await p.waitForTimeout(400); const at = await pose(p)
+    await wheel(p, [100]); await p.waitForTimeout(120); must(apart(at, await pose(p)) > 0.03, 'did not follow'); await p.waitForTimeout(1500); must(apart(at, await pose(p)) < 0.01 && (await p.locator('[data-mode=focus]').count()) === 1, 'did not settle')
+    await wheel(p, flick); await inMode(p, 'free'); must(apart(home, await pose(p)) < 0.02, `flick ended at ${JSON.stringify(await pose(p))}`)
+    await p.waitForTimeout(500); await wheel(p, Array(12).fill(-100), 60); await p.waitForTimeout(800); const near = await pose(p); must(near.z < home.z - 0.5 && (await p.locator('[data-mode=free]').count()) === 1, 'scrolling did not walk, or grabbed the poster')
+    must(await p.evaluate(() => scrollY === 0 && (visualViewport?.scale ?? 1) === 1), 'the page moved')
+  })
+  test('free: over a panel, list or slider the wheel leaves the room alone', async (p) => {
+    await free(p, '&view=pool'); await inMode(p, 'focus'); const at = await pose(p)
+    for (const l of [p.getByRole('slider', { name: /^Power/ }), p.getByText('Tap the table to aim')]) { await l.hover(); await wheel(p, Array(8).fill(100)); await p.waitForTimeout(150) } must(apart(at, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the room moved')
+    await btn(p, 'Go to the records').click(); await p.waitForSelector('[data-view=cabinet]', { timeout: 20000 }); const b = await pose(p); await p.getByRole('button', { name: /^Annie/ }).hover(); await wheel(p, Array(8).fill(100)); must(apart(b, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the list moved the room')
+  })
+  test('free: touch: drag looks, a tap walks, a tap uses, a pinch lets go', async (p) => {
+    await free(p); const cdp = await p.context().newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: Math.round(x), y: Math.round(y), id })) })
+    const a = await pose(p); await touch('touchStart', [[200, 300]]); for (let i = 1; i < 9; i++) await touch('touchMove', [[200 - i * 12, 300]]); await touch('touchEnd', []); await p.waitForTimeout(400); must((await pose(p)).yaw < a.yaw - 0.05, 'did not turn')
+    await place(p, 2.3, 1.5, 0, -0.4); await p.touchscreen.tap(...(await spot(p, [2.3, 0.1]))); await p.waitForSelector('[data-mode=travel]'); await inMode(p, 'free'); must((await pose(p)).z < 0.4, 'the tap did not walk')
+    await place(p, 3.7, -6.9, 0, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-pinnacle'))); await inMode(p, 'focus'); await p.waitForTimeout(300)
+    await touch('touchStart', [[80, 420], [310, 420]]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [[80 + i * 10, 420], [310 - i * 10, 420]]); await p.waitForTimeout(16) } await touch('touchEnd', []); await inMode(p, 'free'); must(await p.evaluate(() => (visualViewport?.scale ?? 1) === 1), 'the page zoomed')
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  test('free: reduced motion: cuts, and a direct step out', async (p) => {
+    await free(p); await btn(p, 'Pool table').click(); await inMode(p, 'focus', 600); await p.mouse.move(500, 250); const at = await pose(p); await wheel(p, [100]); await p.waitForTimeout(150); must(apart(at, await pose(p)) < 0.001, 'eased with reduced motion'); await wheel(p, [100, 100]); await inMode(p, 'free', 600)
+    await place(p, 2.3, 1.5, 0, -0.7); await p.mouse.click(...(await spot(p, [2.2, 0]))); await p.waitForTimeout(150); must(apart(await pose(p), { x: 2.2, z: 0 }) < 0.12, 'did not cut')
+  }, { reducedMotion: 'reduce' })
+  test('free: the back room loads before it can be seen; without the switch nothing is different', async (p) => {
+    let arrive; const held = new Promise((f) => { arrive = f }), urls = []; p.on('request', (r) => urls.push(r.url())); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })
+    await p.goto(lab + '?move=free&stats=1'); await ready(p); await btn(p, 'Television').click(); await p.getByText('Opening the back room').waitFor({ timeout: 15000 }); await p.waitForTimeout(4000); const at = await pose(p); must(at.z > -1.9, `went in: ${at.z}`)
+    arrive(); await inMode(p, 'focus', 25000); must((await pose(p)).z < -4, 'did not go on')
+    await p.goto(lab + '?stats=1'); await ready(p); must(await p.evaluate(() => !window.__afterHoursFree && !document.querySelector('[data-cue]') && !document.querySelector('[data-mode]')), 'free walking without the switch')
   })
 }
 // four rooms at a time: more and Chrome starts to drop graphics contexts
