@@ -247,7 +247,7 @@ effects ───────── effects gain (own mute) ──────�
 
 **Clips on the television.** Fields in `channels.ts`: `src`, `title`, `clearance`, and optionally `poster` (local JPG) and `silent: true`.
 - A clip with sound follows the rules above and starts only with Play.
-- A silent clip never calls `sound.tv`, so the record plays on and the programme does not change. It loads when it is chosen and somebody is looking, starts once by itself, muted and looping, and rests while the set is off, the tab is hidden or the visitor is elsewhere. The controls say Silent instead of offering volume.
+- A silent clip never calls `sound.tv`, so the record plays on and the programme does not change. It loads when it is chosen and somebody is looking, starts once by itself, muted and looping, and rests while the set is off, the tab is hidden or the visitor is elsewhere. The controls say Silent instead of offering volume, and offer Play only when the clip is paused or could not start by itself, never while it loads.
 - The poster is on the screen until the first frame, if the file fails, if the browser refuses to start the clip, and with reduced motion until Play is pressed. A missing file shows as Unavailable.
 - Real clips carry no placeholder label. With `?stats=1`, `window.__afterHoursStations` lets a test add a stand-in.
 

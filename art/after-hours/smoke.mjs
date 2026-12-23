@@ -146,6 +146,11 @@ const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
     await btn(p, 'Pause music').waitFor(); await btn(p, 'Pool table').click(); await btn(p, 'Skip walk').click(); await btn(p, 'Television').click(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 })
     await btn(p, 'Simple view').click(); await p.getByText('Stand-in · Silent').scrollIntoViewIfNeeded(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); must((await sounding(p)) === 1, 'the record stopped in the simple view')
   })
+  test('real clip: no Play button while it loads, then it runs', async (p) => {
+    let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/video/*.mp4', async (r) => { await held; await r.continue() })
+    await p.goto(lab + '?view=lounge'); await ready(p); await btn(p, 'Power').click(); await btn(p, 'Next channel').click(); await btn(p, 'Next channel').click(); await p.getByText('CH 03 · ClubView Records, Wurstkuche Venice · Silent').waitFor()
+    await p.waitForTimeout(1200); must((await btn(p, 'Play TV').count()) === 0 && (await btn(p, 'Pause TV').count()) === 0, 'a button while loading'); arrive(); await btn(p, 'Pause TV').waitFor({ timeout: 10000 }); await btn(p, 'Pause TV').click(); await btn(p, 'Play TV').waitFor()
+  })
   test('silent clip with reduced motion: poster until Play', async (p) => {
     await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await standIn(p); await btn(p, 'Power').click(); await btn(p, 'Previous channel').click(); await btn(p, 'Play TV').waitFor(); await p.waitForTimeout(700)
     const still = await screen(p); must(isRed(still), `no poster on the screen: ${still}`); await btn(p, 'Play TV').click(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); await p.waitForTimeout(700); const moving = await screen(p); must(isGreen(moving), `Play did not start it: ${moving}`)

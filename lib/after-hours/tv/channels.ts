@@ -7,7 +7,7 @@ export interface ApprovedClip {
   silent?: true
 }
 
-// Source numbers distinguish the two identically named ClubView files.
+// The two ClubView clips share a name on purpose (Ben, 2026-12-23): the channel number tells them apart, and the file names keep the source numbers.
 function liveCut(title: string, file: string): ApprovedClip {
   return {
     title,
@@ -20,8 +20,8 @@ function liveCut(title: string, file: string): ApprovedClip {
 
 // One entry per cleared local file. Check the complete loop for flashing before adding it.
 export const approvedClips: readonly ApprovedClip[] = [
-  liveCut('9. ClubView Records - Wurstkuche Venice', 'wurstkuche-09'),
-  liveCut('10. ClubView Records - Wurstkuche Venice', 'wurstkuche-10'),
+  liveCut('ClubView Records, Wurstkuche Venice', 'wurstkuche-09'),
+  liveCut('ClubView Records, Wurstkuche Venice', 'wurstkuche-10'),
   liveCut('The Pinnacle, Nashville - FISHER Tour', 'pinnacle-nashville'),
   liveCut('DayTrip @ 626 Night Market, Long Beach', 'daytrip-long-beach'),
 ]

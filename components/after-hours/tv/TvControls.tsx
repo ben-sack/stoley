@@ -13,6 +13,8 @@ export function TvControls({ tv, simple = false, reduced = false }: { tv: Televi
   const clip = useSyncExternalStore(tv.subscribe, tv.clip, tv.clip)
   const station = tv.stations[channel]
   const silent = station.kind === 'clip' && !!station.silent
+  // A silent clip starts by itself, so Play is only for one that is paused or was not allowed to start.
+  const button = !silent || clip === 'playing' || clip === 'paused' || clip === 'waiting'
   const playing = silent ? clip === 'playing' : sound.programme === 'tv' && (sound.status === 'playing' || sound.status === 'loading')
   const outlet = useRef<HTMLDivElement>(null)
   // Without the room, this page is the television. In the room TvSet is.
@@ -76,7 +78,7 @@ export function TvControls({ tv, simple = false, reduced = false }: { tv: Televi
             onChange={e => tv.volume(e.currentTarget.valueAsNumber / 100)} />
           <output>{Math.round(volume * 100)}%</output>
         </label>}
-        {power && station.kind === 'clip' && clip !== 'unavailable' &&
+        {power && station.kind === 'clip' && button &&
           <button type="button" onClick={() => playing ? tv.pauseClip() : void tv.playClip()}>
             {playing ? 'Pause TV' : 'Play TV'}
           </button>}
