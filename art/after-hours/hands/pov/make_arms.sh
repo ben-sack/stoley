@@ -8,4 +8,5 @@ export OPENBLAS_NUM_THREADS=2 VECLIB_MAXIMUM_THREADS=2 PATH=$HOME/.nvm/versions/
 $V $F/order.py "$W" out; node $F/order.mjs "$W"; $V $F/order.py "$W" in
 for h in left right; do $V $F/fit_hold.py "$W" $h seed; ($V $F/fit_hold.py "$W" $h polish && $V $F/corrective.py "$W" $h) > "$W/$h.txt" & done; wait
 grep -hE '^(left|right)' "$W/left.txt" "$W/right.txt"
+cp $F/grips-steps.json "$W/grips.json"          # tonearm and sleeve, solved by fit_grip.py
 $V $F/pack_data.py "$W"; node $F/pack.mjs "$W" "$2"
