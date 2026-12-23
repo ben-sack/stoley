@@ -42,7 +42,7 @@ def table():
 CLOTHS = np.array((.060, .105, .080)), np.array((.25, .125, .048))
 W, D = .200, .272                                      # upper book, also the area its cover texture spans
 def cover_texture():
-    """The upper book's cover (left 8/9) and plain cloth for the lower one (right 1/9). Pairs of quarter circles, turned at random cell by cell,
+    """The upper book's cover (left 8/10), plain cloth for the lower one (1/10) and page edges (1/10). Pairs of quarter circles, turned at random cell by cell,
     join up into one wandering line."""
     n = 352; w = 256; y, x = (np.mgrid[0:n, 0:w] + .5) / n * D; x *= W / (w / n * D); g = .038; nx, ny = 4, 6
     u, v = (x - W / 2) / g + nx / 2, (y - D / 2) / g + ny / 2; inside = (u > 0) & (u < nx) & (v > 0) & (v < ny)
@@ -52,7 +52,8 @@ def cover_texture():
     gold = np.maximum(line(abs(d - .36) * g, .0009), line(abs(d - .64) * g, .0009)) * inside
     frame = np.maximum(abs(x - W / 2) - nx * g / 2, abs(y - D / 2) - ny * g / 2); gold = np.maximum(gold, line(abs(frame - .006), .0008))[..., None]
     r = np.random.default_rng(3); weave = lambda k, a: (1 + a * (r.normal(0, 1, (n, k)) * .5 + r.normal(0, 1, (n, 1)) * .3 + r.normal(0, 1, (1, k)) * .3))[..., None]
-    return paint('low_books', np.hstack([(CLOTHS[0] * (1 - gold) + np.array((.50, .32, .12)) * gold) * weave(w, .16), CLOTHS[1] * weave(32, .07)]))
+    leaves = np.array((.34, .235, .130)) * (1 + .20 * np.clip(r.normal(0, 1, (n, 1)), -2, 2) + .03 * r.normal(0, 1, (n, 32)))[..., None]
+    return paint('low_books', np.hstack([(CLOTHS[0] * (1 - gold) + np.array((.50, .32, .12)) * gold) * weave(w, .16), CLOTHS[1] * weave(32, .07), leaves]))
 
 def book(name, w, d, t, loc, rz, m, upper):
     """Cloth case with a rounded spine on the left, hinge grooves and boards that overhang the pages."""
@@ -62,15 +63,17 @@ def book(name, w, d, t, loc, rz, m, upper):
     out = [(x1, t - .0006), *half, *spine, *[(x, t - z) for x, z in half[::-1]], (x1, .0006), (x1, b), (x0 + .006, b), (x0 + .006, t - b), (x1, t - b)]
     bm = bmesh.new(); lay = bm.loops.layers.uv.new('UVMap'); A, B = ([bm.verts.new((x, y, z)) for x, z in out] for y in (-d / 2, d / 2))
     for i in range(len(out)): j = (i + 1) % len(out); bm.faces.new((A[i], A[j], B[j], B[i]))
-    bm.faces.new(A); bm.faces.new(B[::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); k = 8 / 9
+    bm.faces.new(A); bm.faces.new(B[::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); k = .8
     for f in bm.faces:
         for l in f.loops:
             x, y, z = l.vert.co
             if upper: l[lay].uv = ((x / W + .5) * k, y / D + .5) if f.normal.z > .5 else (.012 + z * .3, y / D * .9 + .5)     # sides use the plain margin
-            else: l[lay].uv = (k + (.1 + .8 * abs((x + z) * 9 % 2 - 1)) / 9, y / D * .9 + .5)
+            else: l[lay].uv = (k + (.1 + .8 * abs((x + z) * 9 % 2 - 1)) / 10, y / D * .9 + .5)
     finish(bm, name, m, loc, None, None, 'z', 40, rot=(0, 0, rz))
     c, s = math.cos(rz), math.sin(rz); p = .0005                    # pages: 3 mm short of the boards on three sides
-    box(name + '_pages', (w - .009, d - .006, t - 2 * b), (loc[0] + p * c, loc[1] + p * s, loc[2] + t / 2), PAPER, 0, rot=(0, 0, rz), scale=None)
+    pages = box(name + '_pages', (w - .009, d - .006, t - 2 * b), (loc[0] + p * c, loc[1] + p * s, loc[2] + t / 2), m, 0, rot=(0, 0, rz))
+    uv = pages.data.uv_layers['UVMap'].data                         # about 110 leaves to a book, lying flat
+    for l in pages.data.loops: q = pages.data.vertices[l.vertex_index].co; uv[l.index].uv = (.95 + (q.x + q.y) * .15, .5 + q.z * 13)
 
 def books():
     m = mat('low_books', col=cover_texture(), rough=.78)
@@ -83,13 +86,13 @@ def candle_texture():
     """Emission in five strips, over V: outside of the glass, inside, wax (from the middle out), flame, unlit. Full scale is GLOW."""
     v = (np.arange(128) + .5) / 128; z = v * HIGH; ramp = lambda x, h: x[:, None] * np.clip(x, 0, 1)[:, None] ** np.array(h)
     body = np.where(z < WAX, np.exp((z - WAX) / .021), np.exp((WAX - z) / .020) * .62)      # lit wax seen through the glass, clear glass above it
-    out = ramp(body * np.clip(z / .006, .25, 1), (0, .30, .8)) * np.array((1, .40, .085)) * .125
-    rim = np.exp(-((z - HIGH) / .0016) ** 2)[:, None] * np.array((1, .52, .16)) * .10
-    ins = np.exp(-np.abs(z - FOOT - .010) / .013)[:, None] * np.array((1, .40, .09)) * .085
-    wax = ramp(.22 + .78 * np.exp(-(v / .42) ** 2), (0, .2, .5)) * np.array((1, .55, .19)) * .19
+    out = ramp(body * np.clip(z / .006, .25, 1), (0, .30, .8)) * np.array((1, .32, .045)) * .120
+    rim = np.exp(-((z - HIGH) / .0016) ** 2)[:, None] * np.array((1, .44, .10)) * .13
+    ins = np.exp(-np.abs(z - FOOT - .010) / .013)[:, None] * np.array((1, .36, .06)) * .12
+    wax = ramp(.22 + .78 * np.exp(-(v / .42) ** 2), (0, .2, .5)) * np.array((1, .47, .12)) * .26
     fl = np.stack([np.interp(v, *zip(*c)) for c in ([(0, .05), (.12, .28), (.35, .95), (.7, 1), (1, .45)], [(0, .06), (.12, .14), (.35, .62), (.7, .62), (1, .16)], [(0, .16), (.12, .07), (.35, .22), (.7, .22), (1, .02)])], 1)
     return paint('candle', np.repeat(np.stack([out + rim, ins + rim, wax, fl, fl * 0], 1), 16, axis=1))
-GLOW = 9
+GLOW = 5
 
 def strip(ob, pick):
     """Point every face at one strip of the candle texture; pick(centre, normal) gives the strip and the function for V."""
@@ -101,7 +104,7 @@ def strip(ob, pick):
 def candle(x, y):
     r = empty('candle', (x, y, TOP)); m = mat('candle', color=(.085, .030, .010), rough=.10, emit=(1, 1, 1), emit_tex=candle_texture(), emit_strength=GLOW)
     height = lambda c: c.z / HIGH; far = lambda c: math.hypot(c.x, c.y) / .0365
-    glass = lathe('candle_glass', [(0, 0), (.0355, 0), (.0375, .0022), (.0385, HIGH - .0012), (.0378, HIGH), (.0370, HIGH - .0010), (.0365, WAX + .0014), (.0340, WAX), (.0200, WAX - .0008), (0, WAX - .0008)], (0, 0, 0), m, 40, parent=r, smooth=50)
+    glass = lathe('candle_glass', [(.0370, -.0006), (.0385, HIGH - .0012), (.0378, HIGH), (.0370, HIGH - .0010), (.0365, WAX + .0014), (.0340, WAX), (.0200, WAX - .0008), (0, WAX - .0008)], (0, 0, 0), m, 40, parent=r, smooth=50)
     strip(glass, lambda c, n: (2, far) if n.z > .5 and c.z < HIGH - .01 else (0, height) if n.x * c.x + n.y * c.y > 0 or c.z < .01 else (1, height))
     strip(lathe('candle_wick', [(.0009, WAX - .001), (.0008, FOOT + .003), (0, FOOT + .0035)], (0, 0, 0), m, 6, parent=r), lambda c, n: (4, height))
     f = empty('candle_flame', (0, 0, FOOT), parent=r)
