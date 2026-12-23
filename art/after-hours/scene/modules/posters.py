@@ -2,7 +2,8 @@
 The pictures, their sizes and their places in the atlas come from make_posters.py (AH_ASSETS/tex/posters/atlas.png and atlas.json).
 
 The pool camera sees the far wall only between z 0.36, above the table's end rail, and z 1.62, the underside of the bottle shelf. So this wall
-hangs lower than eye level. The right wall is inside the cue space: nothing there may stand out more than STAND_OFF_RIGHT."""
+hangs lower than eye level.
+On a phone the table's lamp covers x 1.95 to 2.85 above z 1.08, so only the street photograph hangs there. The right wall is inside the cue space: nothing there may stand out more than STAND_OFF_RIGHT."""
 import json
 from ..kit import *
 from ..materials import *
@@ -13,18 +14,19 @@ PREVIEW = dict(angle=(-12, 6))
 RIGHT = 4.5                                          # inside face of the right wall
 STAND_OFF_RIGHT = .008
 A = C + 'tex/posters/'
+PICTURE_LIGHT = False                                # proposal: a baked lamp over the dark left end. Not a real-time light. See picture_light()
 
 # name: wall, middle along the wall (x, or y on the right wall), middle z, tilt in degrees, how it hangs
 HANG = {
-    'milton':   ('far', .36, .800, -.6, dict(frame='oak', mat=.030)),
+    'milton':   ('far', .37, .755, -.6, dict(frame='oak', mat=.030)),
     'london':   ('far', 1.01, 1.080, .5, dict(tape=('tl', 'tr', 'br'), lift={'bl': (.016, .16)})),
     'brooklyn': ('far', 1.60, 1.045, -1.1, dict(tape=('tl', 'tr'), lift={'bl': (.012, .13), 'br': (.018, .17)}, torn='bl')),
-    'sound':    ('far', 2.36, 1.190, .3, dict(lift={'tl': (.013, .11), 'br': (.010, .09)}, torn='tr')),
-    'street':   ('far', 2.24, .600, .4, dict(frame='black', mat=.040)),
+    'sound':    ('far', 2.34, .745, .3, dict(lift={'tl': (.013, .11), 'br': (.010, .09)}, torn='tr')),
+    'street':   ('far', 2.50, 1.325, .4, dict(frame='black', mat=.040)),
     'bridge':   ('far', 3.18, 1.100, .3, dict(frame='black', mat=0)),
     'pinnacle': ('far', 3.84, 1.030, 1.3, dict(pins=('tl', 'tr', 'bl'), lift={'br': (.020, .20)})),
-    'twilight': ('right', 8.15, 1.050, -.7, dict(tape=('tl', 'tr', 'bl', 'br'))),
-    'artique':  ('right', 7.27, .990, 1.0, dict(pins=('tl', 'tr', 'bl', 'br'))),
+    'twilight': ('right', 8.12, .960, -.7, dict(tape=('tl', 'tr', 'bl', 'br'))),
+    'artique':  ('right', 7.27, .900, 1.0, dict(pins=('tl', 'tr', 'bl', 'br'))),
 }
 MOULDING, DEPTH, GLASS = .018, .020, .010             # frame: face width, how far it stands out, where the picture sits
 SHEET = .0025                                        # paper in front of the wall's flat mesh
@@ -58,8 +60,8 @@ class Sheet:
         return link(bpy.data.objects.new(name, me))
 
 def MATERIALS():
-    # paper white is about 70 percent, and one factor dims the whole wall without touching the artwork
-    d = dict(col=A + 'atlas.png', color=(.70, .68, .64))
+    # paper white is about 80 percent, and one factor dims the whole wall without touching the artwork
+    d = dict(col=A + 'atlas.png', color=(.80, .78, .74))
     return mat('poster_paper', rough=.86, **d), mat('poster_glazed', rough=.24, **d)
 
 CORNER = {'tl': (0, 1), 'tr': (1, 1), 'bl': (0, 0), 'br': (1, 0)}
@@ -113,6 +115,23 @@ def framed(g, name, w, h, frame, mat):
     if mat: rim([(0, GLASS), (mat, GLASS)], 'mat', 1)
     k = mat; f = MOULDING; rim([(k, GLASS), (k + .002, DEPTH - .003), (k + .005, DEPTH), (k + f - .003, DEPTH), (k + f, DEPTH - .003), (k + f, 0)], frame, 0)
 
+def picture_light(g, x=1.05, z=1.98):
+    """Black swan-neck sign lamp on the brick, above the pool camera's frame. It uses the atlas, so it costs no draw call."""
+    s = g.st('black', .5, .5); y = FAR - .30
+    def tube(pts, rad, n=8):
+        rows = []
+        for i, p in enumerate(pts):
+            d = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized(); e = Vector((1, 0, 0)); f = d.cross(e); R = rad[i] if isinstance(rad, list) else rad
+            rows.append([tuple(Vector(p) + (e * math.cos(2 * math.pi * k / n) + f * math.sin(2 * math.pi * k / n)) * R) for k in range(n)])
+        for p, q in zip(rows, rows[1:]):
+            for k in range(n): g.face([p[k], q[k], q[(k + 1) % n], p[(k + 1) % n]], [s] * 4)
+    # points are (along the wall, up, out)
+    tube([(0, .02, 0), (0, .02, .014)], .035, 12); tube([(0, .02, .014), (0, .02, .0141)], [.035, .001], 12)
+    tube([(0, .02, .01), (0, .05, .08), (0, .11, .16), (0, .13, .23), (0, .10, .285), (0, .055, .30)], .008)
+    tube([(0, .062, .302), (0, .055, .300), (0, .03, .295), (0, -.05, .27)], [.001, .024, .034, .085], 20); tube([(0, -.05, .27), (0, .025, .293)], [.083, .030], 20)
+    light('L_posters', 'SPOT', (x, y + .02, z - .01), 26, .03, WARM, (x - .05, FAR, z - 1.05), 118, .8)
+    g.make('poster_lamp', (1, 0, 0), (0, -1, 0), (x, FAR, z), 0)
+
 def build():
     atlas = json.load(open(A + 'atlas.json'))
     for name, (wall, along, z, tilt, how) in HANG.items():
@@ -120,3 +139,4 @@ def build():
         with stream('poster ' + name): (framed if 'frame' in how else pasted)(g, name, w, h, **how)
         if wall == 'right' and max(p[2] for p in g.v) > STAND_OFF_RIGHT: raise ValueError(f'{name} stands {max(p[2] for p in g.v) * 1000:.0f} mm into the cue space')
         g.make('poster_' + name, *(((1, 0, 0), (0, -1, 0), (along, FAR, z)) if wall == 'far' else ((0, -1, 0), (-1, 0, 0), (RIGHT, along, z))), tilt)
+    if PICTURE_LIGHT: picture_light(Sheet(atlas))
