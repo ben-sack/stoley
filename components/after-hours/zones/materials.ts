@@ -10,8 +10,10 @@ function swap(src: string, from: string, to: string) {
  * Diffuse light on static surfaces comes only from the Cycles lightmap, so runtime lights must not add it twice.
  * Runtime lights still give these surfaces specular response, and their normal-mapped/geometric N.L ratio
  * puts brick and wood relief back into the baked light. Specular is held down where the bake is dark.
+ * `gloss` scales the runtime lights' highlights. They are about pi times as strong as in the bake, which the approved corner is tuned to; a flat
+ * face right under a lamp can turn white from it.
  */
-export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.Texture, scale: number) {
+export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.Texture, scale: number, gloss = 1) {
   mat.lightMap = lightMap
   mat.lightMapIntensity = Math.PI * scale // Blender stores irradiance / pi
   mat.onBeforeCompile = (s) => {
@@ -25,10 +27,10 @@ export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.T
     f = swap(f, '#include <lights_fragment_begin>', 'ahNormal = nonPerturbedNormal;\n#include <lights_fragment_begin>')
     f = swap(f, '#include <lights_fragment_maps>', maps)
     f = swap(f, '#include <lights_fragment_end>', `#include <lights_fragment_end>
-      float ahS = clamp( ahLum * 1.4, .06, 1. ); reflectedLight.directSpecular *= ahS; reflectedLight.indirectSpecular *= ahS;`)
+      float ahS = clamp( ahLum * 1.4, .06, 1. ); reflectedLight.directSpecular *= ahS * ${gloss.toFixed(3)}; reflectedLight.indirectSpecular *= ahS;`)
     s.fragmentShader = f
   }
-  mat.customProgramCacheKey = () => 'after-hours-baked'
+  mat.customProgramCacheKey = () => `after-hours-baked-${gloss}`
 }
 
 /**

@@ -93,7 +93,7 @@ async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number): Pr
         mat = def.material?.(src, m, textures) ?? src.clone()
         const c = mat as THREE.MeshStandardMaterial
         if (src.name !== 'vinyl') for (const t of [c.map, c.normalMap, c.roughnessMap]) if (t) t.anisotropy = aniso // vinyl keeps the v0.2 look
-        if (group) useBakedLight(c, lightmaps[group], def.data.lightmaps[group].scale)
+        if (group) useBakedLight(c, lightmaps[group], def.data.lightmaps[group].scale, def.gloss?.[src.name])
         if (c.transparent && !def.blend?.includes(src.name)) { c.transparent = false; c.alphaTest = 0.5 }
         if (def.behindWall) behindWall(c)
         made.set(key, c); own(() => c.dispose())

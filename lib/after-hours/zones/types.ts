@@ -32,6 +32,8 @@ export interface ZoneDef {
   material?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh, textures: Record<string, THREE.Texture>) => THREE.Material | null
   /** Distinguishes meshes that share a source material but need different ones. */
   materialKey?: (src: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => string
+  /** Baked materials whose highlights from the runtime lights are scaled. Default 1. */
+  gloss?: Record<string, number>
   /** Stands behind the brick wall: the corner's lamps reach it only through the opening. */
   behindWall?: boolean
   /** Materials that keep alpha blending. All others with alpha become cut-outs. */

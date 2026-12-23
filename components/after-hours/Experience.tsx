@@ -92,6 +92,7 @@ export default function Experience() {
   const select = playback.select
   const heard = state.status === 'playing' || state.status === 'paused'
   const back3d = view === 'pool' || view === 'lounge'
+  const music = back3d && programme !== 'tv' && heard && <MusicSwitch state={state} playback={playback} />
   const effects = <EffectsMute muted={effectsMuted} onMute={sound.effects.setMuted} />
 
   if (mode === 'simple') return (
@@ -141,13 +142,15 @@ export default function Experience() {
             {back3d && (
               <div className="pointer-events-auto flex w-full flex-wrap gap-2">
                 <ZoneMenu view={view} onView={go} />
-                {programme !== 'tv' && heard && <MusicSwitch state={state} playback={playback} />}
                 {walking && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={() => setSkips((n) => n + 1)}>Skip walk</button>}
+                {/* under the others, clear of the posters; a phone has no room there and gets it below */}
+                {music && <div className="hidden w-full sm:block">{music}</div>}
               </div>
             )}
           </header>
           <div ref={panel} tabIndex={-1} className="pointer-events-none absolute inset-x-0 bottom-0 outline-none bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
             {!ready && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the room</p>}
+            {music && !walking && <div className="pointer-events-auto mb-2 flex justify-center sm:hidden">{music}</div>}
             {view === 'overview' ? (
               <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-end gap-4">
                 <ZoneMenu view={view} onView={go} />
