@@ -1,0 +1,215 @@
+# After Hours contracts
+
+What parallel workers may rely on. Only the integrator edits this file; ask for a change instead of working around it. Types: `lib/after-hours/zones/types.ts`, `timeline.ts`, `sound.ts`.
+
+## Axes and units
+
+- Metres, kilograms, seconds, radians. Degrees only in authored camera `fov`.
+- Blender is Z-up, and +Y points away from the arrival camera. The runtime is Y-up: `(x, y, z)` becomes `(x, z, -y)`.
+- An object's front faces Blender −Y, which is runtime +Z.
+- Rotation about Blender Z by `a` is rotation about runtime Y by `a`. Rest angles are what the model exports; the runtime adds to them.
+- Origin: floor level, near the middle of the listening corner. The rug is centred at runtime `(0.05, 0, -0.12)`.
+
+## Zones and boundaries
+
+| Zone | Runtime x | Runtime z | Contents |
+|---|---|---|---|
+| `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner. Required, first view |
+| `beyond` | 0.10 to 4.50 | −2.30 to −5.90 | Sketched space. Optional, first view |
+
+Ceiling height is 2.80. The back wall's face is at z −2.00 and it stops at x 1.32; the opening runs from there to the right wall, under a header (x 1.30 to 2.80) whose underside is at 2.38.
+
+The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boards already had a joint. The ceiling and right wall cross that line, so each zone builds its own side of them with `room_shell.through()`.
+
+An object belongs to one zone. It must not stick out into another, because each zone is baked, loaded and removed on its own.
+
+## Node names and pivots
+
+Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. Group names are unique within a zone, and none may be the start of another.
+
+Moving parts keep a named node whose origin is the pivot. World positions, runtime axes:
+
+| Node | Parent | Pivot | Moves |
+|---|---|---|---|
+| `tt_platter` | `turntable` | −0.655, 0.820, −1.700 | turns about Y; clockwise from above is negative |
+| `tt_record` | `tt_platter` | −0.655, 0.846, −1.700 | underside of the record; turns with the platter |
+| `tt_tonearm` | `turntable` | −0.440, 0.868, −1.785 | order `YXZ`; Y swings, X lifts. Angles in `TONEARM` |
+| `vu_needle_0`, `vu_needle_1` | `amplifier` | −0.073 / 0.023, 0.809, −1.563 | turn about Z |
+| `sleeve_<release id>` | none | −0.500 + (i − 2) × 0.345, 1.212, −1.937 | bottom edge of the sleeve, leaning back 8° |
+
+Children of a sleeve are `card_<id>` and `cover_<id>`. A module lists its moving parts in `PIVOTS`. The runtime lists the nodes it needs in the zone's `nodes`, so a missing one fails the load rather than an animation.
+
+Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0.0036. The platter surface is 0.0263 above its pivot. A sleeve is 0.315 square.
+
+## Blender modules
+
+`art/after-hours/scene/modules/<name>.py`, one owner each.
+
+| Name | Meaning |
+|---|---|
+| `build()` | Required. Builds everything the module owns, at its final place, including its lights |
+| `GROUP` | Required. Lightmap group, or a dict from top-level object name to group. In these dicts a key ending in `_` is a prefix and `''` matches the rest |
+| `PIVOTS` | Names of empties that move at runtime |
+| `SEPARATE` | Pivot prefixes whose child meshes stay separate instead of being joined |
+| `KEEP` | Object name to the one visible direction, or a test on the face normal. Other faces are deleted before the bake |
+| `BOUNCE_ONLY` | Objects that reflect light in the bake but are not exported |
+| `HIDE_IN_BAKE` | Pivots whose parts must not leave a baked shadow |
+| `before_export()` | Last change before the GLB is written |
+| `PREVIEW` | `hide` prefixes and `angle` for the neutral preview |
+
+- **Materials.** Use `mat()`. Put a material in `scene/materials.py` only if several modules use it; the integrator owns that file. Material names are global, and the first definition of a name wins.
+- **Random numbers.** Use `rng` inside `with stream('<your name>'):`. `build()` already runs inside a stream named after the module. Numbered streams reproduce v0.2; leave them on approved objects and do not use them for new work.
+- **Scanned textures** (`mat(tex=...)`, from `AH_ASSETS/tex`) are published once in `public/after-hours/textures/shared/` and used by every zone. Other textures are embedded in the zone's GLB.
+
+## Runtime zones
+
+`ZoneManager` in `components/after-hours/zones/loader.ts` implements `ZoneStore`.
+
+| Call | Does |
+|---|---|
+| `load(id)` | Loads the model, lightmaps and textures. Repeat calls are ignored while loading or ready, and try again after an error. Never rejects |
+| `get()`, `subscribe(fn)` | State per zone: absent (idle), `loading`, `ready` with the zone, or `error` |
+| `dispose(id)` | Frees everything the zone brought. Shared textures go when their last zone does. A load still under way is dropped when it arrives |
+| `fail(id, error)` | Same, but leaves the zone in `error` |
+
+- `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls for 20 s after the required zones are in counts as failed.
+- A `required` zone that fails sends the visitor to the simple view. Any other failure, in loading or in its component, removes only that zone.
+- An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in.
+- A zone's `View` gets `ZoneViewProps`, draws `zone.root`, and moves only its own nodes. It must free anything it creates itself.
+- Lights in a zone's JSON are information. Only `corner/LightRig.tsx` makes real ones. Each real light affects every baked surface in the room and adds to every shader, so a new one is the integrator's decision.
+- With `?stats=1`, `window.__afterHoursZones` offers `load`, `dispose`, `states` and `memory` for tests.
+
+### Adding a zone
+
+1. Write its module or modules in `scene/modules/`.
+2. Add it to `ZONES` in `scene/zones.py`, with the zones it needs light from as `context`. If its light reaches them, they need a new bake too.
+3. Bake and publish it (below). That writes `public/after-hours/zones/<id>/` and `lib/after-hours/zones/<id>.json`.
+4. Add the id to `ZoneId` and an entry to `components/after-hours/zones/registry.ts`. An interactive zone also names its `View`.
+
+Two lightmap traps, both met while splitting `beyond`:
+
+- `white` in `zones.py` fixes the brightest value a lightmap can hold. Without it the value depends on what else is in the group, so adding an object changes the highlights on its neighbours.
+- A face about one texel wide in the lightmap loses its light in the firefly filter. If a thin, bright edge goes dark, give the zone more pixels (`lightmap`).
+
+Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB.
+
+## Commands
+
+Run from the worktree root. `B` is `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python`.
+
+| Task | Command |
+|---|---|
+| One module, neutral light, 800 px, 20 samples | `$B art/after-hours/preview.py -- lamps out.png [--only floor_lamp] [--angle 30,20] [--own-lights]` |
+| The room from a site camera | `$B art/after-hours/build_scene.py -- preview arrival,cabinet a.png,b.png 20 800` |
+| Trial bake | `$B art/after-hours/bake_export.py -- corner 128 2` |
+| Final bake (integrator) | `$B art/after-hours/bake_export.py -- corner 1024 96 build/full`, then the same for `beyond` |
+| Publish a bake | `art/after-hours/postprocess.sh corner build/full` |
+| Servers | `npm run dev -- -p 3111`, `npm run build`, `npm start -- -p 3111` |
+| Checks | `node art/after-hours/smoke.mjs 3111`, and the same for `zones.mjs` and `perf.mjs` |
+| Captures | `node art/after-hours/shoot.mjs 3111 <out dir> 'overview=@1440x900' 'cabinet=view=cabinet@1440x900'` |
+| Anything else that uses the GPU | `python3 art/after-hours/gpu_lock.py --label "why" -- <command>` |
+| Who has the GPU | `python3 art/after-hours/gpu_lock.py --status` |
+
+- `PORT` works in place of the port argument. The checks have no default port, so they cannot test another worktree by mistake. Port 3000 is Ben's.
+- A production build and a dev server in one worktree share `.next`. Do not run both.
+- `AH_ASSETS` is the shared source folder, default `~/Projects/stoley-assets`. Its files are read by every worktree: add to it, and never change a file that is there. Python with Pillow and numpy is `$AH_ASSETS/venv/bin/python`.
+- Baking, Cycles previews and `perf.mjs` take the GPU lock themselves and wait their turn. `shoot`, `smoke` and `zones` do not, so check `--status` first: they would spoil a frame-rate run.
+- Never commit `cache/` or `build/`.
+
+## Asset manifest
+
+`docs/after-hours/asset-manifest.csv`, one row per asset. The row comes before the asset enters the scene. Workers send rows to the integrator, who adds them.
+
+| Field | Content |
+|---|---|
+| `asset_id` | Stable, lower case, hyphens |
+| `priority` | `P0` needed for the zone to make sense, `P1` improves it |
+| `node_or_path` | Runtime node, material, or public path |
+| `origin` | Authored in Blender, licensed model, scanned PBR, photograph, synthesised, or repository artwork |
+| `source_url` | The asset's own page. Blank for own work |
+| `creator` | As credited there |
+| `license_or_permission` | As stated on that page, read there and not in a search result. For Stoley's material, who approved it |
+| `source_file` | Module, or path under `AH_ASSETS` written `AH_ASSETS/...` |
+| `dimensions_m` | Real size, and any scale applied |
+| `movable_parts` | Pivot nodes, or `none` |
+| `quality_status` | `hero`, `baseline`, `PLACEHOLDER` or `BLOCKER`, then known flaws |
+
+## Who owns what in wave 1
+
+A file has one owner. A new file belongs to the task whose row covers its folder.
+
+| Task | Owns |
+|---|---|
+| A chair | `scene/modules/lounge_chair.py` |
+| B hands | `art/after-hours/hands/` |
+| C ritual | `scene/modules/records.py`, `components/after-hours/corner/RecordRitual.tsx` and `Turntable.tsx`, `lib/after-hours/ritual/` |
+| D TV model | `scene/modules/tv.py` |
+| E TV behaviour | `components/after-hours/tv/`, `lib/after-hours/tv/` |
+| F pool model | `scene/modules/pool.py`, `lib/after-hours/pool/dimensions.json` |
+| G pool play | `components/after-hours/pool/`, `lib/after-hours/pool/` except `dimensions.json` |
+| H plan | `docs/after-hours/roadmap.md`, `floor-plan.md` |
+| I flaws | `scene/modules/lamps.py`, `props.py`, `turntable.py` |
+| J effects | `public/after-hours/audio/sfx/`, `art/after-hours/make_sfx.py` |
+| Integrator | Everything else: `scene/kit.py`, `materials.py`, `zones.py`, `cameras.py`, `room_shell.py`, `beyond.py`, `cabinet.py`, `speakers.py`; the bake and test scripts; `components/after-hours/zones/`, `ListeningCorner.tsx`, `LightRig.tsx`, `Meters.tsx`, `Target.tsx`, `Scene.tsx`, `Experience.tsx`, `CameraRig.tsx`, `Controls.tsx`; `playback.ts`, `sound.ts`, `timeline.ts`, `scene-manifest.ts`; everything in `public/after-hours/` except `sfx/`; `package.json`; these contracts |
+
+- I owns the turntable's shape and C its behaviour. I must keep the pivots, `TONEARM` geometry and platter height above. If one has to change, tell C and the integrator.
+- `pool/dimensions.json` holds the ball, pocket, cushion and table measurements once, in metres. Python and TypeScript both read it.
+- D and F can use `preview.py` as soon as their module file exists. They need no entry in `zones.py` until integration.
+
+## Interaction timeline
+
+Used by the record ritual, the TV and the pool cue. Types in `lib/after-hours/timeline.ts`.
+
+**Beats.** A timeline is a list of named beats, each with `start` and `duration` in seconds. Beats may overlap. Names are part of the contract: hands, sounds and captures refer to them. For the ritual, in order: `sleeve-out`, `record-out`, `old-record-off`, `old-record-home`, `record-down`, `sleeve-home`. Aim for 3 to 4 seconds in total.
+
+**`at(time)`** returns the whole state of the interaction at that time: which beats are active, where each node is, and the grips. It is pure. It reads no clock, no earlier frame and no random number, so calls can come in any order. It clamps to `0..duration`. `at(duration)` is exactly the resting state for the goal.
+
+**Building.** A timeline is built by a pure function from a starting frame and a goal. The starting frame can be the middle of another timeline.
+
+**Player.** One per interaction, and the only part with a clock. It writes `frame.nodes` to the scene.
+
+| Call | Behaviour |
+|---|---|
+| `seek(t)` | Shows `at(t)` and holds. Fires no sounds. With `?stats=1` it is on `window.__afterHoursTimeline` for captures |
+| `skip()` | Shows `at(duration)` now. Fires no further sounds |
+| `interrupt(goal)` | Builds a new timeline from the current frame. Nothing jumps, the latest goal wins, and nothing queues. Interrupting towards the current goal does nothing |
+| Leaving the view | The interaction finishes on its own; leaving the 3D room skips it |
+| Reduced motion | `play` and `interrupt` go straight to the end state, with at most a 150 ms fade. No grips |
+
+**State of the music.** Choosing a record never starts sound. `playback.select()` runs at once, so the interface and the audio never wait for the animation. The arm goes to the groove only when the audio element reports `playing`, and not before `record-down` has ended. If Play is pressed earlier, the timeline skips to its end. A release without approved audio gets the whole ritual, and the arm stays at rest.
+
+**Grips.** Each beat publishes at most one target per hand:
+
+- `hand`: `left` or `right`.
+- `pose`: a name from `PoseName`.
+- `node`: the object held. `position` and `rotation` (quaternion, x y z w) are in its local space, runtime axes, so the hand follows the object.
+- The point is the middle of the grip, between the pads of thumb and fingers. With an identity rotation the fingers point along −Z and the back of the hand faces +Y.
+
+A hand layer reads `grips` and moves hands to them, including the reach before a beat and the release after it. It may use the beats to look ahead. **Objects never depend on hands**: no timeline, player or object may check whether hands exist, wait for them or be parented to them. With the hand layer removed, every frame's `nodes` are the same.
+
+## Sound
+
+`lib/after-hours/playback.ts` is the only code that creates an audio element, an `AudioContext` or a connection to the speakers. TV and effects go through it. Not built yet; the interface is in `lib/after-hours/sound.ts`.
+
+```
+record <audio> ─┐
+                ├─ programme gain (room distance) ── analyser (VU meters) ── output
+TV <video> ─────┘
+effects ───────── effects gain (own mute) ─────────────────────────────────── output
+```
+
+**Programme.** The record and the TV are one programme: only one sounds at a time.
+- Starting one pauses the other. The one that was paused stays paused until the visitor presses Play.
+- `playing` is only ever set by the element's own events, for the TV as for the record.
+- The TV may show a picture without sound at any time. Its `<video>` is created `muted` and the TV component never unmutes it; the owner does, inside a user gesture.
+- Turning the TV off, changing channel to static, or losing the TV zone pauses it through the owner. The TV zone calls the function `attach` returned when it is removed.
+- The existing Mute covers the whole programme. The TV's volume knob is a separate gain in front of it.
+
+**Effects.**
+- Short files in `public/after-hours/audio/sfx/<id>.m4a`, decoded once and played as buffers.
+- Their own gain and their own mute. Muting the music does not mute effects, and the reverse.
+- They bypass the analyser, so the meters show only music.
+- They never create or resume the `AudioContext`. Until the visitor's first Play or TV power-on they are silent, because sound starts only when the visitor asks for it.
+- Their files load after that first gesture, not with the room.
+- A missing or failed effect is silent and never blocks an animation.
+- Run-in crackle is an effect. It ends when the music's `playing` event arrives.
