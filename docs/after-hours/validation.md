@@ -36,3 +36,16 @@ Transfer until the room is ready: **10.6 MB**, inside the 8 to 15 MB target. The
 - Safari, Firefox, and iOS audio behaviour.
 - Screen readers. Labels and status messages exist but were not heard through one.
 - Slow networks, and recovery from a real WebGL context loss.
+
+# Validation, zones and modules (task 0)
+
+Same machine and method, production build. All eight smoke scenarios pass, and so do the five zone tests in `zones.mjs`. Disposing and reloading each zone three times returns to 76 geometries and 50 textures; with both zones gone, 0 geometries and 2 textures remain.
+
+Other work was running on the Mac, so v0.2 was measured again in the same session:
+
+| Build, high tier | Median fps | Slowest 1% | Draw calls | Triangles | Transfer |
+|---|---|---|---|---|---|
+| v0.2 | 61.0 | 48.8 | 69 | 52,110 | 10.6 MB |
+| Zones | 61.3 | 48.1 | 73 | 50,874 | 10.7 MB |
+
+The slowest 1% did not reach the 56.2 fps recorded for v0.2 on either build. Repeat this on a quiet machine.
