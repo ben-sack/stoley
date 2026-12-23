@@ -1,4 +1,5 @@
 // Required smoke scenarios, run in contexts of their own. usage: node smoke.mjs <url or port> [part of a test's name]
+import { loadavg } from 'os'
 import { chromium } from 'playwright-core'
 import { baseUrl } from './target.mjs'
 const base = baseUrl(process.argv[2]), lab = base + '/after-hours/lab'
@@ -41,14 +42,23 @@ async function screen(p) {
 const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
 
 // ---- ?move=free
-const free = async (p, q = '') => { await p.goto(lab + '?move=free&stats=1' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 30000 }) }
+const free = async (p, q = '&look=drag') => { await p.goto(lab + '?move=free&stats=1' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 30000 }) }
 const pose = (p) => p.evaluate(() => window.__afterHoursFree.pose(true))
 const place = (p, ...a) => p.evaluate((a) => window.__afterHoursFree.place(...a), a).then(() => p.waitForTimeout(120))
 const spot = (p, at) => p.evaluate((a) => window.__afterHoursSpot(a), at)
 const inMode = (p, m, t = 15000) => p.waitForSelector(`[data-mode=${m}]`, { timeout: t })
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const wheel = async (p, steps, gap = 16) => { for (const d of steps) { await p.mouse.wheel(0, d); await p.waitForTimeout(gap) } }
-const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i / 18)) + 1) // a trackpad flick and its long tail
+/** A trackpad flick with its long tail, over the room at x, y. Each event carries the time it was made, as from real hardware, however late a busy machine hands it over. */
+const flick = (p, x, y) => p.evaluate(([x, y]) => new Promise((done) => {
+  const c = document.querySelector('canvas[data-engine]'), t0 = performance.now(); let i = 0
+  const next = () => { const e = new WheelEvent('wheel', { deltaY: Math.round(90 * Math.exp(-i / 18)) + 1, clientX: x, clientY: y, bubbles: true, cancelable: true }); Object.defineProperty(e, 'timeStamp', { value: t0 + i * 16 }); c.dispatchEvent(e); ++i < 70 ? setTimeout(next, 16) : done() }
+  next()
+}), [x, y])
+/** Waits for something to become true instead of for a time: a busy machine draws few frames. */
+const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error(what); await new Promise((f) => setTimeout(f, 60)) } }
+/** Whether the view has come to rest: the same for a while. */
+const stillness = async (p) => { const a = await pose(p); await p.waitForTimeout(450); const b = await pose(p); return Math.abs(a.yaw - b.yaw) < 0.002 && Math.abs(a.pitch - b.pitch) < 0.002 && apart(a, b) < 0.002 }
 
 {
   test('homepage opens with 13 covers, does not load 3D files', async (p) => {
@@ -198,7 +208,7 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
   })
   test('free: drag looks, keys walk and turn, a click on the floor walks there', async (p) => {
     await free(p); const a = await pose(p)
-    await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(650, 320, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400); const b = await pose(p); must(b.yaw > a.yaw + 0.1 && b.pitch > a.pitch && apart(a, b) < 0.01, 'dragging to the right did not turn the view with it')
+    await p.mouse.move(500, 300); await p.mouse.down(); await p.mouse.move(650, 320, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(400); const b = await pose(p); must(b.yaw < a.yaw - 0.1 && b.pitch < a.pitch && apart(a, b) < 0.01, 'dragging right and down did not look right and down')
     await p.keyboard.down('KeyW'); await p.waitForTimeout(900); await p.keyboard.up('KeyW'); await p.waitForTimeout(500); const c = await pose(p); must(apart(b, c) > 0.6 && apart(b, c) < 1.9, `walked ${apart(b, c)} m`); await p.waitForTimeout(300); must(apart(c, await pose(p)) < 0.02, 'did not stop')
     await p.keyboard.down('ArrowRight'); await p.waitForTimeout(500); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(400); must((await pose(p)).yaw < c.yaw - 0.4, 'arrow right did not turn')
     await place(p, 2.3, 1.5, 0, -0.7); const [x, y] = await spot(p, [2.2, 0]); await p.mouse.click(x, y); await p.waitForTimeout(300); must((await p.locator('[data-mode=travel]').count()) === 1, 'the click did nothing'); await inMode(p, 'free'); must(apart(await pose(p), { x: 2.2, z: 0 }) < 0.12, `ended at ${JSON.stringify(await pose(p))}`)
@@ -224,10 +234,25 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
   })
   test('free: scrolling back a little settles again, further lets go, and the momentum walks nobody', async (p) => {
     await free(p); await place(p, 1.3, -7.0, 0, -0.05); const home = await pose(p), [x, y] = await spot(p, 'poster-london'); await p.mouse.click(x, y); await inMode(p, 'focus'); await p.waitForTimeout(400); const at = await pose(p)
-    await wheel(p, [100]); await p.waitForTimeout(120); must(apart(at, await pose(p)) > 0.03, 'did not follow'); await p.waitForTimeout(1500); must(apart(at, await pose(p)) < 0.01 && (await p.locator('[data-mode=focus]').count()) === 1, 'did not settle')
-    await wheel(p, flick); await inMode(p, 'free'); must(apart(home, await pose(p)) < 0.02, `flick ended at ${JSON.stringify(await pose(p))}`)
-    await p.waitForTimeout(500); await wheel(p, Array(12).fill(-100), 60); await p.waitForTimeout(800); const near = await pose(p); must(near.z < home.z - 0.5 && (await p.locator('[data-mode=free]').count()) === 1, 'scrolling did not walk, or grabbed the poster')
+    await wheel(p, [100]); await soon('did not follow', async () => apart(at, await pose(p)) > 0.03, 4000); await soon('did not settle', async () => apart(at, await pose(p)) < 0.01); must((await p.locator('[data-mode=focus]').count()) === 1, 'let go too early')
+    await flick(p, x, y); await inMode(p, 'free'); await p.waitForTimeout(300); must(apart(home, await pose(p)) < 0.02, `flick ended at ${JSON.stringify(await pose(p))}`)
+    await p.waitForTimeout(1600); await wheel(p, Array(12).fill(-100), 60); await soon('scrolling did not walk', async () => (await pose(p)).z < home.z - 0.5); const near = await pose(p); must(near.z < home.z - 0.5 && (await p.locator('[data-mode=free]').count()) === 1, 'scrolling did not walk, or grabbed the poster')
     must(await p.evaluate(() => scrollY === 0 && (visualViewport?.scale ?? 1) === 1), 'the page moved')
+  })
+  test('free: the view follows the mouse: calm middle, turning at the edges, at rest over controls and outside', async (p) => {
+    await free(p, ''); await place(p, 2.3, 0.2, 0, 0); const yaw = async () => (await pose(p)).yaw, moves = async (ms = 700) => { const a = await yaw(); await p.waitForTimeout(ms); return Math.abs((await yaw()) - a) }
+    const rests = (what) => soon(what, () => stillness(p)), turns = (what, sign) => soon(what, async () => { const a = await yaw(); await p.waitForTimeout(300); return ((await yaw()) - a) * sign > 0.05 })
+    must((await moves()) < 0.001, 'turned before the mouse moved'); await p.mouse.move(500, 320); await p.mouse.move(560, 330, { steps: 5 }); await rests('the middle is not calm'); must(Math.abs(await yaw()) < 0.1, 'the middle turns too much')
+    await p.mouse.move(960, 330, { steps: 10 }); await turns('the right edge does not turn right', -1)
+    const simple = await btn(p, 'Simple view').boundingBox(); await p.mouse.move(simple.x + 30, simple.y + 20, { steps: 6 }); await rests('turns while on a button')
+    await p.mouse.move(40, 330, { steps: 10 }); await turns('the left edge does not turn left', 1); await p.evaluate(() => window.dispatchEvent(new Event('blur'))); await rests('turns without the window in front')
+    await p.mouse.move(60, 330, { steps: 4 }); await turns('does not wake', 1); await p.keyboard.press('Tab'); await rests('turns a keyboard user')
+    await place(p, 2.3, 0.2, 0, 0); await p.mouse.move(500, 320, { steps: 3 }); await p.mouse.down(); await p.mouse.move(900, 320, { steps: 8 }); await p.mouse.up(); await rests('goes on turning after a drag'); must((await yaw()) < -0.3, 'dragging does not work any more')
+  })
+  test('free: something at the edge can be clicked while the view follows the mouse', async (p) => {
+    await free(p, ''); await place(p, 1.4, -6.6, -0.12, -0.1); const q = await spot(p, 'poster-bridge'); must(q[0] > 800 && q[0] < 980, `not near the edge: ${q}`); await p.mouse.move(500, 320, { steps: 2 }); await p.mouse.move(q[0], q[1], { steps: 12 }); await p.waitForTimeout(700)
+    const a = await spot(p, 'poster-bridge'); await p.waitForTimeout(800); const b = await spot(p, 'poster-bridge'); must(Math.abs(a[0] - b[0]) < 6, `slides away: ${a} to ${b}`); await p.mouse.click(...(await spot(p, 'poster-bridge'))); await p.getByRole('dialog', { name: /Bridge/ }).waitFor({ timeout: 15000 })
+    await p.keyboard.press('Escape'); await inMode(p, 'free'); const c = await pose(p); await p.waitForTimeout(800); must(Math.abs((await pose(p)).yaw - c.yaw) < 0.002, 'turns by itself after coming back')
   })
   test('free: poster panel: beside the poster, scrolls itself, and every way out is the same', async (p) => {
     const urls = []; p.on('request', (r) => urls.push(r.url())); await free(p); must(!urls.some((u) => u.includes('/after-hours/posters/')), 'panel pictures loaded before anybody asked'); const panel = p.getByRole('dialog')
@@ -236,7 +261,7 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
     await open(); const box = await panel.boundingBox(), mid = await spot(p, 'poster-pinnacle'); must(mid[0] < box.x && Math.abs(mid[0] - box.x / 2) < 40, `poster at ${mid}, panel from ${box.x}`); must((await btn(p, 'Shoot').count()) === 0 && (await btn(p, 'Pool table').count()) === 0, 'other controls in the way')
     const at = await pose(p); await p.mouse.move(box.x + 120, box.y + box.height - 60); await wheel(p, Array(8).fill(90)); must(await panel.evaluate((d) => [...d.querySelectorAll('div')].some((x) => x.scrollTop > 20)), 'the panel did not scroll'); must(apart(at, await pose(p)) < 0.001 && (await panel.count()) === 1, 'the room moved instead')
     await p.keyboard.press('KeyW'); await p.keyboard.press('ArrowDown'); must((await panel.count()) === 1, 'a key in the panel walked away'); await p.keyboard.press('Escape'); await gone('Escape')
-    await open(); await p.getByRole('button', { name: /^Close/ }).click(); await gone('the cross'); await open(); await btn(p, 'Back').click(); await gone('Back'); await open(); await p.mouse.move(mid[0], mid[1]); await wheel(p, flick); await gone('scrolling out')
+    await open(); await p.getByRole('button', { name: /^Close/ }).click(); await gone('the cross'); await open(); await btn(p, 'Back').click(); await gone('Back'); await open(); await flick(p, mid[0], mid[1]); await gone('scrolling out')
   }, { viewport: { width: 1280, height: 720 } })
   test('free: poster panel on a phone: the poster stays in sight above the sheet', async (p) => {
     await free(p); await place(p, 1.2, -7.0, 0.1, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-london'))); const panel = p.getByRole('dialog'); await panel.waitFor({ timeout: 15000 }); await p.waitForTimeout(600); const box = await panel.boundingBox(), y = (await spot(p, 'poster-london'))[1]
@@ -247,19 +272,19 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
     const row = p.getByRole('button', { name: /Gunnersbury Park/ }); await row.click(); must((await row.getAttribute('aria-expanded')) === 'true', 'not open'); await p.waitForTimeout(500); must(urls.some((u) => u.includes('poster-london')) && !urls.some((u) => u.includes('poster-sound')), 'wrong pictures')
   })
   test('free: over a panel, list or slider the wheel leaves the room alone', async (p) => {
-    await free(p, '&view=pool'); await inMode(p, 'focus'); const at = await pose(p)
+    await free(p, '&look=drag&view=pool'); await inMode(p, 'focus'); const at = await pose(p)
     for (const l of [p.getByRole('slider', { name: /^Power/ }), p.getByText('Tap the table to aim')]) { await l.hover(); await wheel(p, Array(8).fill(100)); await p.waitForTimeout(150) } must(apart(at, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the room moved')
     await btn(p, 'Go to the records').click(); await p.waitForSelector('[data-view=cabinet]', { timeout: 20000 }); const b = await pose(p); await p.getByRole('button', { name: /^Annie/ }).hover(); await wheel(p, Array(8).fill(100)); must(apart(b, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the list moved the room')
   })
   test('free: touch: drag looks, a tap walks, a tap uses, a pinch lets go', async (p) => {
     await free(p); const cdp = await p.context().newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: Math.round(x), y: Math.round(y), id })) })
-    const a = await pose(p); await touch('touchStart', [[200, 300]]); for (let i = 1; i < 9; i++) await touch('touchMove', [[200 - i * 12, 300]]); await touch('touchEnd', []); await p.waitForTimeout(400); must((await pose(p)).yaw < a.yaw - 0.05, 'did not turn')
+    const a = await pose(p); await touch('touchStart', [[200, 300]]); for (let i = 1; i < 9; i++) await touch('touchMove', [[200 - i * 12, 300]]); await touch('touchEnd', []); await p.waitForTimeout(400); must((await pose(p)).yaw > a.yaw + 0.05, 'dragging left did not turn left')
     await place(p, 2.3, 1.5, 0, -0.4); await p.touchscreen.tap(...(await spot(p, [2.3, 0.1]))); await p.waitForSelector('[data-mode=travel]'); await inMode(p, 'free'); must((await pose(p)).z < 0.4, 'the tap did not walk')
     await place(p, 3.7, -6.9, 0, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-pinnacle'))); await inMode(p, 'focus'); await p.waitForTimeout(300)
     await touch('touchStart', [[80, 210], [310, 210]]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [[80 + i * 10, 210], [310 - i * 10, 210]]); await p.waitForTimeout(16) } await touch('touchEnd', []); await inMode(p, 'free'); must(await p.evaluate(() => (visualViewport?.scale ?? 1) === 1), 'the page zoomed')
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   test('free: reduced motion: cuts, and a direct step out', async (p) => {
-    await free(p); await btn(p, 'Pool table').click(); await inMode(p, 'focus', 1500); await p.mouse.move(500, 250); const at = await pose(p); await wheel(p, [100]); await p.waitForTimeout(150); must(apart(at, await pose(p)) < 0.001, 'eased with reduced motion'); await wheel(p, [100, 100]); await inMode(p, 'free', 1500)
+    await free(p); const modes = () => p.evaluate(() => window.__modes); await p.evaluate(() => { const w = window.__afterHoursFree; window.__modes = []; w.subscribe(() => window.__modes.push(w.get().mode)) }); await btn(p, 'Pool table').click(); await inMode(p, 'focus'); await p.mouse.move(500, 250); const at = await pose(p); await wheel(p, [100]); await p.waitForTimeout(150); must(apart(at, await pose(p)) < 0.001, 'eased with reduced motion'); await wheel(p, [100, 100, 100]); await inMode(p, 'free'); must(!(await modes()).some((m) => m === 'travel' || m === 'settle'), `walked instead of cutting: ${await modes()}`)
     await place(p, 2.3, 1.5, 0, -0.7); await p.mouse.click(...(await spot(p, [2.2, 0]))); await p.waitForTimeout(150); must(apart(await pose(p), { x: 2.2, z: 0 }) < 0.12, 'did not cut')
   }, { reducedMotion: 'reduce' })
   test('free: the back room loads before it can be seen; without the switch nothing is different', async (p) => {
@@ -270,7 +295,8 @@ const flick = Array.from({ length: 70 }, (_, i) => Math.round(90 * Math.exp(-i /
   })
 }
 // four rooms at a time: more and Chrome starts to drop graphics contexts
-await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift()); ) await j() }))
+const rooms = loadavg()[0] > 40 ? 2 : 4
+await Promise.all(Array.from({ length: rooms }, async () => { for (let j; (j = jobs.shift()); ) await j() }))
 await Promise.all([b.close(), noGl.close()])
 for (const [ok, n, note, errs, ms] of results) console.log(ok ? 'PASS' : 'FAIL', n, `(${(ms / 1000).toFixed(1)}s)`, note, errs.length ? '\n     console: ' + [...new Set(errs)].join(' | ').slice(0, 400) : '')
 process.exit(results.every((r) => r[0]) ? 0 : 1)

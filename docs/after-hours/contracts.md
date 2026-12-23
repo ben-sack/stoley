@@ -216,6 +216,7 @@ Walking and looking through somebody's eyes. Without the switch nothing changes.
 - Something clicked returns you to where you stood. Something reached with a button lets you go one step back from it.
 - **Poster panels:** words and pictures are in `lib/after-hours/posters/content.ts`. The panel shows exactly as long as its poster is in use: the cross, Escape, Back and scrolling out are all `walker.leave()`. The lens shifts, so the poster stays square in the space the panel leaves free (`beside()` in `things.ts`; its sizes repeat those of `posters.module.css`). The simple view has the same content in `PosterList`.
 - Before launch: `npm run check:launch` fails while a date or credit is still to come.
+- **Looking:** with a mouse the view follows it (`?look=follow`), otherwise it is dragged (`?look=drag`). Dragging right turns right. The mouse turns nobody before it has really moved, over a control, outside the window, without the window in front, after a drag, or with reduced motion.
 - One scroll gesture, with its momentum, does one thing. Over a panel, list or slider the wheel belongs to that.
 - All zones load right after the first view. Until they have, nobody can get to where the television could be seen (`GATE`).
 - With `?stats=1`: `__afterHoursFree` is the walker and `__afterHoursSpot(id or [x, z])` where something is on the page.

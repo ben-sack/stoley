@@ -49,7 +49,7 @@ export default function Experience() {
   const [view, setView] = useState<ViewName>('overview')
   const [ready, setReady] = useState(false)
   const [reduced, setReduced] = useState(false)
-  const [opts, setOpts] = useState<{ stats: boolean; bare: boolean; free: boolean; quality: 'auto' | 'high' | 'low' }>({ stats: false, bare: false, free: false, quality: 'auto' })
+  const [opts, setOpts] = useState<{ stats: boolean; bare: boolean; free: boolean; look: 'follow' | 'drag'; quality: 'auto' | 'high' | 'low' }>({ stats: false, bare: false, free: false, look: 'drag', quality: 'auto' })
   const [walking, setWalking] = useState(false)
   const [skips, setSkips] = useState(0)
   const [zones, setZones] = useState<ZoneStatus>({})
@@ -57,7 +57,9 @@ export default function Experience() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     const quality = q.get('quality')
-    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: q.get('move') === 'free', quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
+    // with a mouse the view follows it; ?look= chooses either to compare them
+    const asked = q.get('look'), look = asked === 'drag' || asked === 'follow' ? asked : window.matchMedia('(hover: hover) and (pointer: fine)').matches ? 'follow' : 'drag'
+    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: q.get('move') === 'free', look, quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
     if (q.has('stats')) (window as unknown as Record<string, unknown>).__afterHoursStations = tv.stations // tests add a stand-in clip here
     const v = q.get('view'); if (v && v in VIEWS) setView(v as ViewName)
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -166,7 +168,7 @@ export default function Experience() {
             <Scene view={view} state={state} playback={playback} reduced={reduced} stats={opts.stats} quality={opts.quality}
               onView={go} onSelect={select} onReady={onReady} onLost={fail}
               sound={sound} tv={tv} pool={pool} skips={skips} onWalking={setWalking} onZones={setZones}
-              free={opts.free} hooks={hooks} onWalker={setWalker} onMoved={onMoved} />
+              free={opts.free} look={opts.look} hooks={hooks} onWalker={setWalker} onMoved={onMoved} />
           </Boundary>
         </div>
       )}
@@ -194,7 +196,7 @@ export default function Experience() {
             {music && !walking && <div className="pointer-events-auto mb-2 flex justify-center sm:hidden">{music}</div>}
             {poster ? null : view === 'overview' ? (
               <>
-              {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">Drag to look. Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap the floor to walk, or a thing to use it.</span></p>}
+              {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">{opts.look === 'follow' && !reduced ? 'Move the mouse towards an edge to look round, or drag.' : 'Drag to look.'} Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap the floor to walk, or a thing to use it.</span></p>}
               {person?.waiting && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the back room</p>}
               <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-end gap-4">
                 <ZoneMenu view={view} onView={quick} />

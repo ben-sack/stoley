@@ -18,11 +18,11 @@ interface Props {
   view: ViewName; state: PlaybackState; playback: Playback; reduced: boolean; stats: boolean; quality: 'auto' | 'high' | 'low'
   sound: SoundOwner; tv: Television; pool: PoolGame; skips: number
   onView: (v: ViewName) => void; onSelect: (id: string) => void; onReady: () => void; onLost: () => void
-  free: boolean; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void
+  free: boolean; look: 'follow' | 'drag'; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void
   onWalking: (walking: boolean) => void; onZones: (s: ZoneStatus) => void
 }
 
-export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, hooks, onWalker, onMoved, ...p }: Props) {
+export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, look, hooks, onWalker, onMoved, ...p }: Props) {
   const [high, setHigh] = useState(quality !== 'low')
   const [ready, setReady] = useState(false)
   const [zones, setZones] = useState<ZoneStatus>({})
@@ -43,7 +43,7 @@ export default function Scene({ stats, quality, onLost, onWalking, onZones, skip
       {ready && quality === 'auto' && <PerformanceMonitor bounds={() => [40, 58]} flipflops={1} onDecline={() => setHigh(false)} />}
       <ContextLoss onLost={onLost} />
       {p.free
-        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} start={start} playback={p.playback} hooks={hooks} stats={stats} onWalker={onWalker} onMoved={onMoved} />
+        ? <FreeRig reduced={p.reduced} look={look} open={ready && settled(zones.lounge) && settled(zones.pool)} start={start} playback={p.playback} hooks={hooks} stats={stats} onWalker={onWalker} onMoved={onMoved} />
         : <CameraRig view={p.view} reduced={p.reduced} wait={wait} skips={skips} onWalking={onWalking} />}
       <ZoneLayer {...p} high={high} debug={stats} everything={p.free && ready} onReady={done} onZones={report} />
       {stats && <Stats high={high} />}

@@ -40,7 +40,11 @@ const smooth = (t: number) => t * t * (3 - 2 * t)
 /** Share of the way covered in dt with this time constant. Same result at any frame rate. */
 const toward = (dt: number, time: number) => 1 - Math.exp(-dt / time)
 const ahead = (yaw: number): P2 => [-Math.sin(yaw), -Math.cos(yaw)]
-const { body, lens, walk, look, use, scroll } = FEEL
+const { body, lens, walk, look, use, scroll, pointer } = FEEL
+/** How fast the pointer turns the view from here, -1 to 1 of the most. */
+const speedAt = (x: number) => Math.sign(x) * clamp((Math.abs(x) - pointer.calm) / (pointer.full - pointer.calm), 0, 1) ** pointer.curve
+/** How far up (or down, below 0) the pointer looks from here. Flat in the middle. */
+const riseAt = (y: number) => { const s = clamp(Math.abs(y) / pointer.full, 0, 1); return (y < 0 ? pointer.up : -pointer.down) * s * s * (3 - 2 * s) }
 
 /** A person in the room. No scene, no browser and no clock of its own: inputs go in, step(dt) moves, pose() says where the eyes are. */
 export class Walker {
@@ -53,6 +57,10 @@ export class Walker {
   private turning = 0
   /** Where the drag wants to look. */
   private want: { yaw: number; pitch: number }
+  /** The mouse, if the view follows it: where it is, and the pitch and shift it started from. */
+  private mouse: { x: number; y: number; level: number; shift: number } | null = null
+  private mouseTurn = 0
+  private slow = 1
   /** A walk may turn the head until the visitor turns it. */
   private guided = false
   private goal: Goal | null = null
@@ -69,7 +77,8 @@ export class Walker {
   private stored = 0
   /** This gesture has done its one thing. */
   private spent = false
-  private sinceScroll = Infinity
+  /** Seconds since a gesture did its one thing. */
+  private sinceSpent = Infinity
   private lastSign = 0
   private lastSize = 0
   private walked = 0
@@ -101,7 +110,7 @@ export class Walker {
   }
 
   // ------------------------------------------------------------------ inputs
-  setReduced(on: boolean) { this.reduced = on; if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
+  setReduced(on: boolean) { this.reduced = on; if (on) this.rest(); if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
   /** The window changed shape. `frame` is what a panel would leave free in it. */
   setAspect(aspect: number, frame: Frame = WHOLE) {
     if (aspect === this.aspect && frame.x1 === this.frame.x1 && frame.y0 === this.frame.y0 && frame.y1 === this.frame.y1) return
@@ -136,6 +145,30 @@ export class Walker {
     this.want.yaw += yaw
     this.want.pitch = clamp(this.want.pitch + pitch, -look.down, look.up)
   }
+  /**
+   * The mouse moved without pressing, -1 to 1 from the middle, right and down. Looking follows it until rest() is called; the first move after that
+   * only takes up from there, so nothing ever jumps.
+   */
+  point(x: number, y: number) {
+    if (this.reduced || this.mode === 'focus' || this.mode === 'settle' || (this.goal?.exact ?? false)) return
+    this.enter()
+    const shift = -clamp(x / pointer.calm, -1, 1) * pointer.shift, m = this.mouse
+    if (!m) { this.mouse = { x, y, level: this.want.pitch - riseAt(y), shift }; return }
+    // a height that a drag left behind wears off as the mouse moves, never by itself
+    m.level += (0 - m.level) * (1 - Math.exp(-Math.abs(y - m.y) * 1.5))
+    this.want.yaw += shift - m.shift
+    m.x = x; m.y = y; m.shift = shift
+    if (this.goal) this.guided = false
+  }
+  /** The mouse is over a control, outside, or being dragged: nothing turns until point() is called again. */
+  rest() { this.mouse = null }
+  /** Slows the turning while the mouse is on something: 1 not at all, 0 holds it. */
+  hold(share: number) { this.slow = share }
+  /** Degrees do not matter to the caller: how much of the turn is left over this thing. */
+  shareOver(thing: Thing) {
+    const { x, z } = this.p, a = thing.boxes.flatMap((b) => b.poly.map(([px, pz]) => wrap(Math.atan2(x - px, z - pz) - this.p.yaw)))
+    return Math.max(...a) - Math.min(...a) >= pointer.big ? pointer.overBig : pointer.over
+  }
   /** Walks to a spot on the floor, or as near to it as somebody can stand. */
   walkTo(at: P2) {
     if (this.mode === 'focus') return
@@ -151,7 +184,7 @@ export class Walker {
     if (this.mode === 'focus') this.open(null)
     else if (!this.thing) this.home = this.here()
     if (quick) this.home = null
-    this.spent = true
+    this.spent = true; this.sinceSpent = 0
     this.set({ pose: standAt(thing, this.map, this.aspect, this.frame), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
   }
   /** Opens the room at a thing, for a link straight to it. */
@@ -165,7 +198,7 @@ export class Walker {
       const [x, z] = this.map.move([b.x, b.z], [-dx * use.stepBack, -dz * use.stepBack])
       to = { ...this.standing(), x, z, yaw: b.yaw, pitch: clamp(b.pitch, -0.3, 0.1) }
     }
-    this.home = null; this.spent = true
+    this.home = null; this.spent = true; this.sinceSpent = 0
     this.p = this.pose(true)
     this.lean = { px: 0, shown: 0, idle: 0, held: false }
     this.open(null)
@@ -189,8 +222,10 @@ export class Walker {
     const sign = Math.sign(px)
     // A new gesture: a pause, or a deliberate turn of direction. Momentum never changes its mind and only fades, so a weak event that is no
     // stronger than the last one still belongs to the flick, even if a busy machine delivered it late.
-    const size = Math.abs(px), fading = sinceLast < scroll.tail && size < scroll.notch && size <= this.lastSize * 1.1
-    if ((sinceLast > scroll.quiet && !fading) || (sign !== this.lastSign && size > 3)) this.spent = false
+    const size = Math.abs(px), fading = sinceLast < scroll.tail && (size < this.lastSize * 0.985 || (size < scroll.notch && size <= this.lastSize * 1.1))
+    // and one that clearly swells again is a new push, once the last one has had time to end
+    const swelling = size > 8 && size > this.lastSize * 1.5 && this.sinceSpent > 0.5
+    if ((sinceLast > scroll.quiet && !fading) || swelling || (sign !== this.lastSign && size > 3)) this.spent = false
     if (sign) { this.lastSign = sign; this.lastSize = size }
     if (this.spent || !sign) return
     if (this.mode === 'focus') return this.ease(-px)
@@ -239,9 +274,9 @@ export class Walker {
   // ------------------------------------------------------------------ moving
   step(dt: number) {
     if (dt <= 0) return
-    this.sinceScroll += dt
+    this.sinceSpent += dt
     if (this.mode === 'settle') this.settle(dt)
-    else if (this.mode === 'focus') this.rest(dt)
+    else if (this.mode === 'focus') this.lie(dt)
     else this.stroll(dt)
     this.publish()
   }
@@ -266,7 +301,7 @@ export class Walker {
   place(x: number, z: number, yaw: number, pitch = 0) {
     if (this.mode === 'focus') this.open(null)
     this.goal = this.tween = null; this.thing = null; this.mode = 'free'; this.v = [0, 0]; this.stored = 0; this.entered = true; this.home = null
-    this.p = { ...this.standing(), x, z, yaw, pitch }; this.want = { yaw, pitch }; this.guided = false
+    this.p = { ...this.standing(), x, z, yaw, pitch }; this.want = { yaw, pitch }; this.guided = false; this.rest(); this.mouseTurn = 0
     this.publish()
   }
 
@@ -287,6 +322,7 @@ export class Walker {
   }
   private cut(to: Pose, thing: Thing | null) {
     this.goal = this.tween = null; this.way = []; this.v = [0, 0]; this.p = { ...to }; this.turning = 0; this.stored = 0
+    this.mouseTurn = 0
     this.arrive(thing)
   }
   private arrive(thing: Thing | null) {
@@ -295,7 +331,8 @@ export class Walker {
     this.publish()
   }
   private set(goal: Goal, thing: Thing | null, pace: number) {
-    this.goal = goal; this.tween = null; this.thing = thing; this.pace = pace; this.mode = 'travel'; this.stored = 0; this.skipWanted = false; this.guided = true
+    this.goal = goal; this.tween = null; this.thing = thing; this.pace = pace; this.mode = 'travel'; this.stored = 0; this.skipWanted = false; this.guided = goal.exact || !this.mouse
+    if (goal.exact) this.rest()
     this.stuck = { at: [this.p.x, this.p.z], time: 0, tries: 0 }
     const here: P2 = [this.p.x, this.p.z], to: P2 = goal.exact ? [goal.pose.x, goal.pose.z] : goal.at
     this.way = this.map.route(here, to) ?? []
@@ -362,6 +399,11 @@ export class Walker {
 
     this.turning += (keys.turn * look.turn - this.turning) * toward(dt, 0.09)
     this.want.yaw += this.turning * dt
+    const m = this.mouse, speed = m ? -speedAt(m.x) * pointer.most * this.slow : 0
+    this.mouseTurn += (speed - this.mouseTurn) * toward(dt, pointer.ease)
+    if (!m && Math.abs(this.mouseTurn) < 0.002) this.mouseTurn = 0
+    if (!this.guided) this.want.yaw += this.mouseTurn * dt
+    if (m) this.want.pitch += (clamp(m.level + riseAt(m.y), -look.down, look.up) - this.want.pitch) * toward(dt, pointer.rise)
     if (!this.guided) { const f = toward(dt, look.follow); p.yaw += (this.want.yaw - p.yaw) * f; p.pitch += (this.want.pitch - p.pitch) * f }
     if (this.entered) { const up = this.standing(), f = toward(dt, 1 / lens.settle); p.eye += (up.eye - p.eye) * f; p.fov += (up.fov - p.fov) * f; p.shift = [p.shift[0] * (1 - f), p.shift[1] * (1 - f)] }
   }
@@ -378,7 +420,7 @@ export class Walker {
     if (t >= 1) this.cut(to, w.thing)
   }
 
-  private rest(dt: number) {
+  private lie(dt: number) {
     const l = this.lean
     if (!l.held) { l.idle += dt; if (l.idle > scroll.rest && l.px < 0) l.px += -l.px * toward(dt, scroll.back); if (l.px < 0 && l.px > -0.5) l.px = 0 }
     // with reduced motion the picture holds still until it lets go
