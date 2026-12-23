@@ -69,6 +69,8 @@ def tube(g, s, n=10):
         d = (s[min(i + 1, len(s) - 1)] - s[max(i - 1, 0)]).normalized(); x = Vector((1, 0, 0)); x = (x - d * x.dot(d)).normalized(); y = d.cross(x); rows.append([(p + (x * math.cos(a) + y * math.sin(a)) * TUBE, max(0, math.cos(a))) for a in (2 * math.pi * k / n for k in range(n))])
     for a, b, p, q in zip(rows, rows[1:], s, s[1:]):
         for k in range(n): l = (k + 1) % n; g.face([v[0] for v in (a[k], a[l], b[l], b[k])], [cell('g_tube', .04 + .92 * v[1], .5) for v in (a[k], a[l], b[l], b[k])], lambda c, o=(p + q) / 2: c - o)
+def lamp_patch(at_, size, power, turn):
+    l = bpy.data.lights.new('L_neon', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = power; l.color = (1, .075, .025); o = link(bpy.data.objects.new('L_neon', l)); o.location = at_; o.rotation_euler = (0, turn, 0); o.visible_camera = False
 def neon(g, p):
     """One tube for each brush stroke, held by glass stand-offs. Both ends of a tube turn back to the wall, painted black as sign makers do."""
     y0, z0, w, off = NEON; P = {k: [Vector((WALL + off, y0 + x * w, z0 + z * w)) for x, z in s] for k, s in LOGO['strokes'].items()}; ends = []
@@ -76,20 +78,19 @@ def neon(g, p):
         lift = Vector((.013, 0, 0)) if k in ('T2', 'E3', 'Y1') else Vector(); s = [q + lift for q in s]    # where strokes cross, one passes in front
         tube(g, s)
         for a, b in ((s[0], s[1]), (s[-1], s[-2])):
-            d = (a - b).normalized(); r = .011; bend = [a - d * .007] + [a + d * r * math.sin(t) - Vector((r * (1 - math.cos(t)), 0, 0)) for t in (0, .4, .8, 1.2, math.pi / 2)]; foot = Vector((WALL, bend[-1].y, bend[-1].z)); pipe(g, [*bend, foot], TUBE * 1.10, 'g_blackout', 7); revolve(g, [(.013, 0), (.013, .006), (.009, .012), (.0055, .0125)], Matrix.Translation(foot) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), 'g_porcelain', 8); ends.append(foot)
+            d = (a - b).normalized(); r = .0095; bend = [a - d * .007] + [a + d * r * math.sin(t) - Vector((r * (1 - math.cos(t)), 0, 0)) for t in (0, .4, .8, 1.2, math.pi / 2)]; foot = Vector((WALL, bend[-1].y, bend[-1].z)); pipe(g, [*bend, foot], TUBE * 1.10, 'g_blackout', 7); revolve(g, [(.011, 0), (.011, .005), (.008, .010), (.0055, .0105)], Matrix.Translation(foot) @ Matrix.Rotation(math.pi / 2, 4, 'Y'), 'g_porcelain', 8); ends.append(foot)
         L = sum((a - b).length for a, b in zip(s, s[1:])); n = max(1, round(L / .30))
         for i in range(n):
             c = s[round((i + .5) / n * (len(s) - 1))]; pipe(g, [(WALL, c.y, c.z), (c.x - TUBE, c.y, c.z)], .0035, 'g_glassgrey', 5); revolve(g, [(.010, 0), (.010, .003), (0, .004)], at(WALL, c.y, c.z, ry=math.pi / 2), 'g_glassgrey', 7)
         # bake only: what a tube this thin gives cannot be sampled well, so small patches behind it light the plaster
-        for i in range(max(2, round(L / .07))):
-            c = s[round((i + .5) / max(2, round(L / .07)) * (len(s) - 1))]; l = bpy.data.lights.new('L_neon', 'AREA'); l.shape = 'DISK'; l.size = .03; l.energy = WATTS * L / max(2, round(L / .07)); l.color = (1, .075, .025)
-            for turn, share in ((math.pi / 2, .55), (-math.pi / 2, .45)):     # towards the wall, and out into the room
-                k_ = l.copy(); k_.energy = l.energy * share; o_ = link(bpy.data.objects.new('L_neon', k_)); o_.location = c + Vector((-.009 if turn > 0 else .009, 0, 0)); o_.rotation_euler = (0, turn, 0); o_.visible_camera = False
+        n = max(2, round(L / .11))
+        for i in range(n): lamp_patch(s[round((i + .5) / n * (len(s) - 1))] - Vector((.009, 0, 0)), (.045, .045), WATTS * .55 * L / n, math.pi / 2)
+    lamp_patch(Vector((WALL + .075, y0 + w / 2, z0 + w * LOGO['height'] / 2)), (w * LOGO['height'] * .7, w * .8), WATTS * .45 * 3.3, -math.pi / 2)      # and one sheet of light for the room
     # cable between the letters, then down to the transformer
     T = Vector((WALL, 8.36, 1.80)); left = [ends[i:i + 2] for i in range(0, len(ends), 2)]; here = left.pop(0)[1]
     while left:                                                               # from tube to tube, always to the nearest free end
         i, j = min(((i, j) for i in range(len(left)) for j in (0, 1)), key=lambda q: (left[q[0]][q[1]] - here).length); a, b = here, left[i][j]; here = left.pop(i)[1 - j]
-        if (a - b).length > .03: pipe(g, [a + Vector((.004, 0, 0)), (a + b) / 2 + Vector((.004, 0, -.04 * (a - b).length)), b + Vector((.004, 0, 0))], .0022, 'g_cable', 4)
+        if (a - b).length > .03: pipe(g, [a + Vector((.004, 0, 0)), (a + b) / 2 + Vector((.004, 0, -.04 * (a - b).length)), b + Vector((.004, 0, 0))], .0016, 'g_cable', 4)
     a = min(ends, key=lambda v: abs(v.y - 8.25) + abs(v.z - 2.1)); pipe(g, [a + Vector((.006, 0, 0)), Vector((WALL + .006, 8.30, 2.00)), Vector((WALL + .010, 8.33, 1.90)), T + Vector((.02, -.03, .05))], .0035, 'g_cable', 5)
     block(g, (.075, .17, .10), at(T.x + .0375, T.y, T.z), 'g_box', .006, skip=('-x',)); [block(g, (.004, .004, .070), at(T.x + .0765, T.y - .045 + i * .018, T.z), 'g_dark') for i in range(6)]
     pipe(g, [T + Vector((.02, .03, -.05)), (WALL + .008, 8.41, 1.60), (WALL + .006, 8.395, 1.40), (WALL + .010, 8.42, 1.22), (WALL + .02, 8.43, 1.145)], .0035, 'g_cable', 5); block(g, (.012, .078, .078), at(WALL + .006, 8.43, 1.12), 'g_porcelain', .003, skip=('-x',)); block(g, (.022, .030, .034), at(WALL + .022, 8.43, 1.125), 'g_box', .003)
@@ -126,7 +127,9 @@ def paper(g):
         w, h = (.108, .083) if ATLAS['shots'][str(i)] == 'p' else (.088, .107); m = on_wall(y, z, 0, t); lift = .0034 + j * .0004; flat(g, m, w, h, f'g_shot_{i}', lift, curl, 3)
         if j % 3 == 1: revolve(g, [(.0045, 0), (.0045, .0025), (.0020, .0045), (0, .005)], m @ at(0, -lift, h / 2 - .008, rx=math.pi / 2), 'g_brass', 7)
         else: flat(g, m @ at(rng.uniform(-.012, .012), 0, h / 2 - .002, ry=rng.uniform(-.25, .25)), .034, .015, 'g_tape', lift + .0006)
-    # one picture somebody did frame, over the chalkboard
+
+def framed(g):
+    """One picture somebody did frame, over the chalkboard."""
     m = on_wall(6.74, 2.235, .012, 1.8); flat(g, m, .270, .2077, 'g_shot_4', .002)
     for a, b, sx, sz in ((0, .115, .306, .018), (0, -.115, .306, .018), (-.144, 0, .018, .212), (.144, 0, .018, .212)): block(g, (sx, .022, sz), m @ at(a, -.002, b), 'g_dark', .002)
 
@@ -138,5 +141,7 @@ def lamp(g, p):
     q = m @ Vector((0, 0, .012)); light('L_games', 'SPOT', q, 55, .02, WARM, (WALL + .02, y + .03, 1.45), 118, .7)
 
 def build():
-    P, B, K = materials(); g = Geo(); p = Geo(); c = Geo()
-    cue_rack(g, p); ledge(g, p, c); chalkboard(g); paper(g); neon(g, p); lamp(g, p); g.make('wall_games', [P]); p.make('wall_games_iron', [B]); c.make('wall_games_clear', [K])
+    P, B, K = materials(); g = Geo(); p = Geo(); c = Geo(); s = Geo()
+    cue_rack(g, p); ledge(g, p, c); chalkboard(g); framed(g); paper(s); neon(g, p); lamp(g, p); g.make('wall_games', [P]); p.make('wall_games_iron', [B]); c.make('wall_games_clear', [K]); s.make('wall_games_paper', [paper_material(P)])
+
+before_export = one_material

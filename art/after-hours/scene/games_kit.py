@@ -9,8 +9,21 @@ WALL = -3.20                                           # the plaster, facing +X.
 ATLAS = json.load(open(C + 'gen/games/atlas.json')); bar.CELL.update(ATLAS['cells'])
 def materials():
     """Three in all: the atlas, and two that the bar brings as well: bar_props for bottles and brass, bar_clear for glasses."""
-    barware.materials(); return mat('games_props', col=C + 'gen/games/props.png', roughtex=C + 'gen/games/rough.png', emit=(1, 1, 1), emit_tex=C + 'gen/games/glow.png', emit_strength=GLOW), bar.PROPS, barware.CLEAR
+    barware.materials(); P = mat('games_props', col=C + 'gen/games/props.png', roughtex=C + 'gen/games/rough.png', emit=(1, 1, 1), emit_tex=C + 'gen/games/glow.png', emit_strength=GLOW); return P, bar.PROPS, barware.CLEAR
 GLOW = 2.6                                             # more, and the red washes out to pink
+def paper_material(P):
+    """The atlas again, for paper on the wall while it is baked: light on its way to anything else passes through it. Sheets lying on each other
+    half a millimetre apart would otherwise bake black, and that black creeps out round their edges. one_material() turns it back into the atlas."""
+    if 'games_paper' in bpy.data.materials: return bpy.data.materials['games_paper']
+    m = P.copy(); m.name = 'games_paper'; nt = m.node_tree; o = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); src = o.inputs[0].links[0].from_socket
+    lp, a, mx, t = (nt.nodes.new('ShaderNode' + k) for k in ('LightPath', 'Math', 'MixShader', 'BsdfTransparent')); a.operation = 'MAXIMUM'
+    nt.links.new(lp.outputs['Is Shadow Ray'], a.inputs[0]); nt.links.new(lp.outputs['Is Diffuse Ray'], a.inputs[1]); nt.links.new(a.outputs[0], mx.inputs[0]); nt.links.new(src, mx.inputs[1]); nt.links.new(t.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0]); return m
+def one_material():
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or 'games_paper' not in o.data.materials: continue
+        n = [m.name for m in o.data.materials]; a, b = n.index('games_paper'), n.index('games_props')
+        for p in o.data.polygons:
+            if p.material_index == a: p.material_index = b
 def plank(g, m, length, w, t, n=0, bevel=.003, skip=()):
     """Wood from the atlas, its grain along the x of m; w is its y, t its z."""
     block(g, (length, w, t), m, f'g_wood_{n}', bevel, full=True, skip=skip)
