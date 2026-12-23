@@ -9,7 +9,7 @@
     "bedHeight": 0.76,
     "railTop": 0.81
   },
-  "ball": { "diameter": 0.05715 },
+  "ball": { "diameter": 0.05715, "rackGap": 0.0002 },
   "pocket": {
     "cornerMouth": 0.1143,
     "sideMouth": 0.127,
@@ -37,7 +37,8 @@
   "sources": {
     "pocket.collarRise, pocket.cupDepth, pocket.lipInset, cushion.shoulderDepth, cushion.shoulderHeightAboveBed": "Task F, pool.py at 37357df, pockets(), bed() and PROFILE. Lip inset is the cloth rollover.",
     "table": "Task G, approved measurements except railTop. ah-plan/docs/after-hours/floor-plan.md Clearances cites Dimensions.com 7-foot-billiards-pool-table for outside and overall height (railTop assumed), PoolTables.com room-size for rounded play dimensions and WPA for bed height range.",
-    "ball": "Task G, standard US pool ball.",
+    "ball.diameter": "Task G, standard US pool ball.",
+    "ball.rackGap": "Task G gameplay tuning. Fixed allowance between adjacent balls in the starting triangle, not a change to the ball size.",
     "pocket.cornerMouth, pocket.sideMouth": "Unconfirmed. Nominal WPA Recommended Equipment Specifications lower limits, adapted to a bar table. Straight distance between nose tips. Corner setback = cornerMouth / sqrt(2), side setback = sideMouth / 2.",
     "pocket.dropRadius": "Unconfirmed design choice. Capture ball centre within this radius or beyond the nose line in an opening. No shelf.",
     "cushion.noseHeightAboveBed": "Unconfirmed. Approximate WPA nominal 63.5% of ball diameter, rounded.",
