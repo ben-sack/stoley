@@ -32,7 +32,7 @@ The MPFB extension is not needed: I read its CC0 mesh, weights, rig and shape fi
 
 ## The test
 
-A left hand holds the 30 cm record 6 cm above the platter, with the thumb on the edge and the fingers under the outer centimetre. The room, lights and camera are the project's own. It is a Cycles render at 800 px and 20 samples. The skin uses nothing three.js cannot draw. The sleeve is simulated cloth with a ribbed cuff.
+A left hand holds the 30 cm record 6 cm above the platter, with the thumb on the edge and the fingers under the outer centimetre. This is the contract's `pinch-edge` pose; `flat-edges` was not tried. The room, lights and camera are the project's own. It is a Cycles render at 800 px and 20 samples. The skin uses nothing three.js cannot draw. The sleeve is simulated cloth with a ribbed cuff.
 
 Next to the scene around it:
 
