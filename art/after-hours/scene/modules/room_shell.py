@@ -31,7 +31,8 @@ def walls():
     # Nominal corner 4.8 x 4.0 x 2.8. The back wall stops at x=1.30; `beyond` starts behind it.
     box('back_wall', (3.70, .22, H), (-.55, 2.11, H / 2), BRICK, 0, scale=1.15, grain='z', offs=(.13, 0))
     box('pier_return', (.02, .24, H), (1.31, 2.11, H / 2), BRICK, 0, scale=1.15, grain='z')
-    box('left_wall', (.2, 6.4, H), (-2.5, -.9, H / 2), PLASTER, 0, scale=3.2, grain='z')
+    left = box('left_wall', (.2, 6.4, H), (-2.5, -.9, H / 2), PLASTER, 0, scale=3.2, grain='z')
+    trim_at(left, 2.21, False)                       # or its end would stand 8 cm proud of the brick in the back room
     box('header', (1.5, .22, .42), (2.05, 2.11, H - .21), TIMBER, .006, scale=2.0, grain='z', rot=(0, 0, 0))
     box('floor', (7.4, 4.3, .05), (1.1, .15, -.025), FLOOR, 0, scale=2.0, grain='x', offs=(0, 0))
     box('floor_front', (7.4, 1.9, .05), (1.1, -2.95, -.025), FLOOR, 0, scale=2.0, grain='x')

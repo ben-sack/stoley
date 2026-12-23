@@ -10,12 +10,23 @@ import BackRoom from '../back/BackRoom'
 import Lounge from '../back/Lounge'
 import PoolTable from '../back/PoolTable'
 import { corner } from '../corner/zone'
-import { overCloth } from './materials'
+import { withBounce } from './materials'
 
 /** Light from the green cloth and the rails, as a share of a white surface. */
 const BOUNCE = new THREE.Color().setRGB(0.17, 0.19, 0.12)
 const POOL_MATERIALS = ['pool_balls', 'pool_cue']
-const onTable: ZoneDef['material'] = (src) => (POOL_MATERIALS.includes(src.name) ? overCloth(src, BOUNCE) : null)
+const onTable: ZoneDef['material'] = (src) => (POOL_MATERIALS.includes(src.name) ? withBounce(src, BOUNCE) : null)
+
+/** As much as the bake puts on the front of the set. */
+const TV_LIGHT = new THREE.Color().setRGB(1.0, 0.74, 0.5)
+/** Metal shows only what it reflects, and in this corner there is no real light to reflect. The bake treats metal as paint, so let it show some of that. */
+const inLounge: ZoneDef['material'] = (src, mesh) => {
+  let still = false
+  for (let o: THREE.Object3D | null = mesh; o; o = o.parent) still ||= o.name.startsWith('static_')
+  const m = still ? src.clone() : withBounce(src, TV_LIGHT)
+  m.metalness = Math.min(m.metalness, 0.35)
+  return m
+}
 
 /** One entry per zone. See docs/after-hours/contracts.md, "Adding a zone". */
 export const ZONES: Record<ZoneId, ZoneDef> = {
@@ -24,7 +35,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
   bar: { id: 'bar', data: barData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
-  lounge: { id: 'lounge', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], View: Lounge },
+  lounge: { id: 'lounge', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
   pool: { id: 'pool', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
 }
 /** The zone a view cannot do without. The camera waits in the opening until it is there. */

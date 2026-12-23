@@ -1,7 +1,10 @@
 .controls {
   max-width: 46rem;
   margin: auto;
-  padding: 0 1rem 1rem;
+  padding: 0.75rem 1rem 1rem;
+  /* the cue points at the player, straight through here */
+  background: #14100df2;
+  border-radius: 4px;
   color: #f1e6d2;
   font-size: 0.9rem;
   line-height: 1.4;

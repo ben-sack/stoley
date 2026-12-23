@@ -18,7 +18,7 @@ ZONES = {
     'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar'], lightmap=1.0,
         texels={'beyond': lambda c: .32 if c.z > 2.6 else 1, 'pool': lambda c: .35 if c.z < .74 or c.z > 1.7 else 1},
         white={'beyond': 3.0, 'pool': 2.5}, cameras=False),
-    'lounge': dict(modules=['tv'], context=['corner', 'beyond', 'bar'], lightmap=.5, texels={}, white={'tv': 1.5}, cameras=False),
+    'lounge': dict(modules=['tv'], context=['corner', 'beyond', 'bar'], lightmap=1.0, texels={}, white={'tv': 1.5}, cameras=False),
     'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge'], lightmap=.5, texels={}, white={'bar': 2.0}, cameras=False),
     'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
 }

@@ -32,17 +32,18 @@ export function useBakedLight(mat: THREE.MeshStandardMaterial, lightMap: THREE.T
 }
 
 /**
- * Balls and cue under the pool lamp. The runtime has one light over the table and none of the light that comes back up from the cloth and the
- * rails, so without this the lower half of every ball would be black.
+ * A constant share of soft light for moving parts, which have no lightmap. Balls and cue: the runtime has one light over the table and none of
+ * what comes back up from cloth and rails, so without this the lower half of every ball would be black. The television's dials: no real light
+ * reaches them at all.
  */
-export function overCloth(src: THREE.MeshStandardMaterial, bounce: THREE.Color) {
+export function withBounce(src: THREE.MeshStandardMaterial, bounce: THREE.Color) {
   const m = src.clone()
   m.onBeforeCompile = (s) => {
     s.uniforms.ahBounce = { value: bounce }
     s.fragmentShader = swap(swap(s.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 ahBounce;'), '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ahBounce * ( .62 - .38 * inverseTransformDirection( normal, viewMatrix ).y );')
   }
-  m.customProgramCacheKey = () => 'after-hours-over-cloth'
+  m.customProgramCacheKey = () => 'after-hours-bounce'
   return m
 }
 

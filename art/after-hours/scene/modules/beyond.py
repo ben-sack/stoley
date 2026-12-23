@@ -44,6 +44,20 @@ def pendant(name, x, y, z, power, angle=140):
     lathe(name + '_cord', [(.003, .14), (.003, H - z)], (x, y, z), RUBBER, 6)
     light('L_' + name, 'SPOT', (x, y, z + .02), power, .03, WARM, (x, y, 0), angle, .5)
 
+def tv_spot():
+    """A ceiling spot like the two over the records, on the front of the television: the dials have to be readable with the set off."""
+    p = Vector((-1.05, 4.36, 2.50)); at = Vector((-2.09, 2.65, .62)); d = (at - p).normalized()
+    lathe('spot_tv_can', [(.0, -.07), (.028, -.07), (.032, -.06), (.034, .06), (.030, .06), (.028, .02), (0, .02)], p, STEEL_D, 32, rot=d.to_track_quat('Z', 'Y').to_euler())
+    lathe('spot_tv_stem', [(.006, 0), (.006, .13)], p, STEEL_D, 10)
+    light('L_spot_tv', 'SPOT', p + d * .075, 260, .022, (1, .74, .50), at, 34, .8)
+
+def ceiling_fill():
+    """Bake only, and it is not a lamp anybody could point to: light scattered back up from floor and table, so that beams and boards do not
+    merge into one black slab above the opening."""
+    l = bpy.data.lights.new('L_far_fill', 'AREA'); l.energy = 60; l.size = 5; l.color = (1, .72, .48)
+    link(bpy.data.objects.new('L_far_fill', l)).location = (1.2, 5.4, 2.05); bpy.data.objects['L_far_fill'].rotation_euler = (math.pi, 0, 0)
+
 def build():
     floor(); shell(); through(far=True); beams(); skirting()
     pendant('pendant_lounge', -1.95, 3.90, 1.75, 420)
+    tv_spot(); ceiling_fill()

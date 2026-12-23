@@ -5,7 +5,7 @@ import type { V3, View, ViewName } from './scene-manifest'
  * Runtime axes, metres, [x, z]. Points and heights come from docs/after-hours/plans, option A.
  */
 type P2 = [number, number]
-type Point = 'front' | 'beside' | 'aisle' | 'opening' | 'inside' | 'behind' | 'turn'
+type Point = 'front' | 'beside' | 'aisle' | 'opening' | 'inside' | 'behind' | 'turn' | 'sit'
 export type Stop = Point | ViewName
 
 /** `yaw` is where a walker looks at that point: 0 is straight away from the arrival camera, positive turns left. Not wrapped, so that the
@@ -17,11 +17,12 @@ const POINTS: Record<Point, { at: P2; yaw: number }> = {
   opening: { at: [2.35, -1.6], yaw: 0 },
   inside: { at: [2.32, -2.72], yaw: 0.35 },
   behind: { at: [-0.1, -2.75], yaw: 1.75 }, // along the back of the brick wall
-  turn: { at: [-0.7, -3.5], yaw: 2.3 },
+  turn: { at: [-0.6, -3.5], yaw: 2.1 },
+  sit: { at: [-0.85, -4.4], yaw: 2.6 }, //     between the sofa's place and the story table's
 }
 const ROADS: [Stop, Stop][] = [
   ['overview', 'front'], ['overview', 'aisle'], ['cabinet', 'front'], ['cabinet', 'deck'], ['front', 'beside'], ['beside', 'aisle'],
-  ['aisle', 'opening'], ['opening', 'pool'], ['opening', 'inside'], ['inside', 'behind'], ['pool', 'behind'], ['behind', 'turn'], ['turn', 'lounge'],
+  ['aisle', 'opening'], ['opening', 'pool'], ['opening', 'inside'], ['inside', 'behind'], ['pool', 'behind'], ['behind', 'turn'], ['turn', 'sit'], ['sit', 'lounge'],
 ]
 /** The three approved views of the corner see each other: the camera glides straight between them, as it always has. */
 const CORNER: Stop[] = ['overview', 'cabinet', 'deck']

@@ -107,7 +107,9 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 | `pool`, `lounge` | anywhere | the routes in `lib/after-hours/walk.ts`, 2.5 to 4 s |
 
 - `walk.ts` is pure. `walk.test.ts` flies every route, and every change of mind on the way, at wide and phone size, and fails if the camera comes within 0.25 m of a wall or a piece of furniture. Add new furniture to its list. From the records the way passes over the low table, never less than 0.8 m above the candle.
+- The television's view is between the places of the sofa and the story table, at the height of somebody sitting. Keep that strip (runtime z −4.35 to −4.75) free.
 - A walk can be skipped. Reduced motion cuts.
+- The corner's lamps cast no shadows at runtime. Zones behind the brick set `behindWall`, which lets those lamps in only through the opening.
 - `across` in `VIEWS` is the narrowest a phone may show, in degrees. The vertical `fov` opens up to keep it.
 - The bar is not a destination until it is modelled properly.
 
