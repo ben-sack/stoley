@@ -71,7 +71,7 @@ MH_SKINS = {'aksel': ('mindfront_aksel_skin/Aksel_Skin_diffuse.png', 'mindfront_
             'african': ('mindfront_skin_male_african_middleage/skin_male_african_middleage.png', 'mindfront_skin_male_african_middleage/skin_male_african_middleage_NRM.png'),
             'eurasian': ('onlytheghosts_old_eurasian_male/old_eurasian_male_diffuse.png', None), 'bronze': ('toigo_light_skin_male_bronze/young_lightskinned_male_diffuse_Bronze.png', None)}
 
-def makehuman(which='aksel', target='caucasian-male-young', forearm=True):
+def makehuman(which='aksel', target='caucasian-male-young', forearm=True, upper=False):
     """MakeHuman's CC0 base mesh, shape target, weights and rig, read as plain data: no MakeHuman or MPFB code is used."""
     co, uv, faces, g = [], [], [], ''; joints = {}
     for l in open(D + 'mpfb2-data/base.obj'):
@@ -88,7 +88,7 @@ def makehuman(which='aksel', target='caucasian-male-young', forearm=True):
         t = l.split()
         if len(t) == 4 and t[0].isdigit(): co[int(t[0])] += Vector(map(float, t[1:]))
     conv = lambda v: Vector((v.x, -v.z, v.y)) * .1                                       # decimetres, Y up, facing +Z -> Blender
-    W = {k: v for k, v in json.load(open(D + 'mpfb2-data/weights.default.json'))['weights'].items() if k.endswith('.R') and k.startswith(('finger', 'metacarpal', 'wrist') + (('lowerarm',) if forearm else ()))}
+    W = {k: v for k, v in json.load(open(D + 'mpfb2-data/weights.default.json'))['weights'].items() if k.endswith('.R') and k.startswith(('finger', 'metacarpal', 'wrist') + (('lowerarm',) if forearm else ()) + (('upperarm',) if upper else ()))}
     s = {}
     for v in W.values():
         for i, w in v: s[i] = s.get(i, 0) + w

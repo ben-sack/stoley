@@ -1,0 +1,49 @@
+"""Third step: the arm as plain arrays, its skin pictures, and the poses. AH_ASSETS/venv/bin/python pack_data.py <work folder>. Then pack.mjs."""
+import sys, os, json, numpy as np
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+from body import *
+from PIL import Image, ImageDraw, ImageFilter
+D = sys.argv[1]; A = Arm(D + '/arm.npz'); at = json.load(open(D + '/atlas.json')); size = at['size']; Z = np.load(D + '/arm.npz')
+SRC = os.path.expanduser(os.environ.get('AH_ASSETS', '~/Projects/stoley-assets')) + '/hands/makehuman-skins02/x/skins/mindfront_aksel_skin/Aksel_Skin_'
+idx = np.argsort(-A.W, 1)[:, :4]; w = np.take_along_axis(A.W, idx, 1); w /= w.sum(1, keepdims=True)
+for n, a, t in (('position', A.v, 'f4'), ('normal', A.n, 'f4'), ('uv', Z['uv'], 'f4'), ('joints', idx, 'u2'), ('weights', w, 'f4'), ('index', A.tri, 'u4')): np.asarray(a).astype(t).tofile(f'{D}/arm.{n}.bin')
+
+used = Image.new('L', size); dr = ImageDraw.Draw(used); uv = Z['uv'] * size
+for t in A.tri: dr.polygon([tuple(uv[i]) for i in t], fill=255)
+used = used.filter(ImageFilter.MaxFilter(9))                              # nothing of the body but the arm is kept
+for name, f, k, flat in (('skin_color', 'diffuse.png', 2, (190, 140, 115)), ('skin_normal', 'NRM.png', 1, (128, 128, 255))):
+    im = Image.open(SRC + f).convert('RGB'); assert im.size == (2048, 2048); base = Image.new('RGB', size, flat); out = base.copy()
+    for x0, y0, x1, y1, x in at['rects']: out.paste(im.crop((x0, y0, x1, y1)), (x, 0))
+    Image.composite(out, base, used).resize((size[0] * k, size[1] * k), Image.LANCZOS).save(f'{D}/{name}.png')
+
+head = {'hand': 'wrist', 'cuff': 'wrist', 'fore': 'elbow', 'upper': 'elbow'}; bones = []
+for b in A.bones:
+    p = A.j['elbow'] * .5 if b == 'mid' else A.j[head.get(b, b)]; up = None if b[0] != 'f' or b == 'fore' else 'hand' if b[2] == '1' else b[:2] + str(int(b[2]) - 1)
+    bones.append({'name': b, 'parent': up, 'head': p.round(6).tolist()})
+def but(p, **k):
+    q = p.copy(); n = {'spread': 0, 'base': 1, 'twist': 2, 'middle': 3, 'end': 4, 'k2': 6, 'm2': 7}
+    for a, d in k.items():
+        if a in n: q[n[a]] += np.radians(d)
+        elif a == 'knuckles': q[[9, 12, 15]] += np.radians(d)
+        elif a == 'middles': q[[10, 13, 16]] += np.radians(d)
+    return q
+hands = {}
+for h in ('left', 'right'):
+    f = np.load(f'{D}/fit_{h}.npz'); p = f['p'][6:]; s = {'left': 1., 'right': 1.12}[h]
+    rest = np.radians([14, 14, -8, 8, 14, 0, 20, 24, 0, 27 * s, 32, 0, 31 * s, 36, -2, 34, 34])
+    P = {'hold': p, 'open': but(p, base=-13 * s, middle=-4, k2=-9 / s, m2=-6, knuckles=-6, middles=-7), 'soft': but(p, knuckles=7 * s, middles=9), 'rest': rest}
+    hands[h] = {'grip': {'position': f['root'][:3, 3].round(6).tolist(), 'rotation': quat(f['root'][:3, :3])}, 'poses': {k: {b: quat(R) for b, R in A.local(q).items()} for k, q in P.items()}}
+up = unit(A.j['shoulder'] - A.j['elbow'])
+json.dump({'bones': bones, 'hands': hands, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
+           'skinTile': [round(s * at['metresPerPixel'] / .014, 2) for s in size]}, open(D + '/pov.json', 'w')); print('packed', D, len(A.v), 'vertices', len(A.tri), 'triangles')
+
+# fine lines of the skin, our own: a small repeating relief, one tile is 14 mm
+N = 256; g = np.random.default_rng(7); y, x = np.mgrid[:N, :N] / N
+def cells(count, squash):
+    d1 = np.full((N, N), 9.); d2 = d1.copy()
+    for a, b in g.random((count, 2)):
+        dx, dy = np.abs(x - a), np.abs(y - b); d = np.hypot(np.minimum(dx, 1 - dx) * squash, np.minimum(dy, 1 - dy)); d2 = np.where(d < d1, d1, np.minimum(d2, d)); d1 = np.minimum(d1, d)
+    return d2 - d1
+h = np.minimum(cells(170, 1.25) * 26, 1) * .75 + np.minimum(cells(620, 1) * 46, 1) * .25; F = np.fft.fft2(h); k = np.hypot(*np.meshgrid(np.fft.fftfreq(N), np.fft.fftfreq(N))); h = np.fft.ifft2(F * np.exp(-(k * 5.5) ** 2)).real
+r = np.stack((-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 2.2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 2.2, np.ones_like(h)), -1); r /= np.linalg.norm(r, axis=-1, keepdims=True)
+Image.fromarray(((r * .5 + .5) * 255).round().astype('uint8')).save(D + '/skin_detail.png')
