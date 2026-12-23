@@ -12,7 +12,7 @@ function measure() {
   let top = rig.root; while (top.parent) top = top.parent
   const node = (n) => top.getObjectByName(n), local = (o) => new THREE.Matrix4().copy(o.matrixWorld).invert()
   const v = new THREE.Vector3(), q = new THREE.Vector3(), camera = new THREE.Vector3(-0.36, 1.13, -1.16)
-  const rec = local(node('record_' + goal)), jacket = local(node('sleeve_' + goal)), res = {}
+  const rec = local(node('record_' + goal)), jacket = local(node('sleeve_' + goal)), res = {}, gap = {}
   const box = (v, a, b) => Math.min(v.x - a[0], b[0] - v.x, v.y - a[1], b[1] - v.y, v.z - a[2], b[2] - v.z)
   const worst = (k, d, at) => { if (d > (res[k]?.mm ?? 0) / 1000 + 1e-9) res[k] = { mm: +(d * 1000).toFixed(1), at } }
   for (const m of rig.meshes) {
@@ -25,6 +25,7 @@ function measure() {
       // the thumb belongs above the record and the fingers below it: how far does each come out on the wrong side?
       const deep = bone.startsWith('finger1') ? 0.0021 - q.y : bone.startsWith('finger') ? q.y : 0
       if (deep < 0.03) worst(kind + ' through record', Math.min(0.1508 - Math.hypot(q.x, q.z), deep), bone)
+      if (kind === 'skin' && Math.hypot(q.x, q.z) < 0.1508 && /^finger\d/.test(bone)) { const f = bone[6], d = (f === '1' ? q.y - 0.0021 : -q.y) * 1000; if (d < (gap[f] ?? 99)) gap[f] = +d.toFixed(2) }
       worst(kind + ' in platter', Math.min(0.1535 - Math.hypot(v.x + 0.655, v.z + 1.7), v.y - 0.80, 0.8445 - v.y), bone)
       worst(kind + ' in plinth', box(v, [-0.835, 0.72, -1.885], [-0.365, 0.8175, -1.515]), bone)
       worst(kind + ' in console', box(v, [-1.38, 0.2, -2], [0.38, 0.72, -1.5]), bone)
@@ -35,7 +36,7 @@ function measure() {
   const tip = {}        // last joint of each finger in the record's own space: it must not move while the record is held
   for (const f of [1, 2, 3, 4, 5]) tip[f] = rig.bones[`finger${f}-3`].getWorldPosition(v).applyMatrix4(rec).toArray().map((x) => +(x * 1000).toFixed(2))
   const { flex, side, twist } = p.wrist
-  return { open: +p.open.toFixed(3), flex: Math.round(flex), side: Math.round(side), twist: Math.round(twist), wrist: p.bones.hand.p.toArray().map((x) => +x.toFixed(4)), elbow: p.elbow.toArray().map((x) => +x.toFixed(4)), turn: Object.fromEntries(['hand', 'cuff', 'fore', 'upper', 'finger3-2'].map((n) => [n, p.bones[n].q.toArray()])), tip, ...res }
+  return { open: +p.open.toFixed(3), flex: Math.round(flex), side: Math.round(side), twist: Math.round(twist), wrist: p.bones.hand.p.toArray().map((x) => +x.toFixed(4)), elbow: p.elbow.toArray().map((x) => +x.toFixed(4)), turn: Object.fromEntries(['hand', 'cuff', 'fore', 'upper', 'finger3-2'].map((n) => [n, p.bones[n].q.toArray()])), tip, gap, ...res }
 }
 
 for (let t = T.start; t <= T.end + 1e-6; t += 1 / fps) { await s.seek(t); rows.push({ t: +t.toFixed(4), ...(await s.page.evaluate(measure)) }) }
@@ -53,6 +54,7 @@ for (const [n, f] of Object.entries(series)) {
   const d = rows.slice(1).map((r, i) => f(r, rows[i])), dd = d.slice(1).map((x, i) => Math.abs(x - d[i])), top = (a) => a.indexOf(Math.max(...a))
   console.log(n.padEnd(18), 'per frame, most', Math.max(...d).toFixed(1), 'at', rows[top(d) + 1].t.toFixed(2), '| change between frames, most', Math.max(...dd).toFixed(2), 'at', rows[top(dd) + 1].t.toFixed(2))
 }
+console.log('gap to the record while held, mm (1 is the thumb, minus is overlap)', held[5].gap)
 const most = {}
 for (const r of rows) for (const [k, x] of Object.entries(r)) if (/ in | through /.test(k) && x.mm > (most[k]?.mm ?? 0)) most[k] = { ...x, t: r.t }
 console.log('deepest overlaps', most)

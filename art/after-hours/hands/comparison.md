@@ -2,7 +2,9 @@
 
 Checked 22 and 23 December 2026. Ben decides on the look.
 
-**Recommendation: go ahead with the MakeHuman hand, as a skinned model in dark knit sleeves.** In a still at the turntable camera it belongs in the room. It is not yet proven in the browser or in motion, so treat this as a pass for the next step, not for shipping. The ritual still works without hands.
+**Update: the browser test is done, see [browser-test.md](browser-test.md).** The hand held up; the movement did not, and I recommend no hands in the current record change. What follows is the comparison and the still that came before it.
+
+**Best model: the MakeHuman hand, as a skinned model in dark knit sleeves.** In a still at the turntable camera it belongs in the room.
 
 ![Test at the turntable camera](images/turntable-hold.jpg)
 
@@ -43,19 +45,10 @@ Next to the scene around it:
 
 ## What this does not show
 
-- **The browser.** Skin, shadows and frame rate in three.js are untested.
-- **Motion.** One pose works. Reaching, gripping and letting go are where hands usually start to look false.
+- **The browser and motion.** Tested since, in [browser-test.md](browser-test.md).
 - **The right hand.** The solver finds a grip, but the thumb overlaps the record by up to 13 mm. In an earlier position its forearm crossed in front of the turntable camera, and the tonearm is on that side. Plan the turntable shots around the left hand, or change the camera.
 - **Lowering the record fully.** Fingers under the edge will meet the platter and deck. They must let go a few centimetres up, or change to a grip on the rim.
 - **The cue and TV.** The rig should suit both, but neither pose was tried.
-
-## Next step, if Ben agrees
-
-1. Export a skinned left hand, forearm and sleeve, with the hand's part of the skin texture cropped out. My estimate is under 1 MB and 15,000 to 25,000 triangles; neither is measured.
-2. Play one beat, `record-down`, in the browser. Stop there if it looks false in motion.
-3. Replace the simulated sleeve with a skinned one, since cloth cannot be simulated live.
-
-**For Ben:** which skin tone? Both tested skins work ([the other one](images/turntable-hold-other-skin.jpg)).
 
 ## Manifest row, for the integrator
 

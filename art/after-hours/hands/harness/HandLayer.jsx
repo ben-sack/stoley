@@ -1,7 +1,7 @@
 'use client'
 // Harness only: draws the hand over task C's record change. ?hand=1 turns it on. Needs ?stats=1, which exposes the ritual player.
 import { useEffect, useMemo, useState } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -22,7 +22,7 @@ function detail(mat, map, tile, amount, shine) {
 }
 
 export default function HandLayer() {
-  const { gl, scene } = useThree(), [rig, setRig] = useState(null)
+  const [rig, setRig] = useState(null)
   const on = useMemo(() => new URLSearchParams(window.location.search).has('hand'), [])
   useEffect(() => {
     if (!on) return
@@ -41,10 +41,12 @@ export default function HandLayer() {
     return () => { gone = true; root?.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose() } }) }
   }, [on])
 
-  const state = useMemo(() => ({ timeline: null, hand: null, first: true }), [])
-  useFrame(({ camera }) => {
+  const state = useMemo(() => ({ timeline: null, hand: null, warm: 0 }), [])
+  useFrame(() => {
     if (!rig) return
-    if (state.first) { state.first = false; rig.root.visible = true; gl.compile(scene, camera); window.__hand = { rig, state, THREE, ready: true } }     // compiled before it is needed, so it does not stutter in
+    // Drawn a few times under the floor first. Compiling the shaders alone still left a freeze of 0.7 s when the hand first appeared.
+    if (state.warm < 4) { state.warm++; rig.root.visible = true; rig.root.position.y = -5; if (state.warm === 4) window.__hand = { rig, state, THREE, ready: true }; return }
+    rig.root.position.y = 0
     const player = window.__afterHoursTimeline
     const timeline = player?.timeline ?? null
     if (timeline !== state.timeline) { state.timeline = timeline; state.hand = timeline?.beats.some((b) => b.name === 'record-down') ? createHand(rig.data, timeline, player.get().goal, window.__motion?.()) : null }
@@ -52,7 +54,7 @@ export default function HandLayer() {
     // The ritual can end before the hand has left the picture, so it keeps its own time after that.
     if (status === 'idle' && state.hand && state.last !== undefined) state.last = Math.min(state.hand.end, state.last + (window.__dt ?? 1 / 60)); else state.last = frame?.time
     const pose = state.hand?.at(state.last)
-    rig.root.visible = !!pose?.visible
+    rig.root.visible = !!pose?.visible && !window.__handOff      // the switch is for perf_hand.mjs
     if (!pose) return
     state.pose = pose
     for (const [n, b] of Object.entries(pose.bones)) { if (b.p) rig.bones[n].position.copy(b.p); rig.bones[n].quaternion.copy(b.q) }

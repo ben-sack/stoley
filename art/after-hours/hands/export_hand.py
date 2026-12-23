@@ -38,10 +38,13 @@ def but(**k):                                             # the grip with some j
     if 'knuckle' in k: q[[14, 17, 20, 23]] += np.radians(k['knuckle'])
     if 'middle' in k: q[[15, 18, 21, 24]] += np.radians(k['middle'])
     return q
+# smoothing the mesh thins the fingertips a little, so the fingers close by what the browser check measured as gaps
+SHORT = {2: .3, 3: 1.9, 4: .2, 5: .8}; LIFT = .0005; p = p.copy()
+for i, mm in SHORT.items(): b = f'finger{i}'; reach = np.linalg.norm(h.v[h.pad[i]] - h.head[b + '-1.R']); p[14 + (i - 2) * 3] += mm / 1000 / reach
 poses = {'pinch-edge': pose(p), 'open': pose(but(cmc=-16, mp=-12, ip=-6, knuckle=-16, middle=-6)), 'rest': pose(h.rest)}
 centre = np.array((-holds.CENTRE[0], *holds.CENTRE[1:])); wrist = (M['wrist.R'] @ np.append(w0, 1))[:3]
 data = {'bones': [{'name': b, 'parent': parent[b], 'head': head[b].round(6).tolist()} for b in BONES], 'poses': poses,
-        'grip': {'position': (K @ (wrist - centre)).round(6).tolist(), 'rotation': quat(M['wrist.R'][:3, :3])},      # the wrist in the record's own space
+        'grip': {'position': (K @ (wrist - centre) + (0, LIFT, 0)).round(6).tolist(), 'rotation': quat(M['wrist.R'][:3, :3])},      # the wrist in the record's own space
         'forearm': L, 'upperarm': UPPER, 'axis': (K @ ax0).round(6).tolist(), 'pads': {}, 'wristRest': {'side': (K @ h.side).round(6).tolist(), 'palm': (K @ h.palm).round(6).tolist()}}
 
 # ---- skin: cut inside the sleeve, smoothed once
