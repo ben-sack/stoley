@@ -10,7 +10,7 @@ ATLAS = json.load(open(C + 'gen/games/atlas.json')); bar.CELL.update(ATLAS['cell
 def materials():
     """Three in all: the atlas, and two that the bar brings as well: bar_props for bottles and brass, bar_clear for glasses."""
     barware.materials(); P = mat('games_props', col=C + 'gen/games/props.png', roughtex=C + 'gen/games/rough.png', emit=(1, 1, 1), emit_tex=C + 'gen/games/glow.png', emit_strength=GLOW); return P, bar.PROPS, barware.CLEAR
-GLOW = 2.0                                             # the site shows the tubes in the picture's own red, past the tone curve (pureGlow in registry.ts); above 1 their edges light up
+GLOW = 2.0                                             # only marks where the tubes are: the site gives them their red (pureGlow in registry.ts, NEON in materials.ts)
 def paper_material(P):
     """The atlas again, for paper on the wall while it is baked: light on its way to anything else passes through it. Sheets lying on each other
     half a millimetre apart would otherwise bake black, and that black creeps out round their edges. one_material() turns it back into the atlas."""

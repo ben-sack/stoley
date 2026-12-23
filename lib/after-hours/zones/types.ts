@@ -40,7 +40,7 @@ export interface ZoneDef {
   gloss?: Record<string, number>
   /** Stands behind the brick wall: the corner's lamps reach it only through the opening. */
   behindWall?: boolean
-  /** Materials whose glow is shown in the colours of its picture, untouched by the tone curve. */
+  /** Materials whose glow is neon: drawn in NEON's red (materials.ts), untouched by the tone curve. */
   pureGlow?: string[]
   /** Materials that keep alpha blending. All others with alpha become cut-outs. */
   blend?: string[]

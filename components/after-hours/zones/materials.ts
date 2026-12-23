@@ -73,17 +73,25 @@ export function behindWall(mat: THREE.Material) {
   mat.customProgramCacheKey = () => `${key}+behind-wall`
 }
 
+/** Neon, as linear RGB: the logo's red where the glass faces you, deeper at its sides. Far away a tube is one or two pixels wide and its own halo is
+ *  lighter than the red, so there it turns pale, as a bright tube does: otherwise the name is a dark, dotted line. */
+const NEON = { side: 'vec3( 1., .02, .012 )', front: 'vec3( 1., .075, .05 )', far: 'vec3( 1., .36, .28 )' }
 /**
- * What glows in this material is drawn in exactly the colours of its emissive picture, after tone mapping: the tone curve turns every bright red
- * into salmon, and a neon sign has the colour of the logo. Works on top of any patch above.
+ * What glows in this material is a neon tube and is drawn after tone mapping: the tone curve turns every bright red into salmon. The emissive
+ * picture only says where the tubes are. Works on top of any patch above.
  */
-export function pureGlow(mat: THREE.Material) {
+export function pureGlow(mat: THREE.MeshStandardMaterial) {
+  // smaller versions of the picture would mix the glow with its dark neighbours: dark edges on a tube seen from far away
+  if (mat.emissiveMap) { mat.emissiveMap.generateMipmaps = false; mat.emissiveMap.minFilter = THREE.LinearFilter; mat.emissiveMap.needsUpdate = true }
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
   mat.onBeforeCompile = (s, gl) => {
     before.call(mat, s, gl)
-    s.fragmentShader = swap(s.fragmentShader, '#include <tonemapping_fragment>', `gl_FragColor.rgb = max( gl_FragColor.rgb - totalEmissiveRadiance, 0. );
+    s.fragmentShader = swap(s.fragmentShader, '#include <tonemapping_fragment>', `float ahE = max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) );
+      gl_FragColor.rgb = max( gl_FragColor.rgb - totalEmissiveRadiance, 0. );
       #include <tonemapping_fragment>
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, min( totalEmissiveRadiance, 1. ), smoothstep( .02, .25, max( totalEmissiveRadiance.r, max( totalEmissiveRadiance.g, totalEmissiveRadiance.b ) ) ) );`)
+      float ahFace = saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), ahPx = length( fwidth( vViewPosition.xy ) ); // metres in one pixel
+      vec3 ahTube = mix( mix( ${NEON.side}, ${NEON.front}, ahFace * ahFace ), ${NEON.far}, smoothstep( .002, .008, ahPx ) );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, ahTube, smoothstep( .05, .3, ahE ) );`)
   }
   mat.customProgramCacheKey = () => `${key}+pure-glow`
 }
