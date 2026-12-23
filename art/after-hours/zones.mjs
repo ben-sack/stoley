@@ -27,7 +27,7 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
 {
   test('load and dispose three times: memory returns to the same place', async (p) => {
     await p.goto(lab + '?stats=1&quality=high&view=pool'); await ready(p) // the view that loads every zone
-    const all = ['beyond', 'bar', 'posters', 'lounge', 'pool', 'corner'], full = await memory(p), seen = { corner: [], beyond: [], bar: [], posters: [], lounge: [], pool: [], none: [] }
+    const all = ['beyond', 'bar', 'shelf', 'posters', 'lounge', 'pool', 'corner'], full = await memory(p), seen = { corner: [], beyond: [], bar: [], shelf: [], posters: [], lounge: [], pool: [], none: [] }
     for (let i = 0; i < 3; i++) {
       for (const id of all) { // one zone at a time, so textures they share must survive
         await act(p, 'dispose', id); seen[id].push(await memory(p)); await act(p, 'load', id)
@@ -58,8 +58,14 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     arrive(); await ready(p); must((await states(p)).beyond === 'ready', 'ready without beyond')
   })
   test('television and balls are not downloaded with the first view', async (p) => {
-    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?stats=1'); await ready(p); await p.waitForTimeout(1000)
-    must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'on-demand zone in the first view'); const s = await states(p); must(s.beyond === 'ready' && s.bar === 'ready' && s.posters === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
+    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?stats=1'); await ready(p); const early = urls.slice(); must(!early.some((u) => /zones\/(bar|lounge|pool)\//.test(u)) || (await states(p)).bar === 'loading', 'on-demand zone in the first view'); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready', null, { timeout: 15000 })
+    must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'television or balls loaded unasked'); const s = await states(p); must(s.beyond === 'ready' && s.shelf === 'ready' && s.posters === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
+  })
+  test('walking freely: the bar is asked for first, and one that comes late fades in without stopping anybody', async (p) => {
+    const order = []; let arrive; const held = new Promise((f) => { arrive = f }); p.on('request', (r) => { const m = r.url().match(/zones\/(bar|lounge|pool)\/model/); if (m) order.push(m[1]) }); await p.route('**/zones/bar/model.glb', async (r) => { await held; await r.continue() })
+    await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 45000 }); must(order[0] === 'bar', `asked for ${order}`)
+    await p.evaluate(() => window.__afterHoursFree.place(0.2, -4.6, 0.6, -0.1)); const op = () => p.evaluate(() => window.__afterHoursOpacity('static_bar')); must((await op()) === null, 'the bar is there already'); arrive()
+    const seen = []; const t = Date.now(); while (Date.now() - t < 20000) { const o = await op(); if (o !== null) seen.push(o); if (o === 1) break; await p.waitForTimeout(25) } must(seen.at(-1) === 1 && seen.some((v) => v > 0 && v < 1), `opacity went ${seen.slice(0, 12)}`)
   })
   test('television is slow: the camera waits in the opening, then walks on', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })
