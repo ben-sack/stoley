@@ -24,23 +24,23 @@ const EDGE = 0.1465                                    // the mat ends here: the
 
 export const MOTION = {
   // metres from the spindle. The last few millimetres of aim are a separate small stroke, after the big one
-  x: strokes(0.02, [[0.0045, 0.1, 1.45], [0, 1.62, 0.55]]),
-  z: strokes(0.45, [[0.006, 0, 1.6], [0, 1.68, 0.5]]),
+  x: strokes(0.02, [[0.0045, 0.1, 1.4], [0, 1.5, 0.5]]),
+  z: strokes(0.45, [[0.006, 0, 1.5], [0, 1.52, 0.5]]),
   // lowest point of the record above the mat: up from below the picture, over the console's edge, held over the spindle, lowered on to it, laid down
-  clear: strokes(-0.24, [[0.05, -0.1, 1.1], [0.021, 0.75, 0.95], [0.0092, 1.85, 0.6], [0, 2.3, 0.75]]),
-  pitch: strokes(26, [[5, 0.25, 1.2], [0, 1.2, 0.9]]),           // degrees, far edge up: the label faces the eyes on the way in
-  roll: strokes(-2, [[2.1, 0.7, 1.3], [0, 3.0, 0.34]]),          // degrees, right side up: the left edge lands first
-  yaw: strokes(-9, [[-1.5, 0.2, 1.5], [0, 1.7, 0.6]]),
-  landed: 3.34,
-  release: { left: 3.44, right: 3.53 }, open: 0.34,              // the fingers let go only when the record rests
-  leave: { left: [3.56, 1.3], right: [3.68, 1.36] },
+  clear: strokes(-0.24, [[0.062, -0.1, 1.1], [0.042, 0.75, 0.8], [0.0095, 1.5, 0.85], [0, 2.12, 0.72]]),
+  pitch: strokes(26, [[6, 0.25, 1.15], [0, 1.15, 0.95]]),           // degrees, far edge up: the label faces the eyes on the way in
+  roll: strokes(-2, [[2.1, 0.7, 1.3], [0, 2.76, 0.32]]),          // degrees, right side up: the left edge lands first
+  yaw: strokes(-9, [[-1.5, 0.2, 1.5], [0, 1.5, 0.6]]),
+  landed: 3.08,
+  release: { left: 3.17, right: 3.26 }, open: 0.34,              // the fingers let go only when the record rests
+  leave: { left: [3.29, 1.3], right: [3.41, 1.36] },
   slack: { left: 0.008, right: 0.0045 },                                                 // how far the fingertips clear the rim sideways before the arms move off
   body: -0.645, shoulder: V(0.205, 1.3, -1.2), upper: 0.3, hint: V(0.72, -0.6, 0.3),
-  begin: 0.22, end: 4.72,                                        // before and after this nothing is in the picture
+  begin: 0.22, end: 4.45,                                        // before and after this nothing is in the picture
 }
 export const BEATS = [
-  { name: 'pov-bring', start: 0, duration: 1.7 }, { name: 'pov-line-up', start: 1.7, duration: 0.6 }, { name: 'pov-lower', start: 2.3, duration: 0.75 },
-  { name: 'pov-lay', start: 3.05, duration: 0.29 }, { name: 'pov-let-go', start: 3.44, duration: 0.43 }, { name: 'pov-leave', start: 3.56, duration: 1.49 },
+  { name: 'pov-bring', start: 0, duration: 1.5 }, { name: 'pov-line-up', start: 1.5, duration: 0.52 }, { name: 'pov-lower', start: 2.02, duration: 0.82 },
+  { name: 'pov-lay', start: 2.84, duration: 0.24 }, { name: 'pov-let-go', start: 3.17, duration: 0.43 }, { name: 'pov-leave', start: 3.29, duration: 1.16 },
 ]
 
 export function createPov(data, m = MOTION) {
@@ -53,8 +53,8 @@ export function createPov(data, m = MOTION) {
 
   const turned = (pitch, yaw, roll) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * RAD, yaw * RAD, roll * RAD, 'ZXY'))
   const place = (x, z, clear, q) => { const n = Y.clone().applyQuaternion(q); return { p: V(x, clear + EDGE * Math.sqrt(Math.max(0, 1 - n.y * n.y)), z).add(SPINDLE), q } }
-  const still = (t) => mj(t, 1.1, 0.5) - mj(t, 2.1, 0.45)
-  const record = (t) => place(m.x(t) + 0.0007 * Math.sin(5.3 * t + 0.4) * still(t), m.z(t) + 0.0006 * Math.sin(4.1 * t + 2) * still(t), m.clear(t), turned(m.pitch(t), m.yaw(t), m.roll(t)))
+  const breath = (t) => mj(t, 1.0, 0.5) - mj(t, 1.9, 0.4)
+  const record = (t) => place(m.x(t) + 0.0007 * Math.sin(5.3 * t + 0.4) * breath(t), m.z(t) + 0.0006 * Math.sin(4.1 * t + 2) * breath(t), m.clear(t), turned(m.pitch(t), m.yaw(t), m.roll(t)))
   /** The way back: as if the hand still held a record and took it away along the path it came by. */
   const away = (k, s) => place(0.04 * mj(k, 0.1, 0.9) * (s === 'left' ? -1 : 1), 0.46 * mj(k, 0.1, 0.9), 0.075 * mj(k, 0, 0.5) - 0.33 * mj(k, 0.38, 0.62), turned(24 * mj(k, 0.15, 0.85), 0, 0))
   const mirror = (o) => ({ p: flipP(o.p), q: flipQ(o.q) })
@@ -68,23 +68,27 @@ export function createPov(data, m = MOTION) {
     const wrist = p.applyQuaternion(r.q).add(r.p), q = r.q.clone().multiply(grip[s].q)
     return { wrist, q, open }
   }
-  function arm(h, s) {
-    const S = m.shoulder.clone().add(V(s === 'left' ? -m.body : m.body, 0, 0)), rest = S.clone(), a = m.upper, d = h.wrist.clone().sub(S); let D = d.length(); const most = (a + L) * 0.985
+  function arm(h, s, body) {
+    const S = body ? V(s === 'left' ? -body[0] : body[0], body[1], body[2]).add(V(m.shoulder.x, 0, 0)) : m.shoulder.clone().add(V(s === 'left' ? -m.body : m.body, 0, 0)), rest = S.clone(), a = m.upper, d = h.wrist.clone().sub(S); let D = d.length(); const most = (a + L) * 0.985
     if (D > most) { S.addScaledVector(d, 1 - most / D); D = most }        // leans in rather than stretch
     d.normalize(); const x = (a * a - L * L + D * D) / (2 * D), y = Math.sqrt(Math.max(0, a * a - x * x)), out = m.hint.clone().addScaledVector(d, -m.hint.dot(d)).normalize()
     const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), f = elbow.clone().sub(h.wrist).normalize(), u = S.clone().sub(elbow).normalize()
     return { lean: S.distanceTo(rest), elbow, f, u, n: new THREE.Vector3().crossVectors(f.clone().negate(), u).normalize() }
   }
-  function side_(t, s) {
-    const h = hand(t, s), r = arm(h, s), cuff = new THREE.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(h.q), r.f).multiply(h.q)
+  function limb(h, s, body) {
+    const r = arm(h, s, body), cuff = new THREE.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(h.q), r.f).multiply(h.q)
     const fore = basis(r.f, r.n).multiply(foreRest), upper = basis(r.u, r.n).multiply(upRest)
     if (cuff.dot(fore) < 0) fore.set(-fore.x, -fore.y, -fore.z, -fore.w)
     const mid = fore.clone().slerp(cuff, 0.5), bones = { hand: { p: h.wrist, q: h.q }, cuff: { p: h.wrist.clone(), q: cuff }, mid: { p: h.wrist.clone().lerp(r.elbow, 0.5), q: mid }, fore: { p: r.elbow, q: fore }, upper: { p: r.elbow.clone(), q: upper } }
+    return { bones, r, cuff, fore }
+  }
+  function side_(t, s) {
+    const h = hand(t, s), { bones, r, cuff, fore } = limb(h, s)
     for (const n of names) {
       const f = +n[1], late = f === 1 ? 0 : 0.035 * (f - 2), P = pose[s], open = mj(t, m.release[s] + late, m.open)
       const q = P.hold[n].clone().slerp(P.open[n], open)
       // the free fingers give a little while the record is lowered, and close again on the way out
-      if (f > 2) q.slerp(P.soft[n], 0.3 * (mj(t, 1.5 + 0.06 * f, 0.9) - mj(t, 2.9, 0.6)))
+      if (f > 2) q.slerp(P.soft[n], 0.3 * (mj(t, 1.4 + 0.06 * f, 0.9) - mj(t, 2.65, 0.6)))
       bones[n] = { q: q.slerp(P.rest[n], 0.9 * mj(t, m.leave[s][0] + 0.2 + late, 0.62)) }
     }
     const e = r.f.clone().applyQuaternion(h.q.clone().invert()).negate(), rel = cuff.clone().invert().multiply(fore), tw = 2 * Math.atan2(V(rel.x, rel.y, rel.z).dot(axis), rel.w)
@@ -96,5 +100,15 @@ export function createPov(data, m = MOTION) {
     const t = Math.min(m.end, m.begin + Math.max(0, time))
     return { time: t - m.begin, visible: t > m.begin && t < m.end, record: record(t), landed: t >= m.landed, held: { left: t <= m.release.left, right: t <= m.release.right }, left: side_(t, 'left'), right: side_(t, 'right') }
   }
-  return { at, beats: BEATS.map((b) => ({ ...b, start: Math.max(0, b.start - m.begin), duration: b.start ? b.duration : b.duration - m.begin })), duration: m.end - m.begin }
+  /** A single picture for the storyboard: hands given as wrist and finger rotations, both as a right hand's. */
+  function still(x) {
+    const out = {}
+    for (const [s, g] of Object.entries(x.hands)) {
+      const { bones } = limb({ wrist: Va(g.p), q: Qa(g.q) }, s, x.body); for (const [n, q] of Object.entries(g.fingers)) bones[n] = { q: Qa(q) }
+      if (s === 'left') for (const b of Object.values(bones)) { if (b.p) flipP(b.p); flipQ(b.q) }
+      out[s] = { bones }
+    }
+    return out
+  }
+  return { at, still, beats: BEATS.map((b) => ({ ...b, start: Math.max(0, b.start - m.begin), duration: b.start ? b.duration : b.duration - m.begin })), duration: m.end - m.begin }
 }

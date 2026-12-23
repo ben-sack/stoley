@@ -117,11 +117,18 @@ export default function PovLayer() {
     if (!rig) return
     if (st.warm < 4) {                     // drawn a few times under the floor first, so that nothing is compiled when the hands first appear
       st.warm++; rig.root.visible = true; rig.root.position.y = -5
-      if (st.warm === 4) window.__pov = { rig, st, THREE, camera, duration: rig.pov.duration, beats: rig.pov.beats, ready: true, seek: (t) => { st.time = t; st.playing = false }, play: () => { st.time = 0; st.playing = true } }
+      if (st.warm === 4) window.__pov = { rig, st, THREE, camera, duration: rig.pov.duration, beats: rig.pov.beats, ready: true, seek: (t) => { st.time = t; st.playing = false }, play: () => { st.time = 0; st.playing = true }, still: (x) => { st.still = x } }
       return
     }
     rig.root.position.y = 0
     if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= rig.pov.duration) { st.time = rig.pov.duration; st.playing = false } }
+    if (st.still) {                        // storyboard: one arranged picture, nothing moves
+      const x = st.still, p = rig.pov.still(x); rig.root.visible = true
+      for (const s of ['left', 'right']) { rig[s].root.visible = !!p[s]; if (p[s]) for (const [n, b] of Object.entries(p[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) } }
+      st.home ??= new Map(); for (const [o, h] of st.home) { o.position.copy(h.p); o.quaternion.copy(h.q); o.visible = h.v }      // what the last still moved goes home
+      for (const [n, v] of Object.entries(x.nodes)) { const o = scene.getObjectByName(n); if (!st.home.has(o)) st.home.set(o, { p: o.position.clone(), q: o.quaternion.clone(), v: o.visible }); o.visible = !v.hide; if (v.angles) o.rotation.set(v.angles[0], v.angles[1], 0, 'YXZ'); else if (v.p) { o.position.set(...v.p); if (n.startsWith('record_')) o.position.sub(SPINDLE); o.quaternion.set(...v.q) } }
+      camera.position.set(...x.eye); camera.lookAt(...x.look); camera.fov = x.fov; camera.updateProjectionMatrix(); return
+    }
     const f = (st.frame = rig.pov.at(st.time))
     rig.root.visible = f.visible && st.hands
     for (const s of ['left', 'right']) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) }
