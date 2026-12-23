@@ -15,20 +15,25 @@ export default function Turntable({ zone, state, playback, view, reduced, onView
     arm.rotation.order = 'YXZ'
     return { platter: zone.node('tt_platter'), arm }
   }, [zone])
-  const anim = useRef({ speed: 0 }).current
+  const anim = useRef({ speed: 0, cued: '' }).current
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05)
     const playing = state.status === 'playing'
+    if (playing) anim.cued = state.id
+    else if (state.id !== anim.cued || state.status !== 'paused') anim.cued = ''
     // The platter only turns while the audio element reports that it is playing.
     anim.speed = damp(anim.speed, playing ? 1 : 0, playing ? 3.2 : 2.2, dt)
     if (!reduced || playing) platter.rotation.y -= anim.speed * ((PLATTER_RPM * Math.PI * 2) / 60) * dt
-    const engaged = playing || state.status === 'paused'
+    const engaged = anim.cued === state.id
     const yaw = engaged ? TONEARM.outer + (TONEARM.inner - TONEARM.outer) * playback.progress() : TONEARM.rest
     const far = Math.abs(arm.rotation.y - yaw) > 0.02
-    arm.rotation.x = damp(arm.rotation.x, far || state.status === 'paused' ? TONEARM.lift : 0, 9, dt)
-    arm.rotation.y = reduced ? yaw : damp(arm.rotation.y, yaw, 2.6, dt)
-  })
+    const lift = (far && !reduced) || (engaged && !playing) ? TONEARM.lift : 0
+    arm.rotation.x = reduced ? lift : damp(arm.rotation.x, lift, 18, dt)
+    if (reduced || !far || arm.rotation.x < TONEARM.lift * 0.8) {
+      arm.rotation.y = reduced ? yaw : damp(arm.rotation.y, yaw, engaged ? 4 : 9, dt)
+    }
+  }, -2)
 
   return view === 'cabinet' ? <Target position={[-0.6, 0.82, -1.7]} size={[0.5, 0.2, 0.4]} onPick={() => onView('deck')} /> : null
 }
