@@ -28,7 +28,7 @@ function flesh(mat, fine, tile) {
 }
 
 /** The site's still surfaces take their light from the bake and ignore moving shadows. Here the deck lamp's own share is taken out again where a
- *  hand or a record stands in its light. A change to zones/materials.ts would do the same on the site; it has to be there before the first picture. */
+ *  hand or a record stands in its light. Off unless ?shadows=1: it costs up to 0.7 ms a frame, and the room has none to spare. A change to zones/materials.ts would do the same on the site; it has to be there before the first picture. */
 function catchShadows(scene) {
   const done = new Set()
   scene.traverse((o) => {
@@ -39,8 +39,12 @@ function catchShadows(scene) {
       before.call(mat, s, gl)
       const begin = THREE.ShaderChunk.lights_fragment_begin, at = begin.indexOf('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap')
       if (at < 0 || !s.fragmentShader.includes('irradiance += lightMapIrradiance * clamp(')) throw new Error('cannot add moving shadows')
-      const end = begin.indexOf(';', at) + 1, line = begin.slice(at, end).replace('directLight.color *=', 'float ahSeen =')
-      s.fragmentShader = s.fragmentShader.replace('float ahN = 0.;', 'float ahN = 0.; float ahBlocked = 0.;')
+      const end = begin.indexOf(';', at) + 1, line = 'float ahSeen = directLight.visible ? ahShade( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, vSpotLightCoord[ i ] ) : 1.0;'
+      // five looks at the shadow map. three.js takes many more for its soft shadows, which cost about 2 ms a frame here on an M2
+      const shade = `float ahShade( sampler2D map, vec2 size, float bias, vec4 c ) {
+        c.xyz /= c.w; c.z += bias; if ( c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1. ) return 1.; vec2 d = 1.6 / size;
+        return ( 2. * texture2DCompare( map, c.xy, c.z ) + texture2DCompare( map, c.xy + d * vec2( 1., .4 ), c.z ) + texture2DCompare( map, c.xy + d * vec2( -.4, 1. ), c.z ) + texture2DCompare( map, c.xy + d * vec2( -1., -.4 ), c.z ) + texture2DCompare( map, c.xy + d * vec2( .4, -1. ), c.z ) ) / 6.; }`
+      s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#if NUM_SPOT_LIGHT_SHADOWS > 0\n' + shade + '\n#endif').replace('float ahN = 0.;', 'float ahN = 0.; float ahBlocked = 0.;')
         .replace('#include <lights_fragment_begin>', begin.slice(0, at) + line + ' ahBlocked += ( 1. - ahSeen ) * saturate( dot( ahNormal, directLight.direction ) ) * dot( directLight.color, vec3( .333 ) ) / PI; directLight.color *= ahSeen;' + begin.slice(end))
         .replace('irradiance += lightMapIrradiance * clamp(', 'irradiance += lightMapIrradiance * ( 1. - clamp( ahBlocked / max( ahLum, .001 ), 0., .8 ) ) * clamp(')
     }
@@ -110,7 +114,7 @@ export default function PovLayer() {
     })
     return () => { gone = true; made.forEach((f) => f()) }
   }, [on, go, prime, gl])
-  useEffect(() => { if (on && !new URLSearchParams(window.location.search).has('noshadow')) window.__povShadows = catchShadows(scene) }, [on, scene])
+  useEffect(() => { if (on && new URLSearchParams(window.location.search).has('shadows')) window.__povShadows = catchShadows(scene) }, [on, scene])
   const st = useMemo(() => ({ warm: 0, time: 0, playing: false, hands: true, camera: true, frame: null }), [])
   useFrame((_, dt) => {
     if (prime && prime.root.visible && ++prime.frames > 8) prime.root.visible = false
