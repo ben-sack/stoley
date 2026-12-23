@@ -1,10 +1,14 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
+import { POOL_SOUNDS } from '@/lib/after-hours/pool/sounds'
+import type { SoundOwner } from '@/lib/after-hours/sound'
 import styles from './pool.module.css'
 
-export function PoolControls({ game }: { game: PoolGame }) {
+export function PoolControls({ game, sound }: { game: PoolGame; sound: SoundOwner }) {
+  // The cue strikes 0.42 s after the press that may be the visit's first sound: too soon to start fetching then.
+  useEffect(() => sound.effects.prepare(POOL_SOUNDS), [sound])
   const aim = useSyncExternalStore(game.subscribe, () => game.aim, () => game.aim)
   const busy = useSyncExternalStore(game.subscribe, () => game.busy, () => game.busy)
   const angle = Math.round(aim.angle * 1800 / Math.PI) / 10
@@ -30,7 +34,7 @@ export function PoolControls({ game }: { game: PoolGame }) {
         </label>
       </div>
       <div className={styles.actions}>
-        <button type="button" onClick={game.shoot} aria-disabled={busy}>Shoot</button>
+        <button type="button" onClick={() => { if (!busy) sound.unlock(); game.shoot() }} aria-disabled={busy}>Shoot</button>
         <button type="button" onClick={game.rackAgain}>Rack again</button>
       </div>
     </section>

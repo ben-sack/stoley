@@ -32,7 +32,7 @@ CORNER = [
     wall('right_wall', 4.5, -4.0, 4.7, 2.22), wall('header', 1.32, 2.0, 2.8, 2.22, z0=2.38),
     solid('speaker_l', turned(-1.70, 1.70, .40, .33, 9), .94, 'built'), solid('speaker_r', turned(.72, 1.70, .40, .33, -9), .94, 'built'),
     solid('cabinet', rect(-1.35, 1.47, .35, 1.95), .90, 'built', 'records + turntable'),
-    solid('chair', disc(1.187, .54, .575), 1.08, 'built', 'chair'), solid('side_table', disc(.62, .10, .17), .67, 'built'),
+    solid('chair', disc(1.187, .54, .61), .87, 'built', 'chair'), solid('side_table', disc(.914, 1.048, .17), .66, 'built'),
     solid('lamp_pole', disc(1.60, 1.38, .02), 1.36, 'built'), solid('lamp_base', disc(1.60, 1.38, .137), .03, 'built'), solid('lamp_shade', disc(1.60, 1.38, .217), 1.55, 'shade', z0=1.27), solid('plant', disc(-2.05, .91, .34), .88, 'built'),
     solid('dj_booth', rect(3.0, -1.6, 3.7, .1), 1.0, 'later', 'DJ booth', at=(3.35, -.75, 90)),
     solid('posters', rect(4.45, .55, 4.5, 2.05), 2.0, 'later', 'posters', z0=1.0, at=(4.30, 1.3, 90)),

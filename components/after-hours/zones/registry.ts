@@ -1,11 +1,44 @@
+import * as THREE from 'three'
 import type { ZoneData, ZoneDef, ZoneId } from '@/lib/after-hours/zones/types'
 import cornerData from '@/lib/after-hours/zones/corner.json'
 import beyondData from '@/lib/after-hours/zones/beyond.json'
+import barData from '@/lib/after-hours/zones/bar.json'
+import loungeData from '@/lib/after-hours/zones/lounge.json'
+import postersData from '@/lib/after-hours/zones/posters.json'
+import poolData from '@/lib/after-hours/zones/pool.json'
+import { TV_NODES } from '@/lib/after-hours/tv/nodes'
+import BackRoom from '../back/BackRoom'
+import Lounge from '../back/Lounge'
+import PoolTable from '../back/PoolTable'
 import { corner } from '../corner/zone'
+import { withBounce } from './materials'
+
+/** Light from the green cloth and the rails, as a share of a white surface. */
+const BOUNCE = new THREE.Color().setRGB(0.17, 0.19, 0.12)
+const POOL_MATERIALS = ['pool_balls', 'pool_cue']
+const onTable: ZoneDef['material'] = (src) => (POOL_MATERIALS.includes(src.name) ? withBounce(src, BOUNCE) : null)
+
+/** As much as the bake puts on the front of the set. */
+const TV_LIGHT = new THREE.Color().setRGB(1.0, 0.74, 0.5)
+/** Metal shows only what it reflects, and in this corner there is no real light to reflect. The bake treats metal as paint, so let it show some of that. */
+const inLounge: ZoneDef['material'] = (src, mesh) => {
+  let still = false
+  for (let o: THREE.Object3D | null = mesh; o; o = o.parent) still ||= o.name.startsWith('static_')
+  const m = still ? src.clone() : withBounce(src, TV_LIGHT)
+  m.metalness = Math.min(m.metalness, 0.35)
+  return m
+}
 
 /** One entry per zone. See docs/after-hours/contracts.md, "Adding a zone". */
 export const ZONES: Record<ZoneId, ZoneDef> = {
   corner: { ...corner, id: 'corner', data: cornerData as unknown as ZoneData, loadOn: 'first-view', required: true },
-  // Seen through the opening from the overview, so it is part of the first view even though the corner works without it.
-  beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, loadOn: 'first-view' },
+  // Seen through the opening from the overview, so they are part of the first view even though the corner works without them.
+  beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
+  bar: { id: 'bar', data: barData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
+  posters: { id: 'posters', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
+  // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
+  lounge: { id: 'lounge', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
+  pool: { id: 'pool', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
 }
+/** The zone a view cannot do without. The camera waits in the opening until it is there. */
+export const NEEDS: Partial<Record<string, ZoneId>> = { lounge: 'lounge' }

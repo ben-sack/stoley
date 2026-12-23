@@ -76,15 +76,43 @@ export function picture(tv: Television) {
   })
   let lastTime = -1
   let movieChannel = -1
+  // The poster, for a clip without a frame to show. The video element's own poster never reaches WebGL.
+  let still: { src: string; texture: Texture | null; aspect: number } | null = null
+  const showing = () => u.movie.value !== null && u.movie.value !== still?.texture
+  function dropStill() {
+    if (still?.texture && u.movie.value === still.texture) u.movie.value = null
+    still?.texture?.dispose()
+    still = null
+  }
   function dropVideo() {
-    u.movie.value?.dispose()
+    if (showing()) u.movie.value!.dispose()
     u.movie.value = null
     lastTime = -1
+  }
+  function showStill(src: string | undefined) {
+    if (still && still.src !== src) dropStill()
+    if (src && !still) {
+      const mine = (still = { src, texture: null as Texture | null, aspect: 1 })
+      const image = new Image()
+      image.onload = () => {
+        if (still !== mine) return
+        mine.texture = new Texture(image)
+        mine.texture.minFilter = LinearFilter
+        mine.texture.generateMipmaps = false
+        mine.texture.needsUpdate = true
+        mine.aspect = image.naturalWidth / image.naturalHeight * 0.75
+      }
+      image.src = src
+    }
+    if (showing()) dropVideo()
+    u.movie.value = still?.texture ?? null
+    u.aspect.value = still?.aspect ?? 1
   }
   const unsubscribe = tv.subscribe(() => {
     // Keep the last uploaded frame through the collapse or until snow covers it.
     const { frame } = tv.get()
-    if (u.movie.value && (frame.heat === 0 || movieChannel !== frame.picture)) dropVideo()
+    if (showing() && (frame.heat === 0 || movieChannel !== frame.picture)) dropVideo()
+    if (still && frame.heat === 0) dropStill()
   })
   // Three calls this only for visible, in-frustum draws. Avoid a self-rescheduling
   // VideoTexture callback (Three r169 cannot cancel it on dispose).
@@ -97,7 +125,16 @@ export function picture(tv: Television) {
     u.noiseOnly.value = source.kind === 'static'
     u.clip.value = source.kind === 'clip'
     const el = tv.video
-    if (!u.clip.value || !el || el.readyState < 2 || frame.picture !== frame.target.channel) return
+    if (source.kind !== 'clip' || frame.picture !== frame.target.channel) return
+    // Waiting for Play: the poster stays, even if the browser has a frame ready.
+    const held = tv.clip() === 'waiting'
+    if (!el || el.error || el.readyState < 2 || held) {
+      // Keep the last frame while the tube goes dark or a loop starts over.
+      const last = showing() && !held && (!el || u.movie.value!.image === el && !el.error)
+      if (!last) showStill(source.poster)
+      return
+    }
+    if (!showing()) u.movie.value = null // from the poster to the first frame
     // Regular Texture storage in r169 uses width/height, not videoWidth/videoHeight.
     if (u.movie.value && (u.movie.value.image !== el || el.width !== el.videoWidth || el.height !== el.videoHeight)) dropVideo()
     if (!u.movie.value) {
@@ -118,6 +155,7 @@ export function picture(tv: Television) {
   return { material, dispose() {
     unsubscribe()
     dropVideo()
+    dropStill()
     chart.dispose()
     material.dispose()
   } }

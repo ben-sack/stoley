@@ -2,6 +2,9 @@ import type { TimelinePlayer } from '../timeline'
 import { disc, rotation } from './paths'
 import { buildRitual, rest, type Name } from './timeline'
 
+/** A sound this late is dropped: the picture has moved on, usually because the tab was hidden. */
+const STALE = 0.15
+
 /** A frame clock driven by the renderer. No media or wall-clock dependencies. */
 export class RitualPlayer implements TimelinePlayer<string, Name> {
   private timeline: ReturnType<typeof buildRitual> | null = null
@@ -11,6 +14,8 @@ export class RitualPlayer implements TimelinePlayer<string, Name> {
   private frame
   private lastAngle: number
   private goal: string
+  /** Called when playback crosses a sound. Never by seek, skip or reduced motion. */
+  onCue: ((cue: { id: string; gain: number }) => void) | null = null
 
   constructor(initial: string, platterAngle = 0) {
     this.goal = initial
@@ -53,7 +58,14 @@ export class RitualPlayer implements TimelinePlayer<string, Name> {
     // *changes* in yaw, starting with the first frame after landing.
     const delta = platterAngle - this.lastAngle
     this.lastAngle = platterAngle
-    if (this.status === 'playing') this.show(this.frame.time + dt)
+    if (this.status === 'playing') {
+      const from = this.frame.time, to = from + dt
+      this.show(to)
+      for (const { start, sounds } of this.beats) for (const s of sounds ?? []) {
+        const at = start + s.at
+        if (at >= from && at < to && to - at < STALE) this.onCue?.({ id: s.id, gain: s.gain ?? 1 })
+      }
+    }
     else if (this.status === 'idle' && delta) {
       const { motion, nodes } = this.frame
       const angle = motion.yaw + delta

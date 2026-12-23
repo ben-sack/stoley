@@ -7,6 +7,7 @@ import type { V3 } from '../../../lib/after-hours/scene-manifest'
 import type { Television } from '../../../lib/after-hours/tv/player'
 import type { Control } from '../../../lib/after-hours/tv/timeline'
 import { picture } from './picture'
+import { useSeen } from './useSeen'
 
 type Props = {
   tv: Television
@@ -15,7 +16,8 @@ type Props = {
   knobs: Record<Control, Object3D>
   children?: ReactNode
   reduced: boolean
-  stats?: boolean
+  /** The visitor is at the television. */
+  seen: boolean
 }
 const controls: Control[] = ['power', 'channel', 'volume']
 
@@ -23,19 +25,13 @@ const controls: Control[] = ['power', 'channel', 'volume']
  * Front is +Z. The screen owns the full UV square and sits just above the dark glass.
  * The knob origins are at the face centres. Their local +Z is the rotation axis.
  */
-export function TvSet({ tv, position, screen, knobs, children, reduced, stats }: Props) {
+export function TvSet({ tv, position, screen, knobs, children, reduced, seen }: Props) {
   const { power, channel, volume } = knobs
-  useLayoutEffect(() => tv.mount(false), [tv])
+  useSeen(tv, seen)
   useLayoutEffect(() => {
     tv.setReduced(reduced)
   }, [reduced, tv])
-  useLayoutEffect(() => {
-    const debug = window as Window & { __afterHoursTimeline?: unknown }
-    if (stats) debug.__afterHoursTimeline = tv
-    return () => {
-      if (debug.__afterHoursTimeline === tv) delete debug.__afterHoursTimeline
-    }
-  }, [tv, stats])
+  useLayoutEffect(() => tv.mount(false), [tv])
 
   useLayoutEffect(() => {
     const tube = picture(tv)

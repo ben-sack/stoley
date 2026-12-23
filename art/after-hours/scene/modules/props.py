@@ -26,9 +26,9 @@ def glass_material():
     phi = (u - .5) * 2 * math.pi / CUTS; edge = bump(z - cut_top(phi), .0011) * (z < .053) + bump(np.minimum(u, 1 - u), .035) * np.clip(1 - z / .050, 0, 1)
     rim = bump(z - GLASS_H, .0018); foot = bump(z, .010) * out + .8 * bump(z - .012, .0025)
     k = np.clip(.85 * rim + .55 * foot + .60 * edge * out, 0, 1)
-    a = np.dstack([.015 + .50 * k, .013 + .44 * k, .010 + .35 * k, .10 + .50 * k])
-    glint = np.dstack([k, .74 * k, .46 * k, np.ones_like(k)])                  # lamp light carried to the edges, so the glass reads in a dark room
-    m = mat('tumbler_glass', col=paint('tumbler', a), rough=.04, emit=(1, 1, 1), emit_tex=paint('tumbler_glint', glint), emit_strength=.32); nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    a = np.dstack([.015 + .50 * k, .013 + .44 * k, .010 + .35 * k, (.14 + .60 * k)])
+    glint = np.dstack([k, .74 * k, .46 * k, np.ones_like(k)])                  # lamp light carried to the edges, so the glass reads, here against lit brick
+    m = mat('tumbler_glass', col=paint('tumbler', a), rough=.04, emit=(1, 1, 1), emit_tex=paint('tumbler_glint', glint), emit_strength=.85); nt = m.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['IOR'].default_value = 1.52
     nt.links.new(next(x for x in nt.nodes if x.type == 'TEX_IMAGE').outputs['Alpha'], b.inputs['Alpha'])
     return m
@@ -67,9 +67,11 @@ def tumbler(loc):
             uv[l].uv = (.75, min(math.hypot(co.x, co.y) / .0355, .99)) if p.normal.z > .5 else (.25, min(max((co.z - .0131) / .0214, .01), .99))
 
 def side_table():
-    SX, SY = .62, .10
-    gltf('side_table_tall_01', (SX, SY, .010), .3, .72)
-    TZ = .010 + .761 * .72
+    # Beside the chair's arm on the speaker side, 74 mm off it and 0.24 m behind the middle of the armrest. Level with the middle it would stand
+    # between the arrival camera and the speaker's main cone. The rug ends under it, so it stands on the floor and the front legs press into the pile
+    SX, SY = .914, 1.048
+    gltf('side_table_tall_01', (SX, SY, 0), .3, .72)
+    TZ = .761 * .72
     box('book_a', (.15, .215, .022), (SX - .015, SY + .02, TZ + .011), mat('book_ox', color=(.13, .032, .024), rough=.6), .002, rot=(0, 0, .35), scale=None)
     box('book_a_pages', (.144, .211, .017), (SX - .0165, SY + .0195, TZ + .011), PAPER, 0, rot=(0, 0, .35), scale=None)
     tumbler((SX, SY + .01, TZ + .0225))
