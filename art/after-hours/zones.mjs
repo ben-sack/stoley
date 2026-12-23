@@ -12,7 +12,13 @@ async function test(name, fn) {
 }
 const ready = (p) => p.waitForSelector('[data-ready=true]', { timeout: 45000 })
 const states = (p) => p.evaluate(() => window.__afterHoursZones.states())
-const memory = async (p) => { await p.waitForTimeout(400); return p.evaluate(() => { const { geometries, textures } = window.__afterHoursZones.memory(); return `${geometries} geometries, ${textures} textures` }) }
+// Counts change when a frame is drawn, so wait for drawn frames and a settled count, not for a fixed time: a busy machine draws slowly.
+const memory = (p) => p.evaluate(async () => {
+  const read = () => { const { geometries, textures } = window.__afterHoursZones.memory(); return `${geometries} geometries, ${textures} textures` }
+  const t0 = performance.now(); let last = read(), same = 0
+  while (same < 12 || performance.now() - t0 < 400) { await new Promise(requestAnimationFrame); const m = read(); same = m === last ? same + 1 : 0; last = m }
+  return last
+})
 const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i), [how, id])
 
 await Promise.all([
@@ -42,10 +48,11 @@ await Promise.all([
     await p.getByRole('button', { name: 'Go to the records' }).click(); await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.waitForSelector('[data-status=playing]')
   }),
   test('beyond is slow: the room waits for it instead of showing a gap', async (p) => {
-    await p.route('**/zones/beyond/model.glb', async (r) => { await new Promise((f) => setTimeout(f, 3000)); await r.continue() })
+    let arrive; const held = new Promise((f) => { arrive = f }) // beyond cannot arrive until the test says so
+    await p.route('**/zones/beyond/model.glb', async (r) => { await held; await r.continue() })
     await p.goto(lab + '?stats=1'); await p.waitForFunction(() => window.__afterHoursZones?.states().corner === 'ready', null, { timeout: 45000 })
-    await p.waitForTimeout(500); must((await p.locator('[data-ready=true]').count()) === 0, 'ready before beyond arrived')
-    await ready(p); must((await states(p)).beyond === 'ready', 'ready without beyond')
+    await p.waitForTimeout(500); must((await p.locator('[data-ready=true]').count()) === 0, 'ready before beyond arrived'); must((await states(p)).beyond === 'loading', 'beyond was not held back')
+    arrive(); await ready(p); must((await states(p)).beyond === 'ready', 'ready without beyond')
   }),
   test('corner fails: simple view with a message', async (p) => {
     await p.route('**/zones/corner/model.glb', (r) => r.abort()); await p.goto(lab)
