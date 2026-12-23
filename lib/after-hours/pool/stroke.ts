@@ -1,82 +1,129 @@
-import type { Beat, BuildTimeline, Frame, GripTarget, NodeState, Quat, Timeline, TimelinePlayer } from '../timeline'
-import type { V3 } from '../scene-manifest'
+import type { Beat, BuildTimeline, Frame, GripTarget, NodeState, Timeline, TimelinePlayer } from '../timeline'
 import type { Shot } from './physics'
-import { ballHeight, cue, direction, Point, radius } from './table'
+import { ballHeight, cue, cushion, direction, halfLength, halfWidth, pocket, Point, radius, table } from './table'
 
 export type Stroke = Shot & Point
 type Phase = 'cue-back' | 'cue-strike' | 'cue-away'
 const back = 0.32
 export const impact = back + 0.1
 const duration = impact + 0.28
-const pitch = 0.09
+const basePitch = 0.09
 
-function pose(goal: Stroke, gap: number): NodeState {
-  const { x, z } = direction(goal.angle)
-  const offset = radius * goal.english * 0.4
-  const distance = Math.sqrt(radius ** 2 - offset ** 2) + gap
-  const yaw = -goal.angle / 2
-  const c = Math.cos(yaw), s = Math.sin(yaw)
-  const cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2)
-  return {
-    position: [goal.x - x * distance - z * offset, ballHeight + gap * Math.tan(pitch),
-      goal.z - z * distance + x * offset],
-    rotation: [-c * sp, s * cp, s * sp, c * cp],
-    visible: true,
-  }
+// A rounded maximum keeps the axis above both constraints as the aim crosses
+// a corner or transitions back to a level shot.
+function above(a: number, b: number) {
+  const width = 0.025
+  return Math.max(a, b) + Math.max(0, width - Math.abs(a - b)) ** 2 / (4 * width)
 }
 
-export function ready(goal: Stroke): Frame<Phase> {
-  return { time: 0, nodes: { pool_cue: pose(goal, cue.readyGap) }, active: [], grips: [] }
+function stance(goal: Stroke) {
+  const { x, z } = direction(goal.angle)
+  // The front portion of both tapers fits this radius. Even at base pitch
+  // the thicker remainder is already above the highest collar.
+  const pad = cue.tipDiameter * 0.8
+  const clearance = Math.min(halfWidth - Math.abs(goal.x), halfLength - Math.abs(goal.z))
+  // At the very lip of an open jaw keep the contact line over the cloth.
+  const offset = Math.min(radius * 0.4, Math.max(0, clearance) / 2) * goal.english
+  const centreX = goal.x - z * offset, centreZ = goal.z + x * offset
+  const contact = Math.sqrt(radius ** 2 - offset ** 2)
+  let pitch = basePitch, forward = Infinity
+  const top = table.railTop - ballHeight
+  for (const [distance, rear] of [
+    [halfWidth - centreX, -x], [halfWidth + centreX, x],
+    [halfLength - centreZ, -z], [halfLength + centreZ, z],
+  ]) {
+    // Enclose the curved cushion, wood and collar in three steps. Inflate
+    // each step by the shaft radius before testing the centre line.
+    const run = distance - pad
+    if (rear > 0) {
+      pitch = above(pitch, Math.atan2((cushion.shoulderHeightAboveBed - radius + pad) * rear, Math.max(0, run)))
+      pitch = above(pitch, Math.atan2((top + pad) * rear, run + cushion.shoulderDepth))
+      pitch = above(pitch, Math.atan2((top + pocket.collarRise + pad) * rear, run + cushion.depth))
+    }
+    if (rear < 0) forward = Math.min(forward, Math.max(0, run) / -rear)
+  }
+  // A ball can stop over a jaw, with less than a tip's width to the nose
+  // line. Come down from above there, including when nearly parallel.
+  const margin = Math.min(halfWidth - Math.abs(centreX), halfLength - Math.abs(centreZ)) - pad
+  const nearLip = Math.max(0, Math.min(1, 1 - margin / (pad / 2)))
+  pitch += (Math.PI / 2 - pitch) * nearLip ** 2 * (3 - 2 * nearLip)
+  const sin = Math.sin(pitch), cos = Math.cos(pitch)
+  const limit = Math.min(contact + forward / cos,
+    contact + (radius - pad) / sin, (1 - nearLip) * cue.followThrough)
+  const yaw = -goal.angle / 2, c = Math.cos(yaw), s = Math.sin(yaw)
+  const cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2)
+  return { limit, pose(gap: number): NodeState {
+    // Travel along the inclined shaft. At zero gap the tip is exactly on
+    // the sphere even when side spin moves it off the centre line.
+    const along = contact + gap
+    return {
+      position: [centreX - x * along * cos, ballHeight + along * sin, centreZ - z * along * cos],
+      rotation: [-c * sp, s * cp, s * sp, c * cp],
+      visible: true,
+    }
+  } }
+}
+
+type CueFrame = Frame<Phase> & { stroke?: Stroke; gap?: number }
+
+export function ready(goal: Stroke): CueFrame {
+  return { time: 0, nodes: { pool_cue: stance(goal).pose(cue.readyGap) }, active: [], grips: [],
+    stroke: { ...goal }, gap: cue.readyGap }
 }
 
 function grips(gap: number): GripTarget[] {
   // The bridge stays put while the shaft slides between the fingers.
   return [
     { hand: 'left', node: 'pool_cue', pose: 'cue-bridge', rotation: [0, 0, 0, 1],
-      position: [0, 0, (cue.bridgeFromBall - gap) / Math.cos(pitch)] },
+      position: [0, 0, cue.bridgeFromBall - gap] },
     { hand: 'right', node: 'pool_cue', pose: 'cue-grip', rotation: [0, 0, 0, 1],
       position: [0, 0, cue.length - cue.gripFromButt] },
   ]
 }
 
-function blend(a: NodeState, b: NodeState, t: number): NodeState {
-  const p = a.position!, q = a.rotation!, r = b.rotation!
-  const sign = q.reduce((sum, v, i) => sum + v * r[i], 0) < 0 ? -1 : 1
-  const rot = q.map((v, i) => v * (1 - t) + t * sign * r[i])
-  const norm = Math.hypot(...rot)
+// Interpolate aim and recompute clearance instead of blending through a rail.
+function turn(from: Stroke, to: Stroke, t: number): Stroke {
+  const delta = to.angle - from.angle
   return {
-    position: p.map((v, i) => v + (b.position![i] - v) * t) as V3,
-    rotation: rot.map(v => v / norm) as Quat,
-    visible: true,
+    x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t,
+    angle: from.angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * t,
+    english: from.english + (to.english - from.english) * t, power: to.power,
   }
 }
 
 export const buildStroke: BuildTimeline<Stroke, Phase> = (from, goal) => {
+  const start = from as CueFrame
+  const initialGap = start.gap ?? cue.readyGap
+  const target = stance(goal)
   const pull = cue.backswing * (0.4 + goal.power * 0.6)
   const beats: Beat<Phase>[] = [
-    { name: 'cue-back', start: 0, duration: back, grips: grips(cue.readyGap) },
+    { name: 'cue-back', start: 0, duration: back, grips: grips(initialGap) },
     { name: 'cue-strike', start: back, duration: impact - back, grips: grips(pull) },
     { name: 'cue-away', start: impact, duration: duration - impact, grips: grips(0) },
   ]
   const initial = from.nodes.pool_cue
-  const pulled = pose(goal, pull)
-  return { beats, duration, at(t) {
+  return { beats, duration, at(t): CueFrame {
     const time = Math.max(0, Math.min(t, duration))
     const beat = beats[time < back ? 0 : time < impact ? 1 : 2]
     const progress = (time - beat.start) / beat.duration
     const smooth = progress ** 2 * (3 - 2 * progress)
+    let stroke = goal
     let gap: number, node: NodeState
     if (time < back) {
-      gap = cue.readyGap + (pull - cue.readyGap) * smooth
-      node = time === 0 ? initial : blend(initial, pulled, smooth)
+      gap = initialGap + (pull - initialGap) * smooth
+      stroke = turn(start.stroke ?? goal, goal, smooth)
+      const path = stance(stroke)
+      gap = Math.max(-path.limit, gap)
+      node = time === 0 ? initial : path.pose(gap)
     } else if (time < impact) {
       gap = pull * (1 - progress ** 2)
-      node = pose(goal, gap)
+      node = target.pose(gap)
     } else {
-      gap = cue.readyGap * smooth - cue.followThrough * goal.power * Math.sin(progress * Math.PI)
-      node = time === duration ? { ...pose(goal, cue.readyGap), visible: false } : pose(goal, gap)
+      const follow = Math.min(target.limit, cue.followThrough * goal.power)
+      gap = cue.readyGap * smooth - follow * Math.sin(progress * Math.PI)
+      node = time === duration ? { ...target.pose(cue.readyGap), visible: false } : target.pose(gap)
     }
-    return { time, nodes: { pool_cue: node }, active: [{ name: beat.name, progress }],
+    return { time, stroke, gap, nodes: { pool_cue: node }, active: [{ name: beat.name, progress }],
       grips: time === duration ? [] : grips(gap) }
   } }
 }
