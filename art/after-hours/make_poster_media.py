@@ -14,7 +14,7 @@ PHOTOS = {  # name: press photo
     'pinnacle-1': '1. The Pinnacle - Nashville, TN.jpg', 'pinnacle-2': '1.2. The Pinnacle - Nashville, TN.jpg',
     'sound-1': '13. Sound Nightclub - with Deeper Purpose.jpg', 'sound-2': '6. Sound Nightclub - with Deeper Purpose.jpg',
     'sound-3': '12. Sound Nightclub - with JACKIE HOLLANDER.JPG',
-    'brooklyn-1': '7. Teksupport - FISHER Tour.jpeg', 'london-1': '10. Gunnersbury Park - FISHER Tour.jpeg',
+    'brooklyn-1': '7. Teksupport - FISHER Tour.jpeg', 'brooklyn-2': '8. Teksupport - FISHER Tour.HEIC', 'london-1': '10. Gunnersbury Park - FISHER Tour.jpeg',
 }
 CLIPS = {  # name: clip, size, [start, end] in seconds, kbit/s, softening (ah-tv's method: mix three frames and lower the contrast where lamps flicker)
     'pinnacle': ('5. The Pinnacle, Nashville 2.mov', (576, 720), [(24.5, 28.4), (39.4, 42.9), (54.2, 58.0)], 900, ''),
@@ -25,6 +25,11 @@ CLIPS = {  # name: clip, size, [start, end] in seconds, kbit/s, softening (ah-tv
 WIDE = {'london-1': 1024}  # a photo on its own fills the panel, so its thumbnail is larger
 POSTERS = 'milton london brooklyn sound street bridge pinnacle twilight artique'.split()
 SRGB = ImageCms.createProfile('sRGB')
+
+def load(src, tmp):
+    """Pillow cannot read HEIC, so macOS turns it into a PNG first, with its colour profile."""
+    if src.suffix.lower() == '.heic': png = Path(tmp) / (src.stem + '.png'); sp.run(['sips', '-s', 'format', 'png', src, '--out', png], check=True, stdout=sp.DEVNULL); src = png
+    return Image.open(src)
 
 def picture(im, name, side, q):
     im = ImageOps.exif_transpose(im)
@@ -62,7 +67,7 @@ def screen(name, tmp):
 with tempfile.TemporaryDirectory(prefix='poster-media-') as tmp:
     report = {'photos': {}, 'clips': {}}
     for name, src in PHOTOS.items():
-        im = Image.open(MEDIA / 'photos' / src); report['photos'][name] = dict(source=src, size=picture(im, name, 1600, 80), thumb=picture(im, name + '-thumb', WIDE.get(name, 720), 72))
+        im = load(MEDIA / 'photos' / src, tmp); report['photos'][name] = dict(source=src, size=picture(im, name, 1600, 80), thumb=picture(im, name + '-thumb', WIDE.get(name, 720), 72))
     for name in POSTERS: report['photos']['poster-' + name] = dict(size=picture(Image.open(ASSETS / f'reviews/posters/posters/{name}.jpg'), 'poster-' + name, 640, 78))
     for name in CLIPS: report['clips'][name] = dict(source=CLIPS[name][0], cuts=CLIPS[name][2], **clip(name, tmp), flash=screen(name, tmp))
     report['total_bytes'] = sum(p.stat().st_size for p in OUT.iterdir())

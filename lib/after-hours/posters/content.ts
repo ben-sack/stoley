@@ -81,9 +81,10 @@ export const POSTERS: Record<PosterId, Poster> = {
     media: [
       clip('brooklyn', 540, 960, 'Brooklyn Store House, New York', 'Stoley at the decks from behind, one arm up, in a long hall lit red and then blue.'), // clip 12
       photo('brooklyn-1', 1072, 1600, 'Brooklyn Store House, New York', 'Stoley from behind in blue light, headphones on, one hand raised to the crowd.'), // photo 7
+      photo('brooklyn-2', 1068, 1600, 'Brooklyn Store House, New York', 'Stoley at the decks from the side in red light, with white beams over the crowd.'), // photo 8; Ben: also taken at Brooklyn Store House
     ],
     links: [{ label: 'Live at Brooklyn Navy Yard w/ FISHER', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-brooklyn-navy-yard' }],
-    credits: [toCome('Photo and video: credit to come'), OURS],
+    credits: [toCome('Photos and video: credit to come'), OURS],
   },
   london: {
     id: 'london',
