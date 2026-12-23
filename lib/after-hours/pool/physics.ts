@@ -1,6 +1,7 @@
 import { ball, ballHeight, corner, direction, halfLength, halfWidth, pocket, radius, side } from './table'
 import type { Point } from './table'
 import type { V3 } from '../scene-manifest'
+import type { Quat } from '../timeline'
 
 export interface Ball extends Point {
   id: number
@@ -11,6 +12,7 @@ export interface Ball extends Point {
   rollX: number
   rollZ: number
   spin: number // around +Y
+  rotation: Quat
 }
 
 export interface Shot { angle: number; power: number; english: number }
@@ -39,7 +41,22 @@ export function kineticEnergy(balls: Ball[]) {
 }
 
 function makeBall(id: number, x: number, z: number): Ball {
-  return { id, x, z, down: false, vx: 0, vz: 0, rollX: 0, rollZ: 0, spin: 0 }
+  return { id, x, z, down: false, vx: 0, vz: 0, rollX: 0, rollZ: 0, spin: 0, rotation: [0, 0, 0, 1] }
+}
+
+// Integrate the visible orientation at the same rate as contact physics.
+// Angular velocity in table axes is (rollZ, spin, -rollX) / radius.
+function rotate(b: Ball, dt: number) {
+  const speed = Math.sqrt(b.rollZ ** 2 + b.spin ** 2 + b.rollX ** 2)
+  if (!speed) return
+  const half = speed * dt / (2 * radius), scale = Math.sin(half) / speed
+  const x = b.rollZ * scale, y = b.spin * scale, z = -b.rollX * scale, w = Math.cos(half)
+  const q = b.rotation
+  const [i, j, k, r] = q
+  q[0] = w * i + x * r + y * k - z * j
+  q[1] = w * j + y * r + z * i - x * k
+  q[2] = w * k + z * r + x * j - y * i
+  q[3] = w * r - x * i - y * j - z * k
 }
 
 export function rack() {
@@ -198,6 +215,7 @@ export function tick(balls: Ball[], emit?: Emit) {
     for (const b of balls) {
       if (b.down || !(b.vx || b.vz || b.rollX || b.rollZ || b.spin)) continue
       cloth(b, dt)
+      rotate(b, dt)
       b.x += b.vx * dt
       b.z += b.vz * dt
     }
