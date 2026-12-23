@@ -41,9 +41,9 @@ RUG = (.05, .12, 2.68, 1.94, -3)
 
 # What stands in the room today, for walking about freely: option A and the corner without the pieces that are not modelled yet, and with the
 # pieces that were modelled to other sizes. Written to lib/after-hours/free/room.json, which is the only map the site walks on.
-MISSING = ('dj_booth', 'posters', 'sofa', 'story_table')
+MISSING = ('dj_booth', 'posters', 'sofa')
 # Pieces that are being modelled, by module. Each stands on the map from the moment its file is in scene/modules: before that it would be an
-# invisible wall. Outlines from their makers. The story table stays out: the television's stand would have to move for it.
+# invisible wall. Outlines from their makers.
 AWAITED = {
     'entrance': [solid('entrance_door', rect(-.04, -4.0, 1.14, -3.96), 2.22, 'built'), solid('coats', rect(-1.40, -4.0, -.35, -3.70), 1.85, 'built', z0=.55)],
     'sofa': [solid('sofa', rect(-2.95, 4.728, -.95, 5.672), .934, 'lounge', 'sofa')],
@@ -101,7 +101,7 @@ _p = pool(2.375, 5.785, 'y'); _t, _s = tv(-1.95, 2.79, 1)
 OPTIONS['a'] = dict(name='Pool ahead', sub='One back room, 7.7 x 6.7 m', bounds=(-3.2, 2.22, 4.5, 8.9), areas=[rect(-3.2, 2.22, 4.5, 8.9)], sizes=[(-.1, 8.68)], pool=_p, screen=_s,
     solids=[wall('far_wall', -3.4, 8.9, 4.7, 9.1), wall('far_left', -3.4, 2.0, -3.2, 8.9), wall('far_right', 4.5, 2.22, 4.7, 8.9), wall('brick_ext', -3.2, 2.0, -2.6, 2.22)]
     + _p['solids'] + _t + [
-        solid('sofa', rect(-2.95, 4.75, -.95, 5.65), .80, 'lounge', 'sofa'), solid('story_table', rect(-2.40, 3.90, -1.50, 4.35), .42, 'lounge', 'story'),
+        solid('sofa', rect(-2.95, 4.728, -.95, 5.672), .934, 'lounge', 'sofa'),     # no story table: it would block the view of the television
         solid('counter', rect(-3.2, 7.10, -.70, 7.65), 1.07, 'bar', 'bar'), solid('back_bar', rect(-3.2, 8.57, -.70, 8.9), .95, 'bar'), bottles('bar_bottles', -3.0, 8.65, -.90, 8.9),
         *[solid(f'stool_{i}', disc(-2.75 + i * .75, 6.80, .18), .75, 'bar') for i in range(3)],
         bottles('far_shelf', 1.9, 8.68, 4.1, 8.9)],

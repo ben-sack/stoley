@@ -18,7 +18,7 @@ ZONES = {
     'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar', 'shelf', 'posters'], lightmap=1.0,
         texels={'beyond': lambda c: .32 if c.z > 2.6 else 1, 'pool': lambda c: .35 if c.z < .74 or c.z > 1.7 else 1},
         white={'beyond': 3.0, 'pool': 2.5}, cameras=False),
-    'lounge': dict(modules=['tv', 'sofa'], context=['corner', 'beyond', 'bar', 'shelf', 'posters'], lightmap=1.0, texels={}, white={'tv': 1.5}, cameras=False),
+    'lounge': dict(modules=['tv', 'sofa'], context=['corner', 'beyond', 'bar', 'shelf', 'posters'], lightmap=1.0, texels={}, white={'tv': 1.5, 'sofa': .9}, cameras=False),
     'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge', 'shelf', 'posters'], lightmap=1.0, texels={}, white={'bar': 3.0}, cameras=False),
     # The bottles over the posters. The only part of the bar that the arrival camera sees
     'shelf': dict(modules=['bar_shelf'], context=['corner', 'beyond', 'lounge', 'bar', 'posters'], lightmap=.25, texels={}, white={'shelf': 2.0}, cameras=False),

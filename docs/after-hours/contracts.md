@@ -29,12 +29,12 @@ The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boar
 
 `bar`, `lounge` and `pool` hold furniture only. They stand in `beyond`'s shell, so there is no surface to match between them. `beyond` is baked with them present and carries their shadows.
 
-**Still empty in the back room,** for later modelling (runtime x, z): the sofa at −2.95 to −0.95, −4.75 to −5.65; the story table at −2.40 to −1.50, −3.90 to −4.35.
+**The sofa** (zone `lounge`) stands at runtime x −2.95 to −0.95, z −4.73 to −5.67. There is no story table: it would block the view of the television.
 
-**Awaited pieces** switch themselves on. `scene/zones.py` and `plan.py` already have entries for `modules/entrance.py` (zone `entrance`) and `modules/sofa.py` (in zone `lounge`); they count as soon as the file exists. When one arrives:
+**Awaited pieces** switch themselves on. `scene/zones.py` and `plan.py` already have entries for `modules/entrance.py` (zone `entrance`); they count as soon as the file exists. When one arrives:
 
 1. Run `plan.py`, so that the walkable map has it.
-2. Bake its zone, then the zones its light or shadow reaches (`context`). `entrance` lights the corner; the sofa shades `beyond`.
+2. Bake its zone, then the zones its light or shadow reaches (`context`). `entrance` lights the corner.
 3. For a new zone, add its id to `ZoneId`, and to `registry.ts`: `entrance: { id: 'entrance', data: entranceData as unknown as ZoneData, loadOn: 'first-view' }`.
 
 The opening for the entrance is x 0.05 to 1.05, 2.13 high, in the wall face at runtime z 4.00 (`DOOR` in `room_shell.py`). The skirting leaves x −0.04 to 1.14 free.
@@ -118,7 +118,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 | `pool`, `lounge` | anywhere | the routes in `lib/after-hours/walk.ts`, 2.5 to 4 s |
 
 - `walk.ts` is pure. `walk.test.ts` flies every route, and every change of mind on the way, at wide and phone size, and fails if the camera comes within 0.25 m of a wall or a piece of furniture. Add new furniture to its list. From the records the way passes over the low table, never less than 0.8 m above the candle.
-- The television's view is between the places of the sofa and the story table, at the height of somebody sitting. Keep that strip (runtime z −4.35 to −4.75) free.
+- The television's view is in front of the sofa, at the height of somebody sitting. Keep the floor between the sofa and the television free.
 - A walk can be skipped. Reduced motion cuts. Controls for the table and the television appear on arrival. Focus that the press left nowhere goes to Skip walk, then to those controls.
 - The corner's lamps cast no shadows at runtime. Zones behind the brick set `behindWall`, which lets those lamps in only through the opening.
 - `across` in `VIEWS` is the narrowest a phone may show, in degrees. The vertical `fov` opens up to keep it.
