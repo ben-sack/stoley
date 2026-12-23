@@ -34,9 +34,9 @@ Share of the arrival picture:
 
 | View | back room | pool table | pool lamp | TV | sofa | bar | booth or posters |
 |---|---|---|---|---|---|---|---|
-| wide 16:10 | 9.3% | 0.8% | 0.4% | 0.0% | 0.0% | 0.5% | 0.0% |
-| wide 16:9 | 11.9% | 0.7% | 0.4% | 0.0% | 0.0% | 0.4% | 0.0% |
-| wide 16:10, looking right | 14.4% | 0.7% | 0.4% | 0.0% | 0.0% | 0.4% | 0.0% |
+| wide 16:10 | 10.8% | 2.0% | 0.4% | 0.0% | 0.0% | 0.5% | 0.0% |
+| wide 16:9 | 13.3% | 1.8% | 0.4% | 0.0% | 0.0% | 0.4% | 0.0% |
+| wide 16:10, looking right | 15.8% | 1.8% | 0.4% | 0.0% | 0.0% | 0.4% | 0.0% |
 | phone 390 x 844 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 How much of it can be seen from the listening corner:
@@ -77,9 +77,9 @@ Share of the arrival picture:
 
 | View | back room | pool table | pool lamp | TV | sofa | bar | booth or posters |
 |---|---|---|---|---|---|---|---|
-| wide 16:10 | 9.3% | 0.0% | 0.0% | 0.4% | 0.7% | 0.0% | 0.0% |
-| wide 16:9 | 11.9% | 0.0% | 0.0% | 0.4% | 1.7% | 0.0% | 0.0% |
-| wide 16:10, looking right | 14.4% | 0.0% | 0.0% | 0.4% | 2.4% | 0.0% | 0.0% |
+| wide 16:10 | 10.8% | 0.0% | 0.0% | 0.4% | 2.0% | 0.0% | 0.0% |
+| wide 16:9 | 13.3% | 0.0% | 0.0% | 0.4% | 2.9% | 0.0% | 0.0% |
+| wide 16:10, looking right | 15.8% | 0.0% | 0.0% | 0.4% | 3.6% | 0.0% | 0.0% |
 | phone 390 x 844 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 How much of it can be seen from the listening corner:
@@ -120,9 +120,9 @@ Share of the arrival picture:
 
 | View | back room | pool table | pool lamp | TV | sofa | bar | booth or posters |
 |---|---|---|---|---|---|---|---|
-| wide 16:10 | 9.3% | 0.0% | 0.0% | 0.0% | 0.0% | 3.2% | 0.0% |
-| wide 16:9 | 11.9% | 0.0% | 0.0% | 0.0% | 0.0% | 3.5% | 0.0% |
-| wide 16:10, looking right | 14.4% | 0.0% | 0.0% | 0.0% | 0.0% | 3.5% | 0.0% |
+| wide 16:10 | 10.8% | 0.0% | 0.0% | 0.0% | 0.0% | 4.9% | 0.0% |
+| wide 16:9 | 13.3% | 0.0% | 0.0% | 0.0% | 0.0% | 4.9% | 0.0% |
+| wide 16:10, looking right | 15.8% | 0.0% | 0.0% | 0.0% | 0.0% | 5.0% | 0.0% |
 | phone 390 x 844 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 
 How much of it can be seen from the listening corner:
