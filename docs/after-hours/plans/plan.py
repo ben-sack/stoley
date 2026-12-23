@@ -41,7 +41,7 @@ RUG = (.05, .12, 2.68, 1.94, -3)
 
 # What stands in the room today, for walking about freely: option A and the corner without the pieces that are not modelled yet, and with the
 # pieces that were modelled to other sizes. Written to lib/after-hours/free/room.json, which is the only map the site walks on.
-MISSING = ('dj_booth', 'posters', 'sofa', 'story_table', 'stool_0', 'stool_1', 'stool_2')
+MISSING = ('dj_booth', 'posters', 'sofa', 'story_table')
 # Pieces that are being modelled, by module. Each stands on the map from the moment its file is in scene/modules: before that it would be an
 # invisible wall. Outlines from their makers. The story table stays out: the television's stand would have to move for it.
 AWAITED = {
@@ -51,13 +51,12 @@ AWAITED = {
 def modelled(name): return os.path.exists(f'{HERE}/../../../art/after-hours/scene/modules/{name}.py')
 TV_AT, TV_W, STAND = (-2.088, 2.535), .672, (1.16, .58, .42)            # PLACE in scene/zones.py; tv.py
 def as_built(option):
-    s = [x for x in CORNER + option['solids'] if x['id'] not in MISSING + ('tv', 'tv_stand', 'counter')]
+    s = [x for x in CORNER + option['solids'] if x['id'] not in MISSING + ('tv', 'tv_stand')]
     x, y = TV_AT
     return s + [
         solid('low_table', disc(-.36, -.10, .35), .48, 'built'),        # scene/modules/foreground.py, up to the candle
         solid('tv_stand', rect(x - STAND[0] / 2, y - STAND[1] / 2, x + STAND[0] / 2, y + STAND[1] / 2), STAND[2], 'lounge'),
         solid('tv', rect(x - TV_W / 2, 2.25, x + TV_W / 2, 2.66), .88, 'lounge', z0=STAND[2]),
-        solid('counter', rect(-3.2, 7.06, -.70, 7.65), 1.07, 'bar'),    # scene/modules/bar.py
     ] + [x for m, xs in AWAITED.items() if modelled(m) for x in xs]
 # Where the television corner could first be seen from. Closed until it has loaded. free.test.ts checks that it hides all of it
 GATE = rect(1.32, 1.80, 4.5, 1.90)

@@ -21,7 +21,9 @@ wall-sconce,P1,static_props,Licensed model,https://polyhaven.com/a/industrial_wa
 lamps,P0,static_hifi and static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/lamps.py,0.41 and 1.55 tall,none,baseline
 glass-and-book,P1,tumbler and static_props,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/props.py,,none,baseline; glass alpha blended and drink opaque
 back-room,P0,zone beyond: static_beyond,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/beyond.py,7.7 x 6.7 x 2.8,none,baseline; places for sofa and story table are empty
-bar,P1,zone bar: static_bar,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/bar.py,counter 2.50 x 0.55 x 1.07,none,PLACEHOLDER: simple counter and bottles; not a destination
+bar,P1,zone bar: static_bar,Authored in Blender,,This project,Own work,"art/after-hours/scene/modules/bar.py, barware.py",counter 2.50 x 0.55 x 1.07; back bar 2.50 x 0.33 x 0.95; stools 0.75 high,none,baseline: not yet seen in the browser
+bar-shelf,P0,zone shelf: static_shelf,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/bar_shelf.py,shelf 2.20 x 0.22,none,baseline: not yet seen in the browser
+bar-textures,P0,textures/shared/bar_props_*; bar_clear in zone bar,Drawn by script,,This project,Own work,"art/after-hours/make_bar_textures.py, bar_bottles.py; AH_ASSETS/tex/bar_props, AH_ASSETS/gen/bar",atlas 1024 px,none,baseline: abstract labels without words
 pool-table,P0,static_pool,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py,2.360 x 1.370 x 0.810,none,baseline
 pool-lamp,P0,static_pool,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py,1.39 long; underside at 1.80,none,baseline
 pool-balls,P0,pool_ball_0 to pool_ball_15; coarse copy pool_balls_far,Authored in Blender,,This project,Own work,art/after-hours/scene/modules/pool.py; pool_play.py,0.05715 diameter,pool_ball_0 to pool_ball_15,baseline
