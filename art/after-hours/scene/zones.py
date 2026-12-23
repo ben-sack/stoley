@@ -6,7 +6,7 @@ from .kit import *
 ZONES = {
     'corner': dict(
         modules=['room_shell', 'cabinet', 'turntable', 'records', 'speakers', 'lamps', 'lounge_chair', 'props', 'foreground'],
-        context=['beyond', 'lounge', 'bar', 'shelf', 'posters', 'entrance'],  # zones whose light and surfaces must be there while this one bakes
+        context=['beyond', 'lounge', 'bar', 'shelf', 'posters', 'entrance', 'tvcorner'],  # zones whose light and surfaces must be there while this one bakes
         lightmap=1.0,                # lightmap size relative to the px argument
         # spend texels where the camera looks: ceiling, side wall and floor edge get about a tenth
         texels={'shell': lambda c: .32 if c.z > 2.6 or c.x > 4 else 1},
@@ -15,17 +15,19 @@ ZONES = {
         white={'shell': 1.923, 'hifi': 4.4467, 'props': 1.8506},
         cameras=True),
     # One back room. The shell is all in `beyond`, so nothing has to match across the furniture zones that stand in it
-    'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar', 'shelf', 'posters', 'wall'], lightmap=1.0,
+    'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar', 'shelf', 'posters', 'wall', 'tvcorner'], lightmap=1.0,
         texels={'beyond': lambda c: .32 if c.z > 2.6 else 1, 'pool': lambda c: .35 if c.z < .74 or c.z > 1.7 else 1},
         white={'beyond': 3.0, 'pool': 2.5}, cameras=False),
-    'lounge': dict(modules=['tv', 'sofa'], context=['corner', 'beyond', 'bar', 'shelf', 'posters', 'wall'], lightmap=1.0, texels={}, white={'tv': 1.5, 'sofa': .9}, cameras=False),
-    'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge', 'shelf', 'posters'], lightmap=1.0, texels={}, white={'bar': 3.0}, cameras=False),
+    'lounge': dict(modules=['tv', 'sofa'], context=['corner', 'beyond', 'bar', 'shelf', 'posters', 'wall', 'tvcorner'], lightmap=1.0, texels={}, white={'tv': 1.5, 'sofa': .9}, cameras=False),
+    'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge', 'shelf', 'posters', 'tvcorner'], lightmap=1.0, texels={}, white={'bar': 3.0}, cameras=False),
     # The bottles over the posters. The only part of the bar that the arrival camera sees
-    'shelf': dict(modules=['bar_shelf'], context=['corner', 'beyond', 'lounge', 'bar', 'posters'], lightmap=.25, texels={}, white={'shelf': 2.0}, cameras=False),
-    'posters': dict(modules=['posters'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf'], lightmap=.5, texels={}, white={'posters': 1.7}, cameras=False),
+    'shelf': dict(modules=['bar_shelf'], context=['corner', 'beyond', 'lounge', 'bar', 'posters', 'tvcorner'], lightmap=.25, texels={}, white={'shelf': 2.0}, cameras=False),
+    'posters': dict(modules=['posters'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf', 'tvcorner'], lightmap=.5, texels={}, white={'posters': 1.7}, cameras=False),
     # The left plaster wall of the lounge and the shelf by the television. Its three small lamps light `beyond` and `lounge`
-    'wall': dict(modules=['wall_frames'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf', 'posters'], lightmap=.75,
+    'wall': dict(modules=['wall_frames'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf', 'posters', 'tvcorner'], lightmap=.75,
         texels={'wall': lambda c: .5 if c.y < 3.1 or c.z < .45 else 1}, white={'wall': 2.0}, cameras=False),
+    # Rugs and the things on the brick behind the television. Its bulbs and lava lamp light `beyond` and `lounge`
+    'tvcorner': dict(modules=['tv_corner'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf', 'posters', 'wall'], lightmap=.5, texels={}, white={'rugwall': 3.0}, cameras=False),
     # in the front wall, behind the arrival camera. Its wall light also lights the corner
     'entrance': dict(modules=['entrance'], context=['corner'], lightmap=.5, texels={}, white={}, cameras=False),
     'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
