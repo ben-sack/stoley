@@ -15,17 +15,26 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 | Zone | Runtime x | Runtime z | Contents |
 |---|---|---|---|
 | `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner. Required, first view |
-| `beyond` | 0.10 to 4.50 | −2.30 to −5.90 | Sketched space. Optional, first view |
+| `beyond` | −3.20 to 4.50 | −2.30 to −8.90 | The back room of floor plan A: shell, beams, lounge pendant, pool table and lamp, coarse balls. Optional, first view |
+| `bar` | inside `beyond` | | Counter, back counter, two bottle shelves, two pendants. Optional, first view, because the far shelf shows through the opening |
+| `lounge` | inside `beyond` | | Television and stand. On demand |
+| `pool` | inside `beyond` | | Sixteen balls and the cue. On demand, nothing baked |
 
 Ceiling height is 2.80. The back wall's face is at z −2.00 and it stops at x 1.32; the opening runs from there to the right wall, under a header (x 1.30 to 2.80) whose underside is at 2.38.
 
-The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boards already had a joint. The ceiling and right wall cross that line, so each zone builds its own side of them with `room_shell.through()`.
+The zones meet at z = −2.30 (`ZONE_Y` in `scene/kit.py`), where the floor boards already had a joint. The ceiling and right wall cross that line, so each zone builds its own side of them with `room_shell.through()`. One exception: the far face of the brick wall, at z −2.22, belongs to `beyond`, because only the back room shows it.
+
+`bar`, `lounge` and `pool` hold furniture only. They stand in `beyond`'s shell, so there is no surface to match between them. `beyond` is baked with them present and carries their shadows.
+
+**Still empty in the back room,** for later modelling (runtime x, z): the sofa at −2.95 to −0.95, −4.75 to −5.65; the story table at −2.40 to −1.50, −3.90 to −4.35.
+
+Modules built at the origin are placed by `PLACE` in `scene/zones.py`: the pool table at runtime `(2.375, 0, −5.785)`, the television stand at `(−2.088, 0, −2.535)` turned 180°. `POOL_TABLE` and `TV_STAND` in `scene-manifest.ts` repeat them; change both together.
 
 An object belongs to one zone. It must not stick out into another, because each zone is baked, loaded and removed on its own.
 
 ## Node names and pivots
 
-Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. Group names are unique within a zone, and none may be the start of another.
+Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `bar` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
 
 Moving parts keep a named node whose origin is the pivot. World positions, runtime axes:
 
@@ -35,6 +44,15 @@ Moving parts keep a named node whose origin is the pivot. World positions, runti
 | `tt_record` | `tt_platter` | −0.655, 0.846, −1.700 | underside of the record; turns with the platter |
 | `tt_tonearm` | `turntable` | −0.440, 0.868, −1.785 | order `YXZ`; Y swings, X lifts. Angles in `TONEARM` |
 | `vu_needle_0`, `vu_needle_1` | `amplifier` | −0.073 / 0.023, 0.809, −1.563 | turn about Z |
+| `record_<item id>` | `tt_record` | see `records.py` | one disc per release and test pressing, with child `label_<item id>` |
+| `tumbler` | none | 0.620, 0.580, −0.110 | no. It is a node only so that real lights and reflections reach the glass |
+| `candle` | none | −0.505, 0.380, 0.135 | no |
+| `candle_flame` | `candle` | −0.505, 0.446, 0.135 | slight flicker in the overview; the pivot is the foot of the flame |
+| `pool_ball_0` to `pool_ball_15` | none | ball centres; 0 is white | placed every frame from `PoolGame`, which starts from `rack()` |
+| `pool_cue` | none | the tip; butt along +Z | placed by the cue timeline |
+| `pool_balls_far` | none | table centre | hidden once `pool` is loaded |
+| `tv_knob_power`, `tv_knob_channel`, `tv_knob_volume` | `tv` | dial centres | turn about their own Z |
+| `tv_screen` | `tv` | a mesh, not an empty | shown while the tube is warm |
 | `sleeve_<release id>` | none | −0.500 + (i − 2) × 0.345, 1.212, −1.937 | bottom edge of the sleeve, leaning back 8° |
 
 Children of a sleeve are `card_<id>` and `cover_<id>`. A module lists its moving parts in `PIVOTS`. The runtime lists the nodes it needs in the zone's `nodes`, so a missing one fails the load rather than an animation.
@@ -49,7 +67,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 |---|---|
 | `build()` | Required. Builds everything the module owns, at its final place, including its lights |
 | `GROUP` | Required. Lightmap group, or a dict from top-level object name to group. In these dicts a key ending in `_` is a prefix and `''` matches the rest |
-| `PIVOTS` | Names of empties that move at runtime |
+| `PIVOTS` | Names of nodes that stay separate at runtime, usually because they move. An empty, or a mesh that is also in `SEPARATE` (`tv_screen`) |
 | `SEPARATE` | Pivot prefixes whose child meshes stay separate instead of being joined |
 | `KEEP` | Object name to the one visible direction, or a test on the face normal. Other faces are deleted before the bake |
 | `BOUNCE_ONLY` | Objects that reflect light in the bake but are not exported |
@@ -74,10 +92,24 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 
 - `data-ready` is set when every `first-view` zone has settled and the reflections are in. Nothing appears later than that. A failed optional zone is left out for the rest of the visit. One that stalls for 20 s after the required zones are in counts as failed.
 - A `required` zone that fails sends the visitor to the simple view. Any other failure, in loading or in its component, removes only that zone.
-- An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in.
+- An on-demand zone loads when one of its `loadOn` views opens. It must be hidden from every view that can be open before it is ready, or its `View` must fade it in. If a view cannot do without a zone, name it in `NEEDS` in `registry.ts`: the camera then waits in the opening until the zone is ready or has failed. One that stalls for 20 s counts as failed.
+- If `lounge` or `pool` fails, the page shows the flat television or the flat table in its place.
 - A zone's `View` gets `ZoneViewProps`, draws `zone.root`, and moves only its own nodes. It must free anything it creates itself.
-- Lights in a zone's JSON are information. Only `corner/LightRig.tsx` makes real ones. Each real light affects every baked surface in the room and adds to every shader, so a new one is the integrator's decision.
-- With `?stats=1`, `window.__afterHoursZones` offers `load`, `dispose`, `states` and `memory` for tests.
+- Lights in a zone's JSON are information. Only `corner/LightRig.tsx` makes real ones. Each real light affects every baked surface in the room and adds to every shader, so a new one is the integrator's decision. There are six: five in the corner and one over the pool table, whose cone ends at the table. All exist from the start, because a light that came later would rebuild every shader.
+- A `View` also gets `loaded` (the zones drawn in the same render), `sound`, and the visit's one `tv` and one `pool`.
+- With `?stats=1`, `window.__afterHoursZones` offers `load`, `dispose`, `states` and `memory` for tests, `__afterHoursCamera()` the camera's position and `__afterHoursPoint(node)` where a node is on the page.
+
+### Views and camera
+
+| View | Reached from | Way |
+|---|---|---|
+| `overview`, `cabinet`, `deck` | each other | straight, 1.7 s, as approved |
+| `pool`, `lounge` | anywhere | the routes in `lib/after-hours/walk.ts`, 2.5 to 4 s |
+
+- `walk.ts` is pure. `walk.test.ts` flies every route, and every change of mind on the way, at wide and phone size, and fails if the camera comes within 0.25 m of a wall or a piece of furniture. Add new furniture to its list. From the records the way passes over the low table, never less than 0.8 m above the candle.
+- A walk can be skipped. Reduced motion cuts.
+- `across` in `VIEWS` is the narrowest a phone may show, in degrees. The vertical `fov` opens up to keep it.
+- The bar is not a destination until it is modelled properly.
 
 ### Adding a zone
 
@@ -86,10 +118,12 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 3. Bake and publish it (below). That writes `public/after-hours/zones/<id>/` and `lib/after-hours/zones/<id>.json`.
 4. Add the id to `ZoneId` and an entry to `components/after-hours/zones/registry.ts`. An interactive zone also names its `View`.
 
-Two lightmap traps, both met while splitting `beyond`:
+Two lightmap traps:
 
 - `white` in `zones.py` fixes the brightest value a lightmap can hold. Without it the value depends on what else is in the group, so adding an object changes the highlights on its neighbours.
-- A face about one texel wide in the lightmap loses its light in the firefly filter. If a thin, bright edge goes dark, give the zone more pixels (`lightmap`).
+- A face about one texel wide in the lightmap has hardly any light of its own. If a thin, bright edge goes dark, give the zone more pixels (`lightmap`).
+
+Every lightmap is denoised after the bake (`scene/denoise.py`), because Cycles' own switch does nothing for bakes. Tested on the corner's three whole atlases at 512 px and 96 samples against 1024 samples: less error than the old median filter in every group, near the edges of islands as well as inside them, and brightness within about 1%.
 
 Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB.
 
@@ -101,11 +135,13 @@ Run from the worktree root. `B` is `/Applications/Blender.app/Contents/MacOS/Ble
 |---|---|
 | One module, neutral light, 800 px, 20 samples | `$B art/after-hours/preview.py -- lamps out.png [--only floor_lamp] [--angle 30,20] [--own-lights]` |
 | The room from a site camera | `$B art/after-hours/build_scene.py -- preview arrival,cabinet a.png,b.png 20 800` |
-| Trial bake | `$B art/after-hours/bake_export.py -- corner 128 2` |
-| Final bake (integrator) | `$B art/after-hours/bake_export.py -- corner 1024 96 build/full`, then the same for `beyond` |
+| Trial bake | `$B art/after-hours/bake_export.py -- corner 128 2`. Zones: `corner`, `beyond`, `bar`, `lounge`, `pool` |
+| Final bake (integrator) | `$B art/after-hours/bake_export.py -- corner 1024 96 build/full`, then the same for `beyond`, `bar`, `lounge` and `pool`. A lamp moved in one means baking them all, except `pool` |
 | Publish a bake | `art/after-hours/postprocess.sh corner build/full` |
 | Servers | `npm run dev -- -p 3111`, `npm run build`, `npm start -- -p 3111` |
 | Checks | `node art/after-hours/smoke.mjs 3111`, and the same for `zones.mjs` and `perf.mjs` |
+| Unit tests | `art/after-hours/unit.sh`, or with a test's name |
+| Loudest possible mix | `node art/after-hours/limiter.mjs`. Rendered offline, nothing is heard |
 | Captures | `node art/after-hours/shoot.mjs 3111 <out dir> 'overview=@1440x900' 'cabinet=view=cabinet@1440x900'` |
 | Anything else that uses the GPU | `python3 art/after-hours/gpu_lock.py --label "why" -- <command>` |
 | Who has the GPU | `python3 art/after-hours/gpu_lock.py --status` |
@@ -189,13 +225,13 @@ A hand layer reads `grips` and moves hands to them, including the reach before a
 
 ## Sound
 
-`lib/after-hours/playback.ts` is the only code that creates an audio element, an `AudioContext` or a connection to the speakers. TV and effects go through it. Not built yet; the interface is in `lib/after-hours/sound.ts`.
+`lib/after-hours/playback.ts` is the only code that creates an audio element, an `AudioContext` or a connection to the speakers. TV and effects go through it. `soundOwner()` gives them the interface in `lib/after-hours/sound.ts`.
 
 ```
 record <audio> ─┐
-                ├─ programme gain (room distance) ── analyser (VU meters) ── output
-TV <video> ─────┘
-effects ───────── effects gain (own mute) ─────────────────────────────────── output
+                ├─ programme gain (room distance) ── analyser (VU meters) ──┐
+TV <video> ─────┘                                                                          ├─ limiter ── output
+effects ───────── effects gain (own mute) ───────────────────────────────────┘
 ```
 
 **Programme.** The record and the TV are one programme: only one sounds at a time.
@@ -209,7 +245,10 @@ effects ───────── effects gain (own mute) ──────�
 - Short files in `public/after-hours/audio/sfx/<id>.m4a`, decoded once and played as buffers.
 - Their own gain and their own mute. Muting the music does not mute effects, and the reverse.
 - They bypass the analyser, so the meters show only music.
-- They never create or resume the `AudioContext`. Until the visitor's first Play or TV power-on they are silent, because sound starts only when the visitor asks for it.
+- They never create or resume the `AudioContext`. Until the visitor's first Play or TV power-on they are silent, because sound starts only when the visitor asks for it. `SoundOwner.unlock()` is for that power-on alone.
+- Their gains are in `ritual/sounds.ts`, `pool/sounds.ts`, `Turntable.tsx` and `playback.ts`. Seek, skip and reduced motion are silent.
 - Their files load after that first gesture, not with the room.
 - A missing or failed effect is silent and never blocks an animation.
 - Run-in crackle is an effect. It ends when the music's `playing` event arrives.
+
+**Limiter** (`limiter.ts`). Everything below −1 dB passes unchanged, 6 ms later. Nothing leaves above 0.99 of full scale, whatever goes in.
