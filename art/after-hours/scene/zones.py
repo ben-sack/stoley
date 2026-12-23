@@ -6,7 +6,7 @@ from .kit import *
 ZONES = {
     'corner': dict(
         modules=['room_shell', 'cabinet', 'turntable', 'records', 'speakers', 'lamps', 'lounge_chair', 'props'],
-        context=['beyond'],          # zones whose light and surfaces must be there while this one bakes
+        context=['beyond', 'lounge', 'bar'],  # zones whose light and surfaces must be there while this one bakes
         lightmap=1.0,                # lightmap size relative to the px argument
         # spend texels where the camera looks: ceiling, side wall and floor edge get about a tenth
         texels={'shell': lambda c: .32 if c.z > 2.6 or c.x > 4 else 1},
@@ -14,8 +14,25 @@ ZONES = {
         # objects change; a group left out gets its own 99.6th percentile
         white={'shell': 1.923, 'hifi': 4.4467, 'props': 1.8506},
         cameras=True),
-    'beyond': dict(modules=['beyond'], context=['corner'], lightmap=1.0, texels={}, white={'beyond': 1.923}, cameras=False),
+    # One back room. The shell is all in `beyond`, so nothing has to match across the furniture zones that stand in it
+    'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar'], lightmap=1.0,
+        texels={'beyond': lambda c: .32 if c.z > 2.6 else 1, 'pool': lambda c: .35 if c.z < .74 or c.z > 1.7 else 1},
+        white={'beyond': 1.923, 'pool': 2.5}, cameras=False),
+    'lounge': dict(modules=['tv'], context=['corner', 'beyond', 'bar'], lightmap=.5, texels={}, white={}, cameras=False),
+    'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge'], lightmap=.5, texels={}, white={}, cameras=False),
+    'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
 }
+
+# Modules built at the origin: where they stand (x, y) and how far they are turned about Z, in degrees. preview.py ignores this
+PLACE = {
+    'pool': (2.375, 5.785, 0), 'pool_play': (2.375, 5.785, 0),
+    'tv': (-2.088, 2.535, 180),          # stand 25 mm off the brick; the middle of the screen is at x -2.01, as in the plan
+}
+
+def place(name):
+    x, y, turn = PLACE.get(name, (0, 0, 0)); m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(turn), 4, 'Z')
+    bpy.context.view_layer.update()
+    for o in [o for o in bpy.data.objects if o['ah_module'] == name and not o.parent]: o.matrix_world = m @ o.matrix_world
 
 def module(name): return importlib.import_module('.modules.' + name, __package__)
 
@@ -31,7 +48,9 @@ def build(zones=ZONES):
     """Build whole zones, in registry order, whatever order they are asked for in."""
     for z in ZONES:
         if z in zones:
-            for n in ZONES[z]['modules']: build_module(n)
+            for n in ZONES[z]['modules']:
+                build_module(n)
+                if n in PLACE: place(n)
     w = bpy.data.worlds.new('w'); scene.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 0, 1)
 

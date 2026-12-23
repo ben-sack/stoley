@@ -1,17 +1,19 @@
-"""Seven foot pool table, its lamp, sixteen balls and a cue. Built at the origin with the long side on Y; break towards +Y.
+"""Seven foot pool table and its lamp, with low-detail balls for the view from the listening corner. Built at the origin with the long
+side on Y; break towards +Y; zones.py places it. The real balls and the cue come from here too, but pool_play.py builds them, so that they
+load only when somebody walks over.
 
 Every playing measurement comes from lib/after-hours/pool/dimensions.json, which the physics reads too. In plan a pocket is a slot:
 a half circle of dropRadius about the pocket centre on the nose lines, then the same width outwards into the rail. So the edge a
 ball falls over is exactly the line where the physics lets it fall.
 The table and lamp are baked. The balls and cue are separate nodes that rest where free play starts.
-Textures are drawn by AH_ASSETS/pool/scripts/make_pool_textures.py."""
+Textures are drawn by art/after-hours/make_pool_textures.py."""
 import json
 from ..kit import *
 from ..materials import *
 
 GROUP = {'pool_table': 'pool', 'pool_lamp': 'pool'}
-PIVOTS = tuple(f'pool_ball_{i}' for i in range(16)) + ('pool_cue',)
-HIDE_IN_BAKE = PIVOTS                                  # they move, so none may leave a baked shadow
+PIVOTS = ('pool_balls_far',)                           # one mesh, lit like the real balls it stands in for
+HIDE_IN_BAKE = PIVOTS                                  # balls move, so none may leave a baked shadow
 PREVIEW = {'angle': (-38, 20)}
 
 D = json.load(open(os.path.join(HERE, '../../lib/after-hours/pool/dimensions.json')))
@@ -22,9 +24,10 @@ R, DROP, DEPTH, NOSE = D['ball']['diameter'] / 2, P['dropRadius'], CU['depth'], 
 CORNER, SIDE = P['cornerMouth'] / math.sqrt(2), P['sideMouth'] / 2                             # nose tip to pocket centre, along the rail
 RISE = TOP - BED
 LAMP_Z = 1.80                                          # underside of the lamp
+LAMP_W = 100                                           # each of three bulbs
 S2 = math.sqrt(.5)
 
-TEX = C + 'pool/tex/'
+TEX = C + 'gen/'
 CLOTH_T, LEATHER_T, WOOD_T = .12, .06, 1.8             # metres per texture tile
 def materials():
     global BAIZE, LEATHER, INNER, BALLS, CUE_M
@@ -228,7 +231,7 @@ def lamp():
         spin(inner, [(.1785, 0), (.150, .044), (.112, .084), (.076, .113), (0, .127)], at, around(mid, -1), 32)
         spin(bulb, [(0, .024)] + [(.042 * math.sin(math.radians(a)), .066 - .042 * math.cos(math.radians(a))) for a in (30, 60, 90, 120, 150)] + [(.016, .127)], at, around((0, y, z + .066)), 12)
         spin(brass, [(.008, .178), (.008, .29)], at, lambda c, y=y: (c.x, c.y - y, 0), 10)
-        light(f'L_pool_{"abc"[round(y / .56) + 1]}', 'POINT', (0, y, z + .066), 100, .046, (1, .74, .50))
+        light(f'L_pool_{"abc"[round(y / .56) + 1]}', 'POINT', (0, y, z + .066), LAMP_W, .046, (1, .74, .50))
     e = [(.0, -.694), (.009, -.692), (.013, -.685), (.013, -.675), (.009, -.668), (.009, .668), (.013, .675), (.013, .685), (.009, .692), (0, .694)]
     brass.loft([[(r * c, y, bar + r * s) for c, s in (turn(36 * i) for i in range(10))] for r, y in e], lambda c: (c.x, c.y - (.68 if c.y > .67 else -.68 if c.y < -.67 else c.y), c.z - bar), 1, True)
     for y in (-.36, .36):
@@ -241,16 +244,18 @@ def lamp():
 RACK = (1, 10, 3, 4, 8, 12, 9, 5, 14, 7, 6, 15, 2, 11, 13)                    # the order the physics racks them in
 def rest():
     """Ball centres at the start of play, as in physics.ts."""
-    p = {0: (0, -L / 2)}; n = 0
+    p = {0: (0, -L / 2)}; n = 0; gap = 2 * R + D['ball']['rackGap']
     for row in range(5):
-        for col in range(row + 1): p[RACK[n]] = ((col - row / 2) * 2 * R, L / 2 + row * math.sqrt(3) * R); n += 1
+        for col in range(row + 1): p[RACK[n]] = ((col - row / 2) * gap, L / 2 + row * math.sqrt(3) * gap / 2); n += 1
     return p
 
-def balls():
+def balls(far=None):
+    """Sixteen nodes, or with `far` one coarse mesh under that parent. Numbers face the same way in both."""
     cap, capr = 22, .42    # texture mapping as in make_pool_textures.py
     for i, (x, y) in rest().items():
-        root = empty(f'pool_ball_{i}', (x, y, BED + R)); g = Geo()
+        root = empty('far_ball' if far else f'pool_ball_{i}', (x, y, BED + R), parent=far); g = Geo()
         ring, segs = ((0, 11, 22, 33, 44, 56, 67, 79, 90), 36) if i == 0 else ((0, 12, 22, 35, 49, 63, 76, 90), 22)      # the cue ball fills the aiming view
+        if far: ring, segs = (0, 22, 56, 90), 10
         a = Vector((rng.uniform(-.55, .55), -1, rng.uniform(.45, 1.5))).normalized()             # number towards the player, never lined up
         b = (Vector((0, 0, 1)) - a * a.z).normalized(); b = Matrix.Rotation(rng.uniform(-.8, .8), 3, a) @ b
         for a_ in (a, -a):
@@ -278,4 +283,5 @@ def table():
     for part in (bed, cushions, pockets, woodwork): part(root)
 
 def build():
-    materials(); table(); lamp(); balls(); cue()
+    materials(); table(); lamp()
+    with stream('pool balls'): balls(empty('pool_balls_far'))
