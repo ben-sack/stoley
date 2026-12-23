@@ -42,6 +42,13 @@ RUG = (.05, .12, 2.68, 1.94, -3)
 # What stands in the room today, for walking about freely: option A and the corner without the pieces that are not modelled yet, and with the
 # pieces that were modelled to other sizes. Written to lib/after-hours/free/room.json, which is the only map the site walks on.
 MISSING = ('dj_booth', 'posters', 'sofa', 'story_table', 'stool_0', 'stool_1', 'stool_2')
+# Pieces that are being modelled, by module. Each stands on the map from the moment its file is in scene/modules: before that it would be an
+# invisible wall. Outlines from their makers. The story table stays out: the television's stand would have to move for it.
+AWAITED = {
+    'entrance': [solid('entrance_door', rect(-.04, -4.0, 1.14, -3.96), 2.22, 'built'), solid('coats', rect(-1.40, -4.0, -.35, -3.70), 1.85, 'built', z0=.55)],
+    'sofa': [solid('sofa', rect(-2.95, 4.728, -.95, 5.672), .934, 'lounge', 'sofa')],
+}
+def modelled(name): return os.path.exists(f'{HERE}/../../../art/after-hours/scene/modules/{name}.py')
 TV_AT, TV_W, STAND = (-2.088, 2.535), .672, (1.16, .58, .42)            # PLACE in scene/zones.py; tv.py
 def as_built(option):
     s = [x for x in CORNER + option['solids'] if x['id'] not in MISSING + ('tv', 'tv_stand', 'counter')]
@@ -51,8 +58,7 @@ def as_built(option):
         solid('tv_stand', rect(x - STAND[0] / 2, y - STAND[1] / 2, x + STAND[0] / 2, y + STAND[1] / 2), STAND[2], 'lounge'),
         solid('tv', rect(x - TV_W / 2, 2.25, x + TV_W / 2, 2.66), .88, 'lounge', z0=STAND[2]),
         solid('counter', rect(-3.2, 7.06, -.70, 7.65), 1.07, 'bar'),    # scene/modules/bar.py
-        # The site has no floor and no wall here: the bake uses them, but nothing exports them, because no fixed view showed them
-        solid('unfinished_front', rect(-2.4, -4.0, 4.5, -3.10), H, 'wall')]
+    ] + [x for m, xs in AWAITED.items() if modelled(m) for x in xs]
 # Where the television corner could first be seen from. Closed until it has loaded. free.test.ts checks that it hides all of it
 GATE = rect(1.32, 1.80, 4.5, 1.90)
 # What can be used, as boxes to point at. `own` are the solids that are part of the thing, so they do not hide it
