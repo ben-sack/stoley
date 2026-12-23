@@ -46,7 +46,7 @@ Moving parts keep a named node whose origin is the pivot. World positions, runti
 | `tt_tonearm` | `turntable` | −0.440, 0.868, −1.785 | order `YXZ`; Y swings, X lifts. Angles in `TONEARM` |
 | `vu_needle_0`, `vu_needle_1` | `amplifier` | −0.073 / 0.023, 0.809, −1.563 | turn about Z |
 | `record_<item id>` | `tt_record` | see `records.py` | one disc per release and test pressing, with child `label_<item id>` |
-| `tumbler` | none | 0.620, 0.580, −0.110 | no. It is a node only so that real lights and reflections reach the glass |
+| `tumbler` | none | 0.914, 0.570, −1.058 | no. It is a node only so that real lights and reflections reach the glass |
 | `candle` | none | −0.505, 0.380, 0.135 | no |
 | `candle_flame` | `candle` | −0.505, 0.446, 0.135 | slight flicker in the overview; the pivot is the foot of the flame |
 | `pool_ball_0` to `pool_ball_15` | none | ball centres; 0 is white | placed every frame from `PoolGame`, which starts from `rack()` |
