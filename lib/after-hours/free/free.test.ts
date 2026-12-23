@@ -186,3 +186,17 @@ test('the view never moves by itself: standing, or using something', () => {
   const w = new Walker(WIDE); w.place(2.3, 0.5, 0.4, -0.1); const a = w.pose(); run(w, 30); assert.deepEqual(w.pose(), a)
   w.use(thing('records')); until(w, () => w.get().mode === 'focus'); run(w, 0.5); const b = w.pose(); run(w, 30); assert.deepEqual(w.pose(), b)
 })
+test('the back room failed: its opening stays closed, and its things open flat where somebody stands', () => {
+  const G = GATE[0][1], clearOf = (p: Pose) => assert.ok(p.z > G, `in the empty room: ${p.z}`)
+  const w = new Walker(WIDE); w.setGate(true); w.shutGate(); w.setGate(false); assert.ok(w.map.gated)
+  w.place(2.4, 0.5, 0, 0); w.setKeys({ ahead: 1, side: 0, turn: 0 }); run(w, 8, clearOf); w.setKeys({ ahead: 0, side: 0, turn: 0 }); run(w, 1, clearOf)
+  w.walkTo([2.4, -6]); run(w, 12, clearOf); assert.equal(w.get().mode, 'free'); assert.ok(!w.get().waiting)
+  for (const quick of [true, false]) for (const id of ['pool', 'tv']) {
+    const home = w.pose(true); w.use(thing(id), quick); assert.equal(w.get().mode, 'focus'); assert.equal(w.get().thing?.id, id); clearOf(w.pose(true)); w.setAspect(0.6); clearOf(w.pose(true)); w.setAspect(WIDE)
+    w.leave(); until(w, () => w.get().mode === 'free', 10, clearOf); assert.ok(dist(at(w), [home.x, home.z]) < 0.05)
+  }
+  for (let a = 0; a < 6.28; a += 0.05) { const s = w.see([-Math.sin(a), 0, -Math.cos(a)]); assert.ok(s?.kind !== 'thing' || middle(s.thing)[2] > G, 'points at something that is not drawn') }
+  // it fails while somebody is on the way, or has come by a link
+  const v = new Walker(WIDE); v.setGate(true); v.use(thing('tv'), true); run(v, 2); v.shutGate(); assert.equal(v.get().mode, 'focus'); clearOf(v.pose(true)); assert.ok(!v.get().waiting)
+  const l = new Walker(WIDE); l.setGate(true); l.startAt(thing('pool')); l.shutGate(); assert.equal(l.get().thing?.id, 'pool'); clearOf(l.pose(true)); l.leave(); until(l, () => l.get().mode === 'free', 10, clearOf)
+})

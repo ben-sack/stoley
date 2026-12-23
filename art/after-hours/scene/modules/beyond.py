@@ -56,7 +56,13 @@ def ceiling_fill():
     l = bpy.data.lights.new('L_far_fill', 'AREA'); l.energy = 60; l.size = 5; l.color = (1, .72, .48)
     link(bpy.data.objects.new('L_far_fill', l)).location = (1.2, 5.4, 2.05); bpy.data.objects['L_far_fill'].rotation_euler = (math.pi, 0, 0)
 
+def sofa_fill():
+    """Bake only, like ceiling_fill: what comes back from the bar's front onto the rear of the sofa. Leather and seams should just be seen, darker
+    than the front. NOT JUDGED YET: the wall and games zones bring lamps of their own, so set the strength when they are in."""
+    l = bpy.data.lights.new('L_sofa_fill', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y, l.energy, l.color = 1.8, .4, 5, (1, .72, .48)
+    o = link(bpy.data.objects.new('L_sofa_fill', l)); o.location = (-1.95, 6.55, 1.0); o.rotation_euler = (Vector((-1.95, 5.67, .5)) - o.location).to_track_quat('-Z', 'Y').to_euler()
+
 def build():
     floor(); shell(); through(far=True); beams(); skirting()
     pendant('pendant_lounge', -1.95, 3.90, 1.75, 420, 156)     # wide enough for the top of the sofa's back
-    tv_spot(); ceiling_fill()
+    tv_spot(); ceiling_fill(); sofa_fill()
