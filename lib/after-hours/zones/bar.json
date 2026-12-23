@@ -80,7 +80,7 @@
   "lightmaps": {
     "bar": {
       "path": "/after-hours/zones/bar/lightmap-bar.webp",
-      "scale": 1.8282
+      "scale": 2.0
     }
   },
   "model": "/after-hours/zones/bar/model.glb"

@@ -68,6 +68,28 @@
         0.5
       ],
       "intensity": 3.581
+    },
+    {
+      "name": "L_spot_tv",
+      "type": "spot",
+      "position": [
+        -1.0784,
+        2.4487,
+        -4.3133
+      ],
+      "color": [
+        1.0,
+        0.74,
+        0.5
+      ],
+      "intensity": 20.69,
+      "target": [
+        -1.4571,
+        1.764,
+        -3.6906
+      ],
+      "angle": 0.2967,
+      "penumbra": 0.8
     }
   ],
   "lightmaps": {
