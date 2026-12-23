@@ -7,6 +7,8 @@ AH_ASSETS/chair/<REV>, because simulating them takes minutes and is not bit-for-
 
   $B --python-expr "import sys; sys.path.insert(0, 'art/after-hours'); from scene.modules import lounge_chair as c; c.make()"
 
+AH_CHAIR=<folder> reads and writes another folder, for trials. The grain comes from the scan in tex/fabric_leather_02.
+
 Chair space: origin on the floor under the column, front to -Y. Pad space: x across, s up the shell, w out of it."""
 import numpy as np
 from ..kit import *
@@ -42,12 +44,13 @@ TH = .014                                                # shell and arm thickne
 PADS = {   # w, h: size; edge: height of the side; t: height of the middle before inflating; at: s of the lower end, x scale is 1
     'seat': dict(w=.620, h=.585, edge=.088, t=.118, seams=(.250,), deep=.066, on='SEAT', at=.026, press=3.2, grow=.018, g=(0, 0, -.5)),
     'back': dict(w=.560, h=.560, edge=.054, t=.092, seams=(.240, .485, .735), deep=.034, on='BACK', at=.062, press=4.2, grow=.018, g=(0, -1.6, -.5)),
-    'head': dict(w=.420, h=.150, edge=.044, t=.084, seams=(), deep=0, on='BACK', at=.640, press=3.6, grow=.026, g=(0, -2, -.5)),
+    'head': dict(w=.430, h=.158, edge=.040, t=.094, seams=(), deep=0, on='BACK', at=.634, press=5.5, grow=.016, g=(0, -2, -.5)),
 }
 ATLAS = 1.26                                             # metres across the texture square
 # island origins in the atlas, metres: top panel, then the side in two halves
 SPOT = {'seat': [(.60, .02), (.01, .635), (.01, .733)], 'back': [(.01, .02), (.01, .831), (.01, .895)], 'head': [(.01, .965), (.45, .965), (.45, 1.019)]}
 STEP = .0065                                             # simulation grid
+LOW = 3                                                  # every third grid line goes into the exported mesh
 K = 8                                                    # rows up the side
 P = 9                                                    # corner tightness
 
@@ -145,10 +148,10 @@ def sweep(name, Q, side, width, th, mats, parent, bevel=.002, seg=2, ply=False, 
     edge = lambda i, j: np.stack([np.broadcast_to(L[:, None] / .16, (n, j - i)), ((G[:, i:j] - Q[:, None]) * N[:, None]).sum(-1) / th + .5], -1)
     if ply:
         for i, j, k in ((g - 1, g + 1, 0), (g, 2 * g, 1), (2 * g - 1, 3 * g, 1), (3 * g - 1, 3 * g + 1, 0), (3 * g, 4 * g + 1, 1), (0, g, 1)):
-            m.grid(G[:, i:j], edge(i, j) if k else face(i, j), k)
-    else: m.grid(G, face(0, G.shape[1]))
+            m.grid(G[:, i:j], edge(i, j) if k else face(i, j), k, flip=True)
+    else: m.grid(G, face(0, G.shape[1]), flip=True)
     for i, f in ((0, False), (-1, True)):                # end caps: a strip between the two broad sides
-        h = len(sec) // 2; A = G[i, :h]; B_ = G[i, h:2 * h][::-1]; m.grid(np.stack([A, B_]), np.full((2, h, 2), .5), 1 if ply else 0, flip=not f)
+        h = len(sec) // 2; A = G[i, :h]; B_ = G[i, h:2 * h][::-1]; m.grid(np.stack([A, B_]), np.full((2, h, 2), .5), 1 if ply else 0, flip=f)
     return m.make(name, mats, parent)
 
 def pipe(name, Q, r, m, parent, uv=(.93, .93), seg=6):
@@ -158,11 +161,10 @@ def pipe(name, Q, r, m, parent, uv=(.93, .93), seg=6):
     q = 2 * np.pi * np.arange(seg) / seg; G = Q[:, None] + r * (np.cos(q)[None, :, None] * a[:, None] + np.sin(q)[None, :, None] * b[:, None])
     G = np.concatenate([G, G[:1]]); G = np.concatenate([G, G[:, :1]], 1); L = np.linspace(0, 1, len(G))
     U = np.stack(np.broadcast_arrays(uv[0] + .05 * np.abs((L * 24) % 2 - 1)[:, None], uv[1] + .012 * np.abs(np.linspace(-1, 1, seg + 1))[None]), -1)
-    return Mesh().grid(G, U, flip=True).make(name, [m], parent, 80)
+    return Mesh().grid(G, U).make(name, [m], parent, 80)
 
 def shell(name, srf, L, hw, m, ply, parent, nu, nv, corner):
     """A moulded ply sheet. hw(s) is its half width."""
-    global P
     a, b = np.meshgrid(np.sin(np.linspace(-1, 1, nu + 1) * 1.25) / math.sin(1.25), np.sin(np.linspace(-1, 1, nv + 1) * 1.25) / math.sin(1.25)); k = 1 / (1 + corner)
     def sheet(inset, w):
         s = L / 2 + b * (1 - k * np.abs(a) ** corner) * (L / 2 - inset); x = a * (1 - k * np.abs(b) ** corner) * (hw(s) - inset)
@@ -208,7 +210,7 @@ def pad_mesh(name, D, step, place):
     for q, u in pad_grids(name, D, step): m.grid(place(q), u / ATLAS)
     return m
 
-SAG = {'seat': lambda x, s: 1 - .15 * np.exp(-(x / .17) ** 2 - ((s - .37) / .16) ** 2), 'back': lambda x, s: 1 - .10 * np.exp(-(x / .19) ** 2 - ((s - .24) / .22) ** 2), 'head': lambda x, s: 1 - .10 * np.exp(-(x / .10) ** 2)}
+SAG = {'seat': lambda x, s: 1 - .15 * np.exp(-(x / .17) ** 2 - ((s - .37) / .16) ** 2), 'back': lambda x, s: 1 - .08 * np.exp(-(x / .19) ** 2 - ((s - .24) / .22) ** 2), 'head': lambda x, s: 1 - .10 * np.exp(-(x / .10) ** 2)}
 def seated(name, lift=0):
     """Pad space to chair space: the dent where people sit, then the curve of the shell."""
     d = PADS[name]; srf = globals()[d['on']]
@@ -224,7 +226,7 @@ def bake_normals(D, px):
     im = [bpy.data.images.new('atlas_%d' % i, px, px, float_buffer=True) for i in (0, 1)]
     for i in im: i.colorspace_settings.name = 'Non-Color'
     flat = {n: (lambda o: lambda q: q + (o * 2., 0, 0))(k) for k, n in enumerate(D)}
-    for i, step in enumerate((1, 4)):
+    for i, step in enumerate((1, LOW)):
         obs = []
         m = bpy.data.materials.new('bake%d' % i); m.use_nodes = True; nt = m.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = im[i]
         if i:
@@ -265,11 +267,12 @@ def atlas(D, px=2048):
         for c in (.011, h_ - .011): stitches(o, .035, w_ - .035, c, 0)
         for c in (.011, w_ - .011): stitches(o, .035, h_ - .035, c, 1)
     gy, gx = np.gradient(h, mm)
-    nz = np.maximum(n[..., 2:], .2); f = np.concatenate([n[..., :2] / nz + 1.5 * g[..., :2] / np.maximum(g[..., 2:], .3) - np.stack([gx, gy], -1), np.ones((px, px, 1))], -1)
+    nz = np.maximum(n[..., 2:], .2); f = np.concatenate([n[..., :2] / nz + 1.1 * g[..., :2] / np.maximum(g[..., 2:], .3) - np.stack([gx, gy], -1), np.ones((px, px, 1))], -1)
     f /= np.linalg.norm(f, axis=-1, keepdims=True); write('leather_nor', f * .5 + .5)
     crease = np.clip(np.hypot(n[..., 0], n[..., 1]) * .9, 0, 1); worn = (dif - dif.mean()) / dif.std()
-    ro = np.clip(.385 + (arm - arm.mean()) * .55 + .05 * crease + .18 * thread, .30, .72); write('leather_arm', np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)]))
-    col = (1 + .10 * np.clip(worn, -2, 2) + .25 * crease)[..., None] * (.172, .163, .155) + thread[..., None] * .05; col = col[:px // 2 * 2, :px // 2 * 2].reshape(px // 2, 2, px // 2, 2, 3).mean((1, 3)); write('leather_col', col)
+    half = lambda A: A.reshape(px // 2, 2, px // 2, 2, -1).mean((1, 3))
+    ro = np.clip(.46 + (arm - arm.mean()) * .32 + .05 * crease + .15 * thread, .36, .72); write('leather_arm', half(np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)])))
+    col = (1 + .07 * np.clip(worn, -2, 2) + .25 * crease)[..., None] * (.186, .170, .157) + thread[..., None] * .022; write('leather_col', half(col))
 
 def make():
     os.makedirs(DATA, exist_ok=True); D = {}
@@ -290,44 +293,58 @@ def build():
 
     shell('chair_seat_shell', SEAT, .635, lambda s: .328 - .012 * np.clip(s / .6, 0, 1), WOOD, PLY, r, 18, 16, 7)
     shell('chair_back_shell', BACK, .800, lambda s: np.interp(s, WING[0], WING[1]), WOOD, PLY, r, 18, 22, 6)
-    for n, step in (('seat', 4), ('back', 4), ('head', 3)):
-        place = seated(n); g = pad_grids(n, D[n], step); m = Mesh()
+    for n in PADS:
+        place = seated(n); g = pad_grids(n, D[n], LOW); m = Mesh()
         for q, u in g: m.grid(place(q), u / ATLAS)
         m.make('chair_pad_' + n, [LEATHER], r, 60)
         t = rim(g[0][0]).copy(); o = t[:, :2] - (0, PADS[n]['h'] / 2); t[:, :2] += o / np.linalg.norm(o, axis=1, keepdims=True) * .0015; pipe('chair_welt_' + n, place(t), .0042, LEATHER, r)
 
-    # loop arms: one bent ply strip each, from under the seat round to the back shell
-    for sx in (-1, 1):
-        q = fillet([(.07, .243), (-.345, .300), (-.375, .578), (.285, .548)], .092); q = resample(q, 46); t = along(q) / along(q)[-1]
-        x = sx * (.386 + .024 * np.clip((t - .30) / .25, 0, 1) - .016 * np.clip((t - .62) / .38, 0, 1) ** 1.5)
-        w = .070 + .024 * np.exp(-((t - .60) / .17) ** 2)
-        sweep('chair_arm', np.column_stack([x, q]), (1, 0, 0), w, TH, [WOOD, PLY], r, .0024, 2, True, .03, (rng.random(), rng.random()))
-
-    # steel: a rail across under the seat for the arms, two straps up the back, tabs from the arms to the back shell
-    under = lambda y: np.interp(y, SEAT.y, SEAT.z) - TH / 2
-    F = (math.pi, 0, 0)
+    for x in (-.115, .115):                              # the head roll hangs from two straps over the top edge
+        s_, w_ = zip((.760, .040), (.786, .030), (.8022, .008), (.8026, -.004), (.790, -.0095), (.70, -.0095)); q = BACK.bend(np.column_stack([np.full(6, x), s_, w_]))
+        sweep('chair_head_strap', resample(q, 22), (1, 0, 0), .024, .003, [LEATHER], r, .001, 1, off=(.94, .93))
+    F = (math.pi, 0, 0); ease = lambda t: (lambda c: c * c * (3 - 2 * c))(np.clip(t, 0, 1))
+    under = lambda x, y: np.interp(y, SEAT.y, SEAT.z) + SEAT.cross(x, 0)[1] - TH / 2
+    foot = lambda y: .250 + (.02 - y) * .137              # middle of the arm strip where it runs under the seat
     bolt = lambda n, p, rot, k=1: lathe(n, [(0, .0045), (.0055 * k, .0045), (.0085 * k, .0030), (.0090 * k, 0)], p, STEEL, 14, parent=r, rot=rot)
-    for y in (-.215, -.035):
-        z = .243 + (.07 - y) * .137 - TH / 2 - .004; sweep('chair_rail', [(-.412, y, z), (-.2, y, z), (.2, y, z), (.412, y, z)], (0, 1, 0), .036, .008, [STEEL], r, .0018, 1)
-        for x in (-.16, .16): lathe('chair_spacer', [(.012, 0), (.012, max(.002, under(y) - z - .004))], (x, y, z + .004), STEEL, 14, parent=r)
-        for x in (-.386, .386): bolt('chair_bolt', (x, y, z + .004 + TH), (0, 0, 0))
+    out = lambda x, s: Vector(BACK.bend(np.array([x, s, 1.])) - BACK.bend(np.array([x, s, 0.]))).to_track_quat('Z', 'Y').to_euler()
+
+    # loop arms: one bent ply strip each. A broad foot under the seat shell, which stands on it; up outside the shell and back; then
+    # in behind the wing of the back shell, which is bolted to it
+    PLAN = np.array([(.408, .06), (.408, .13), (.401, .20), (.378, .264), (.338, .309), (.287, .343), (.238, .361)])
+    for sx in (-1, 1):
+        q = resample(fillet([(.02, foot(.02)), (-.345, foot(-.345)), (-.375, .580), (.05, .5575)], .092), 34); low = np.arange(34) <= np.argmax(q[:, 1] > .40)
+        u = np.where(low, ease((.02 - q[:, 0]) / .27), 1); a, b = .212 + .156 * u, .335 + .112 * u; t = along(q) / along(q)[-1]
+        g = resample(smooth(resample(PLAN, 60), 0, 20), 18); L = along(g) / along(g)[-1]; w = np.concatenate([b - a + .012 * np.exp(-((t - .82) / .16) ** 2) * ~low, .079 - .008 * ease(L * 1.6)])
+        q = np.vstack([np.column_stack([(a + b) / 2, q]), np.column_stack([g, .557 - .009 * L])]) * (sx, 1, 1); keep = np.append(True, np.linalg.norm(np.diff(q, axis=0), axis=1) > .004)
+        sweep('chair_arm', q[keep], (1, 0, 0), w[keep], TH, [WOOD, PLY], r, .0024, 2, True, .03, (rng.random(), rng.random()))
+        for x, y in ((.265, -.020), (.312, -.115)):       # steel bushings carry the edge of the seat shell on the foot
+            z = foot(y) + TH / 2; lathe('chair_bushing', [(.0135, 0), (.0135, under(x, y) - z + .003)], (sx * x, y, z - .001), STEEL, 16, parent=r); bolt('chair_bolt', (sx * x, y, z - TH - .008), F)
+        # steel angle: one leaf against the back shell, one under the arm
+        x = np.linspace(.205, .322, 9); k = lambda s, w_: BACK.bend(np.stack([x, np.full(9, s), np.full(9, w_)], -1)) * (sx, 1, 1)
+        sweep('chair_angle', k(.296, -TH / 2 - .0028), k(.32, 0)[4] - k(.27, 0)[4], .058, .005, [STEEL], r, .0014, 1)
+        f = np.column_stack([smooth(resample(PLAN, 60), 0, 20)[30:58:3], np.full(10, .557 - .009 - TH / 2 - .0015)]) * (sx, 1, 1)
+        sweep('chair_angle', f - (sx * .006, .008, 0), (1, 0, 0), .060, .005, [STEEL], r, .0014, 1)
+        for s_ in (.272, .314): bolt('chair_bolt', BACK.bend(np.array([sx * .309, s_, TH / 2 - .0004])), out(sx * .309, s_), .95)
+        for i in (22, 27): bolt('chair_bolt', (q[-18 + i - 12][0], q[-18 + i - 12][1], q[-18 + i - 12][2] + TH / 2 - .0004), (0, 0, 0), .95)
+
+    # steel under the seat: two rails that carry the arms, and two straps up the back shell
+    for y, w in ((-.115, .335), (-.020, .295)):
+        z = foot(y) - TH / 2 - .004; sweep('chair_rail', [(-w, y, z), (-.15, y, z), (.15, y, z), (w, y, z)], (0, 1, 0), .036, .008, [STEEL], r, .0018, 1)
+        for x in (-.12, .12): lathe('chair_spacer', [(.012, 0), (.012, max(.002, under(x, y) - z - .003))], (x, y, z + .004), STEEL, 14, parent=r)
     for sx in (-1, 1):
         s = np.linspace(.06, .40, 9); up = BACK.bend(np.stack([np.full(9, sx * .105), s, np.full(9, -TH / 2 - .012)], -1))
         q = np.concatenate([fillet([(sx * .105, -.10, .215), (sx * .105, .215, .205), tuple(up[1])], .06), up[2:]])
         sweep('chair_strap', resample(q, 26), (1, 0, 0), .034, .007, [STEEL], r, .0016, 1)
         for v in (.17, .35):
-            p = BACK.bend(np.array([sx * .105, v, -TH / 2 - .0155])); n = BACK.bend(np.array([sx * .105, v, -1.])) - p
-            rot = Vector(n).to_track_quat('Z', 'Y').to_euler(); bolt('chair_bolt', p, rot); lathe('chair_spacer', [(.010, -.010), (.010, .004)], p, STEEL, 12, parent=r, rot=rot)
-        a = np.array([sx * .394, .245, .5425]); b = BACK.bend(np.array([[sx * .292, .285, -TH / 2 - .004], [sx * .235, .285, -TH / 2 - .004]]))
-        sweep('chair_tab', resample(np.vstack([[a - (0, .06, -.0027), a], b]), 12), (0, .3, 1), .024, .006, [STEEL], r, .0014, 1)
-        bolt('chair_bolt', b[1] + (0, .004, 0), Vector((0, 1, -.3)).to_track_quat('Z', 'Y').to_euler())
+            p = BACK.bend(np.array([sx * .105, v, -TH / 2 - .0155])); n = -Vector(BACK.bend(np.array([sx * .105, v, 1.])) - p)
+            rot = n.to_track_quat('Z', 'Y').to_euler(); bolt('chair_bolt', p, rot); lathe('chair_spacer', [(.010, -.010), (.010, .004)], p, STEEL, 12, parent=r, rot=rot)
 
     # column, swivel and floor ring
     lathe('chair_column', [(0, .088), (.040, .088), (.043, .092), (.043, .118), (.040, .122), (.027, .126), (.027, .168), (.034, .170), (.036, .173), (.036, .186), (.034, .189), (.060, .191), (.062, .194), (.062, .200), (0, .201)], (0, -.02, 0), STEEL, 36, parent=r)
     box('chair_head', (.25, .30, .014), (0, -.06, .213), STEEL, .003, 2, r, None, rot=(math.radians(-6), 0, 0))
     R = .325; a = np.linspace(0, 2 * np.pi, 73); c = [(math.cos(t) * .016, math.sin(t) * .0075) for t in np.linspace(0, 2 * np.pi, 11)]
     G = np.stack([np.stack([(R + dx) * np.cos(a), (R + dx) * np.sin(a) - .02, np.full_like(a, .0078 + dz)], -1) for dx, dz in c], 0)
-    Mesh().grid(G, np.zeros((11, 73, 2)), flip=True).make('chair_ring', [STEEL], r, 80)
+    Mesh().grid(G, np.zeros((11, 73, 2))).make('chair_ring', [STEEL], r, 80)
     for k in range(4):
         t = math.pi / 4 + k * math.pi / 2; d = np.array([math.cos(t), math.sin(t)]); q = np.array([(.030, .105), (.085, .103), (.150, .085), (.215, .052), (.275, .024), (.318, .011)])
         u = np.linspace(0, 1, 14); q = resample(q, 40); q = smooth(q, 0, 12); q = resample(q, 14)
