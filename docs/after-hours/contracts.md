@@ -179,7 +179,7 @@ A file has one owner. A new file belongs to the task whose row covers its folder
 | Task | Owns |
 |---|---|
 | A chair | `scene/modules/lounge_chair.py` |
-| B hands | `art/after-hours/hands/` |
+| B hands | `art/after-hours/hands/`. Out of this round |
 | C ritual | `scene/modules/records.py`, `components/after-hours/corner/RecordRitual.tsx` and `Turntable.tsx`, `lib/after-hours/ritual/` |
 | D TV model | `scene/modules/tv.py` |
 | E TV behaviour | `components/after-hours/tv/`, `lib/after-hours/tv/` |
@@ -216,6 +216,8 @@ Used by the record ritual, the TV and the pool cue. Types in `lib/after-hours/ti
 
 **State of the music.** Choosing a record never starts sound. `playback.select()` runs at once, so the interface and the audio never wait for the animation. The arm goes to the groove only when the audio element reports `playing`, and not before `record-down` has ended. If Play is pressed earlier, the timeline skips to its end. A release without approved audio gets the whole ritual, and the arm stays at rest.
 
+**Hands are not part of this round** (Ben, 2026-12-23). Nothing draws them. The timelines still publish grips, which cost nothing and are covered by tests.
+
 **Grips.** Each beat publishes at most one target per hand:
 
 - `hand`: `left` or `right`.
@@ -242,6 +244,12 @@ effects ───────── effects gain (own mute) ──────�
 - The TV may show a picture without sound at any time. Its `<video>` is created `muted` and the TV component never unmutes it; the owner does, inside a user gesture.
 - Turning the TV off, changing channel to static, or losing the TV zone pauses it through the owner. The TV zone calls the function `attach` returned when it is removed.
 - The existing Mute covers the whole programme. The TV's volume knob is a separate gain in front of it.
+
+**Clips on the television.** Fields in `channels.ts`: `src`, `title`, `clearance`, and optionally `poster` (local JPG) and `silent: true`.
+- A clip with sound follows the rules above and starts only with Play.
+- A silent clip never calls `sound.tv`, so the record plays on and the programme does not change. It loads when it is chosen and somebody is looking, starts once by itself, muted and looping, and rests while the set is off, the tab is hidden or the visitor is elsewhere. The controls say Silent instead of offering volume.
+- The poster is on the screen until the first frame, if the file fails, if the browser refuses to start the clip, and with reduced motion until Play is pressed. A missing file shows as Unavailable.
+- Real clips carry no placeholder label. With `?stats=1`, `window.__afterHoursStations` lets a test add a stand-in.
 
 **Effects.**
 - Short files in `public/after-hours/audio/sfx/<id>.m4a`, decoded once and played as buffers.
