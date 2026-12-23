@@ -26,11 +26,13 @@ def sleeve_grip():
         q = (v - p) @ R; x = q[:, 0] * s; inn = np.minimum(.1575 - x, np.minimum(q[:, 1], .315 - q[:, 1])); next_ = np.minimum(x - .1875, H + .002 - q[:, 2]); other = ~thumb & ~finger
         return np.r_[np.where(thumb, np.minimum(inn, H - q[:, 2]), 0), np.where(finger, np.minimum(inn, q[:, 2] + H), 0), np.where(other, np.minimum(inn - .002, H - q[:, 2]), 0), np.where(finger, next_, np.minimum(x - .1875, H - q[:, 2]))].clip(0, .03)          # thumb and palm in front, fingers round the edge behind, nothing through the next sleeve
     wall = lambda v: v[:, 2] + 2.0; ledge = box((-1.42, 1.18, -2.0), (.4, 1.212, -1.914))
-    return dict(obj=own, touch={1: (on(s * .132, y, H), f), 2: (on(s * .134, y + .022, -H), -f)}, node=(R, p), solids=[own, wall, ledge], moves=[], rules=rules, body=V(-.5, 1.34, -1.22), eye=V(-.5, 1.6, -1.2), starts=[((-.6 * s, .45, -.65), (-.75 * s, -.05, .3)), ((-.35 * s, .35, -.85), (-.9 * s, 0, .1)), ((-.75 * s, .5, -.4), (-.5 * s, .1, .8))],
-                curl=((0, 46, 50), (0, 48, 50), (-2, 50, 48)), bent=(44, 46), view=.35, extra={})
+    # 'edge': fingertips on the side of the card, thumb in front; the way to take it from the row, where there is no room behind
+    edge = 'edge' in sys.argv; second = (on(s * .1575, y + .028, 0), V(s, 0, 0)) if edge else (on(s * .134, y + .022, -H), -f)
+    return dict(obj=own, touch={1: (on(s * .132, y, H), f), 2: second}, node=(R, p), solids=[own, wall, ledge], moves=[], rules=rules, body=V(-.5, 1.34, -1.22), eye=V(-.5, 1.6, -1.2), starts=[((-.05 * s, .35, -.93), (-1. * s, 0, .05)), ((-.05 * s, .6, -.8), (-1. * s, .05, .05)), ((-.2 * s, .2, -.95), (-.95 * s, 0, .2)), ((-.2 * s, .5, -.85), (-.95 * s, .1, .2))],
+                curl=((0, 26, 24), (0, 30, 26), (-2, 34, 26)) if edge else ((0, 24, 72), (0, 26, 74), (-2, 30, 70)), bent=(24, 22) if edge else (20, 72), view=.35, extra={})
 SIDE = 'right' if NAME == 'tonearm' or 'right' in sys.argv else 'left'; G = {'tonearm': tonearm_grip, 'sleeve': sleeve_grip}[NAME](); s = V(1 if SIDE == 'right' else -1, 1, 1); POLISH = 'polish' in sys.argv
 far = lambda f: (lambda v: f(v * s)); obj = far(G['obj']); SH = G['body'] * s + V(.205, 0, 0); EYE = G['eye'] * s; T = {f: (c * s, unit(n * s)) for f, (c, n) in G['touch'].items()}; HINT = V(.72, -.6, .3); UPPER = .3
-lo = np.radians([-20, -20, -24, -3, -3] + [-10, 2, 4] + [-8, 8, 10] * 3); hi = np.radians([42, 26, 24, 34, 40] + [10, 80, 80] + [8, 80, 85] * 3); prior = np.radians([14, 5, 0, 10, 14, 0, *G['bent']] + [x for c in G['curl'] for x in c]); weight = np.r_[[.5, .7, .9, .8, .9], 1., .9, .9, [1.5, 1.1, 1.1] * 3]
+lo = np.radians([-20, -20, -24, -3, -3] + [-10, 2, 4] + [-8, 8, 10] * 3); hi = np.radians([42, 26, 24, 34, 40] + [10, 80, 95] + [8, 80, 95] * 3); prior = np.radians([14, 5, 0, 10, 14, 0, *G['bent']] + [x for c in G['curl'] for x in c]); weight = np.r_[[.5, .7, .9, .8, .9], 1., .9, .9, [1.5, 1.1, 1.1] * 3]
 ids = np.where(~np.isin(A.main, [A.bones.index(b) for b in ('upper', 'fore', 'mid')]))[0][::1 if POLISH else 3]; ids = np.union1d(ids, [A.pad[1], A.pad[2]]); nm = np.array(A.bones)[A.main[ids]]; pi = {f: int(np.where(ids == A.pad[f])[0][0]) for f in (1, 2)}; tips = {f: np.where(nm == f'f{f}3')[0] for f in (1, 2)}
 thumb = np.char.startswith(nm, 'f1'); finger = np.array([k[0] == 'f' and k[1] in '2345' and k != 'fore' and k[1:] != 'ore' for k in nm])
 def elbow(w):
@@ -51,17 +53,17 @@ def res(p, base, fast=False):
             for g in gs: r += list(np.clip(.003 - g(u), 0, None) * (2500 if POLISH else 500))
         if 'rules' in G: r += list(G['rules'](v * s, thumb, finger) * (1200 if POLISH else 400))
     r += list((p[6:] - prior) * weight) + list(np.clip(lo - p[6:], 0, None) * 30) + list(np.clip(p[6:] - hi, 0, None) * 30); a, b = wrist(M0, e); r += [a * .6, b * .9, max(0, abs(a) - .8) * 12, max(0, abs(b) - .36) * 12]; return np.array(r)
-f = D + '/grips.json'; key = NAME if NAME == 'tonearm' else f'{NAME}-{SIDE}'; saved = json.load(open(f)) if os.path.exists(f) else {}
+f = D + '/grips.json'; key = NAME if NAME == 'tonearm' else f'{NAME}-{SIDE}' + ('-edge' if 'edge' in sys.argv else ''); saved = json.load(open(f)) if os.path.exists(f) else {}
 if POLISH: q = saved[key]['solve']; p, base = np.array(q['p']), np.array(q['base']); p, c = lm(lambda p: res(p, base), p, 70)
 else:
     first = []
     for F0, P0 in G['starts']:
         for roll in (-.5, 0, .5):
-            for tip in (-.35, .25):
+            for tip in (-.3, .15):
                 F, Q = unit(V(*F0) * s), V(*P0) * s; Q = unit(Q - F * (Q @ F)); b = rot(F, roll) @ np.stack((F, Q, np.cross(F, Q)), 1) @ np.stack((A.fwd, A.palm, np.cross(A.fwd, A.palm)), 1).T; b = rot(np.cross(F, Q), tip) @ b
-                p, c = lm(lambda p: res(p, b, True), np.r_[0, 0, 0, (T[1][0] + T[2][0]) / 2 - b @ A.fwd * .14 - Q * .03, prior], 25); first.append((c + .1 * min(200, float((res(p, b) ** 2).sum())), len(first), p, b))
+                p, c = lm(lambda p: res(p, b, True), np.r_[0, 0, 0, (T[1][0] + T[2][0]) / 2 - b @ A.fwd * .14 - Q * .03, prior], 25); first.append((c + .15 * min(400, float((res(p, b) ** 2).sum())), len(first), p, b))
     first.sort(key=lambda x: x[:2]); best = None
-    for _, _, p, b in first[:5]:
+    for _, _, p, b in first[:7]:
         p, c = lm(lambda p: res(p, b), p, 45); print('  ', round(float(c), 1), flush=True)
         if best is None or c < best[0]: best = (c, p, b)
     c, p, base = best; p, c = lm(lambda p: res(p, base), p, 40)

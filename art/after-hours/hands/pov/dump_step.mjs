@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { reshape } from './shape.mjs'
 import * as pov from './pov.mjs'
 const [dir, out, step, needle] = process.argv.slice(2), data = JSON.parse(fs.readFileSync(`${dir}/pov.json`)), read = (n) => JSON.parse(fs.readFileSync(new URL(`./${n}-pov.json`, import.meta.url))); fs.mkdirSync(out)
-const DEF = { 'tonearm-on': ['tonearm', pov.ARM, { needle: +(needle ?? pov.NEEDLE.outer) }], 'tonearm-off': ['tonearm', pov.ARM, { needle: +(needle ?? pov.NEEDLE.outer), reverse: true }], 'sleeve-out': ['sleeve-out', pov.PICK, {}], 'record-out': ['record-out', pov.SLIDE, {}], 'sleeve-home': ['sleeve-out', pov.PICK, { reverse: true }] }[step]
+const DEF = { 'tonearm-on': ['tonearm', pov.ARM, { needle: +(needle ?? pov.NEEDLE.outer) }], 'tonearm-off': ['tonearm', pov.ARM, { needle: +(needle ?? pov.NEEDLE.outer), reverse: true }], 'sleeve-and-record-out': ['sleeve-and-record-out', pov.FETCH, { slotX: +(needle ?? -0.5) }], 'sleeve-home': ['sleeve-home', pov.HOME, { slotX: +(needle ?? -0.5) }] }[step]
 const run = pov.createPov(data, read(DEF[0]), DEF[1], DEF[2]), bin = (n, T) => { const b = fs.readFileSync(`${dir}/arm.${n}.bin`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
 const J = bin('joints', Uint16Array), Wt = bin('weights', Float32Array), n = J.length / 4, B = data.bones, both = {}, files = {}, frames = [], plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v?.isQuaternion || v?.isVector3 ? v.toArray() : v)))
 for (const s of ['left', 'right']) { both[s] = bin('position', Float32Array); const b = fs.readFileSync(`${dir}/shape.bin`); reshape(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), data.shapes[s], both[s]); files[s] = fs.openSync(`${out}/${s}.f32`, 'w') }

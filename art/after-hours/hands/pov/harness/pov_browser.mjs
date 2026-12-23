@@ -8,7 +8,7 @@ export async function open({ base, w = 1440, h = 900, dpr = 1, quality = 'high',
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && log.push(m.text().slice(0, 300)))
   page.on('pageerror', (e) => log.push('PAGEERROR ' + e.message.slice(0, 600)))
   page.on('response', async (r) => { if (r.url().includes('/hands-pov/')) bytes[r.url().split('/').pop()] = +(r.headers()['content-length'] ?? 0); if (r.status() >= 400) log.push(`${r.status()} ${r.url()}`) })
-  await page.goto(`${base}/after-hours/lab?view=deck&stats=1&bare=1&quality=${quality}&pov=1&step=${step}`)
+  await page.goto(`${base}/after-hours/lab?view=deck&stats=1&bare=1&quality=${quality}&pov=1&step=${step}&${process.env.QUERY ?? ''}`)
   await page.waitForSelector('[data-ready=true]', { timeout: 90000 }); await page.waitForFunction(() => window.__pov?.ready, null, { timeout: 30000 })
   await page.addStyleTag({ content: 'pre{display:none!important} nextjs-portal{display:none!important}' }); await page.waitForTimeout(900)
   const seek = (t) => page.evaluate(async (t) => { window.__pov.seek(t); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))) }, t)

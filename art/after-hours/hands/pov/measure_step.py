@@ -11,7 +11,7 @@ PIV = V(-.44, .8675, -1.785); HS = Ry(math.radians(-6))
 def arm(a):
     R = Ry(a['y']) @ Rx(a['x']); w = lambda x, y, z: PIV + R @ (V(.002, -.007, .198) + HS @ V(x, z, -y)); p, q, e = w(.009, -.042, .001), w(.016, -.044, .0015), w(.022, -.046, .005)
     return {'finger lift': lambda v: np.minimum(capsule(p, q, .0011)(v), capsule(q, e, .0011)(v)), 'headshell': at(box((-.0095, -.010, -.004), (.0095, .003, .05)), R @ HS, PIV + R @ V(.002, -.007, .198)), 'arm tube': capsule(PIV + R @ V(0, .001, -.05), PIV + R @ V(.01, -.004, .19), .009)}
-FIXED = {'deck': at(deck, np.eye(3), SP), 'platter': at(platter, np.eye(3), SP), 'console': box((-1.38, .2, -2), (.38, .72, -1.5)), 'wall': lambda v: v[:, 2] + 2.0, 'ledge': box((-1.42, 1.18, -2.0), (.4, 1.212, -1.914))}
+FIXED = {'lamp': lambda v: np.maximum(np.hypot(v[:, 0] + 1.14, v[:, 2] + 1.72) - .14, np.maximum(.93 - v[:, 1], v[:, 1] - 1.125)), 'deck': at(deck, np.eye(3), SP), 'platter': at(platter, np.eye(3), SP), 'console': box((-1.38, .2, -2), (.38, .72, -1.5)), 'wall': lambda v: v[:, 2] + 2.0, 'ledge': box((-1.42, 1.18, -2.0), (.4, 1.212, -1.914))}
 JACKET = box((-.1575, 0, -.0024), (.1575, .315, .0024)); out = {}; E = V(-.645, 1.6, -1.25)
 def camera(f): return f.get('camera') or {'position': E.tolist(), 'target': [-.645, .87, -1.645], 'fov': 35}
 def seen(v, c): e, l = np.array(c['position']), np.array(c['target']); k = unit(l - e); r = unit(np.cross(k, (0, 1, 0))); u = np.cross(r, k); q = (v - e) @ np.stack((r, u, k), 1); t = math.tan(math.radians(c['fov'] / 2)); return ((np.abs(q[:, 1] / q[:, 2]) < t) & (np.abs(q[:, 0] / q[:, 2]) < 1.6 * t) & (q[:, 2] > 0))
@@ -20,13 +20,24 @@ def through(v, R, p, half, thumbs):
     """how far skin cuts through a sleeve, in from its edge"""
     q = (v - p) @ R; e = np.concatenate((A.tri[:, :2], A.tri[:, 1:], A.tri[:, ::2])); a, b = q[e[:, 0]], q[e[:, 1]]; k = a[:, 2] * b[:, 2] < 0; c = a[k] + (a[k, 2] / (a[k, 2] - b[k, 2]))[:, None] * (b[k] - a[k]); inn = np.minimum(.1575 - np.abs(c[:, 0]), np.minimum(c[:, 1], .315 - c[:, 1])); return max(0, inn.max()) if len(inn) else 0
 rep = {}
+grid = np.array([(x, y, z) for x in np.linspace(-.1575, .1575, 15) for y in np.linspace(0, .315, 15) for z in (-.0024, .0024)]); disc_ = np.array([(r * math.cos(a), y, r * math.sin(a)) for r in (.05, .1, .1508) for a in np.linspace(0, 6.28, 48) for y in (0, .002)])
+if any(f.get('sleeve') for f in fr):
+    near = {}
+    for f in fr:
+        for k, pts in (('sleeve', grid), ('record', disc_)):
+            if f.get(k) and f[k].get('visible', True):
+                p = pts @ mat(f[k]['q']).T + np.array(f[k]['p'])
+                for n_, g in {**FIXED, 'arm': arm({'x': 0, 'y': 0})['arm tube'], 'headshell': arm({'x': 0, 'y': 0})['headshell']}.items():
+                    d = float(g(p).min() * 1000); key = f'{k} to {n_}, mm'
+                    if d < near.get(key, (99, 0))[0]: near[key] = (round(d, 1), round(f['t'], 2))
+    rep['objects'] = near
 for s in raw:
     rows = []
     for i, f in enumerate(fr):
         if s not in f: continue
         v = np.asarray(raw[s][i], float); h = v[hand]; c = camera(f); g = dict(FIXED); row = {'t': f['t'], 'seen': bool(seen(v, c).any()), 'hand seen': bool(seen(h, c).mean() > .1), 'held': f['held'].get(s, False), **{k: f[s]['angles'][k] for k in ('bend', 'side')}, 'wrist': f[s]['wrist'], 'elbow': f[s]['elbow']}
         if 'arm' in f: a = arm(f['arm']); g.update(a); g['record'] = at(record, np.eye(3), SP); hold = a['finger lift']
-        if 'sleeve' in f and f['sleeve']: R, p = mat(f['sleeve']['q']), np.array(f['sleeve']['p']); g['sleeve'] = at(JACKET, R, p); hold = g['sleeve']; row['through sleeve'] = through(v, R, p, .0024, None) * 1000
+        if 'sleeve' in f and f['sleeve']: R, p = mat(f['sleeve']['q']), np.array(f['sleeve']['p']); g['sleeve'] = at(JACKET, R, p); hold = g['sleeve']; row['through sleeve'] = through(v, R, p, .0024, None) * 1000; slot = np.array(fr[0 if J['step'] != 'sleeve-home' else -1]['sleeve']['p']); row['through the neighbours'] = max(through(v, Rx(math.radians(-8)), slot + (d, 0, 0), .0024, None) for d in (-.345, .345)) * 1000
         if f.get('record') and 'arm' not in f: R, p = mat(f['record']['q']), np.array(f['record']['p']); g['record'] = at(record, R, p); row['through record'] = crossing((v - p) @ R, A.tri) * 1000
         on = f.get('held', {}).get(s + ' on'); hold = g['record'] if on == 'record' else hold
         for k, x in g.items(): row['near ' + k] = float(x(h).min() * 1000)

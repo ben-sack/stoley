@@ -10,6 +10,14 @@ import { createPov, povCamera, SPINDLE } from './pov.mjs'
 import { armAt, recordAt } from './track.mjs'
 import { reshape } from './shape.mjs'
 import { STEPS } from './steps.mjs'
+import { buildChange } from './change.mjs'
+
+const SLOTS = { kilimanjaro: -1.19, annie: -0.845, 'seeking-pleasure': -0.5, 'push-that': -0.155, yesu: 0.19 }, slot = (id) => ({ id, slotX: SLOTS[id] ?? null })
+/** ?step=change&from=annie&to=seeking-pleasure&needle=-0.7 : the whole change. from=none is an empty platter; without needle the arm is at rest. */
+function asked(aspect, data) {
+  const q = new URLSearchParams(window.location.search), from = q.get('from') ?? 'annie'
+  return buildChange({ from: from === 'none' ? null : slot(from), to: slot(q.get('to') ?? 'seeking-pleasure'), needle: q.has('needle') ? +q.get('needle') : null, play: q.get('play') !== '0', aspect }, data)
+}
 
 const URL_ = '/after-hours/hands-pov/'
 /** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
@@ -114,7 +122,7 @@ export default function PovLayer() {
       old.forEach((t) => t.dispose())
       const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat); root.add(left.root, right.root); root.visible = false
       made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, mat.roughnessMap, detail, mat]) x.dispose() })
-      setRig({ root, left, right, all: Object.fromEntries(Object.entries(STEPS).map(([n, x]) => [n, createPov(data, x.track, x.plan, x.how)])), loadMs: performance.now() - t0 })
+      setRig({ root, left, right, data, all: Object.fromEntries(Object.entries(STEPS).map(([n, x]) => [n, createPov(data, x.track, x.plan, x.how)])), loadMs: performance.now() - t0 })
     })
     return () => { gone = true; made.forEach((f) => f()) }
   }, [on, go, prime, gl])
@@ -123,6 +131,19 @@ export default function PovLayer() {
   useFrame((_, dt) => {
     if (prime && prime.root.visible && ++prime.frames > 8) prime.root.visible = false
     // The record first, from its own track. It does not know whether there are hands: with their files missing it moves just the same.
+    if (on && st.step === 'change') {
+      const aspect = size.width / size.height; if (!st.change || st.aspect !== aspect || st.with !== !!rig) { st.aspect = aspect; st.with = !!rig; st.change = asked(aspect, rig?.data ?? null) }
+      if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= st.change.duration) { st.time = st.change.duration; st.playing = false } }
+      if (rig && st.warm < 4) { st.warm++; rig.root.visible = true; rig.root.position.y = -5; if (st.warm === 4) window.__pov = { rig, st, THREE, camera, get duration() { return st.change.duration }, get steps() { return st.change.steps }, ready: true, seek: (t) => { st.time = t; st.playing = false }, play: () => { st.time = 0; st.playing = true } } }
+      else if (rig) rig.root.position.y = 0
+      const f = (st.frame = st.change.at(st.time)); window.__povRecord = st
+      scene.traverse((o) => { if (o.name.startsWith('record_') && !f.nodes[o.name]) o.visible = false })
+      for (const [n, v] of Object.entries(f.nodes)) { if (n === 'arm') { scene.getObjectByName('tt_tonearm').rotation.set(v.x, v.y, 0, 'YXZ'); continue } const o = scene.getObjectByName(n); o.position.set(...v.position); o.quaternion.set(...v.rotation); o.visible = v.visible ?? true }
+      if (rig && st.warm >= 4) for (const s of ['left', 'right']) { rig[s].root.visible = !!f[s] && st.hands; if (f[s]) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) } }
+      if (rig && st.warm >= 4) rig.root.visible = true
+      if (st.camera) { camera.position.set(...f.eyes.position); camera.lookAt(...f.eyes.target); camera.fov = f.eyes.fov; camera.updateProjectionMatrix() }
+      return
+    }
     const { track, how = {} } = STEPS[st.step]
     if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= track.duration) { st.time = track.duration; st.playing = false } }
     const player = window.__afterHoursTimeline, disc = on && !st.still && player && scene.getObjectByName('record_' + player.get().goal)

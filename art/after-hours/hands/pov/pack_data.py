@@ -56,7 +56,10 @@ def loosened(p, root, go):
 grips = {}
 for name, g in (json.load(open(D + '/grips.json')) if os.path.exists(D + '/grips.json') else {}).items():
     p = np.array(g['angles']); I = np.eye(4); M = A.matrices(A.local(p), I); go = [-(M[f'f{f}3'][:3, :3] @ A.paddir[f]) * (.008 if f == 1 else .0025 if name == 'tonearm' else .008) for f in (1, 2)]
-    P = {'hold': p, 'open': loosened(p, I, go), 'soft': p, 'rest': p * .5 + .5 * np.radians([18, 8, 0, 10, 14, 0, 26, 28, 0, 34, 38, 0, 38, 42, -2, 42, 42])}
+    opened = loosened(p, I, go)
+    if name.startswith('sleeve'): opened[[6, 9, 12, 15]] -= np.radians(3); opened[[7, 10, 13, 16]] -= np.radians(4); opened[1] -= np.radians(8)          # a little wider, so that it leaves the row without brushing the card
+    P = {'hold': p, 'open': opened, 'soft': p, 'rest': p * .5 + .5 * np.radians([18, 8, 0, 10, 14, 0, 26, 28, 0, 34, 38, 0, 38, 42, -2, 42, 42])}
+    Mo = A.matrices(A.local(opened), I); at3 = lambda k, j: (Mo[f'f{k}{3 if j == "t" else j}'] @ np.append(A.j[f'f{k}{j}'], 1))[:3]; g['extra']['straight'] = unit(np.mean([at3(k, 1) - at3(k, 't') for k in (2, 3, 4, 5)], 0)).round(5).tolist()          # the way the fingers slide back out
     grips[name] = {'position': g['position'], 'rotation': g['rotation'], 'extra': g['extra'], 'poses': {k: {b: quat(R) for b, R in A.local(q).items()} for k, q in P.items()}}
 up = unit(A.j['shoulder'] - A.j['elbow'])
 json.dump({'bones': bones, 'shapes': shapes, 'hands': hands, 'grips': grips, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
