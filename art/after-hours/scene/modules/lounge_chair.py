@@ -244,6 +244,35 @@ def seated(name, lift=0):
     return f
 
 # ------------------------------------------------------------------ texture atlas
+def room(p, q=(0, 0, 0)):
+    """A direction in the room, from the middle of the chair (or q) to p, in chair space."""
+    d = np.array(p, float) - ((PLACE[0][0], PLACE[0][1], .60) if q == (0, 0, 0) else q); c, k = math.cos(-PLACE[1]), math.sin(-PLACE[1]); d = np.array([d[0] * c - d[1] * k, d[0] * k + d[1] * c, d[2]]); return d / np.linalg.norm(d)
+LAMP = room((1.60, 1.38, 1.40))                          # the floor lamp, behind the chair
+VIEW, GLOW = room((.42, -2.85, 1.50)), room((-.70, 1.70, 1.35))      # the arrival camera, and the lit wall over the records
+def laid(v, name, x):
+    """Direction v from chair space to the pad space of a cushion lying in place, at x across it."""
+    a = math.radians(66 if name == 'back' else -4); b = np.arctan(1.24 * x) if name == 'back' else 0 * x
+    s, w = v[1] * math.cos(a) + v[2] * math.sin(a), -v[1] * math.sin(a) + v[2] * math.cos(a)
+    return np.stack(np.broadcast_arrays(v[0] * np.cos(b) + w * np.sin(b), s, w * np.cos(b) - v[0] * np.sin(b)), -1)
+def panels(px):
+    """Each cushion's top panel in the atlas: name, pixel window, x across from the middle, s up."""
+    for n, d in PADS.items():
+        (u, v), k = SPOT[n][0], px / ATLAS; j, i = (np.arange(int(o * k), int((o + l) * k)) for o, l in ((u, d['w']), (v, d['h'])))
+        yield n, np.s_[i[0]:i[-1] + 1, j[0]:j[-1] + 1], *np.meshgrid(j / k - u - d['w'] / 2, i / k - v)
+def unlit(N, px):
+    """Turn creases on the front of the back cushion away from the floor lamp. The browser lets that lamp shine through the chair."""
+    for n, at, x, s in panels(px):
+        if n == 'back':
+            L = laid(LAMP, n, x); q = N[at]; over = np.maximum((q * L).sum(-1) + .04, 0) * (1 - ss(.80, .93, s / PADS[n]['h'])); q = q - L * over[..., None]; N[at] = q / np.linalg.norm(q, axis=-1, keepdims=True)
+    return N
+def sheen(N, px):
+    """The soft light the lit wall leaves on polished leather, seen from the arrival camera. The runtime dims reflections where the
+    bake is dark, which leaves black leather looking like felt, so this goes into the colour."""
+    out = np.zeros((px, px))
+    for n, at, x, s in panels(px):
+        h = VIEW + GLOW; c = (N[at] * laid(h / np.linalg.norm(h), n, x)).sum(-1); m = np.minimum(1 - np.abs(x) / PADS[n]['w'] * 2, np.minimum(s, PADS[n]['h'] - s) / PADS[n]['h'] * 2)
+        out[at] = np.clip(c, 0, 1) ** 26 * np.clip(m * 14, 0, 1) * (1 if n == 'back' else .5)
+    return out
 def bake_normals(D, px):
     """Creases of the simulated leather as a tangent-space map for the low-polygon pads. Both share one atlas, so nothing is ray cast:
     the fine mesh bakes its own object-space normals, then the coarse mesh converts them."""
@@ -264,7 +293,8 @@ def bake_normals(D, px):
         bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active
         bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT' if i else 'OBJECT', margin=12, use_clear=True); bpy.data.objects.remove(o)
         q = np.empty(px * px * 4, np.float32); im[i].pixels.foreach_get(q); q = q.reshape(px, px, 4); out = q[..., :3] * 2 - 1
-    return out                                           # rows run up, like texture coordinates
+        if not i: fine = unlit(out, px); q[..., :3] = fine * .5 + .5; im[0].pixels.foreach_set(q.ravel()); im[0].update()
+    return out, fine                                           # rows run up, like texture coordinates
 
 def pixels(path):
     i = img(path, True); w, h = i.size; q = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(q); return q.reshape(h, w, 4)[..., :3]
@@ -273,7 +303,7 @@ def write(name, A):
     i.pixels.foreach_set(np.dstack([np.clip(A, 0, 1), np.ones((h, w))]).astype(np.float32).ravel()); i.filepath_raw = DATA + name + '.png'; i.file_format = 'PNG'; i.save()
 
 def atlas(D, px=2048):
-    n = bake_normals(D, px); mm = ATLAS / px; y, x = np.mgrid[0:px, 0:px] * mm
+    n, fine = bake_normals(D, px); mm = ATLAS / px; y, x = np.mgrid[0:px, 0:px] * mm
     # scanned grain (0.5 m square). Column 0.39 of the scan is a stitched seam, so mirror the clean part instead of tiling across it
     scan = C + 'tex/fabric_leather_02/'; q = np.abs((x * 1.15 / .5) % 1.8 - .9); u = .43 + q; sign = np.where((x * 1.15 / .5) % 1.8 < .9, -1, 1)
     iu = (u * 2048).astype(int) % 2048; iv = (y * 1.15 / .5 * 2048).astype(int) % 2048
@@ -294,11 +324,12 @@ def atlas(D, px=2048):
     gy, gx = np.gradient(h, mm)
     nz = np.maximum(n[..., 2:], .2); f = np.concatenate([n[..., :2] / nz + 1.1 * g[..., :2] / np.maximum(g[..., 2:], .3) - np.stack([gx, gy], -1), np.ones((px, px, 1))], -1)
     f /= np.linalg.norm(f, axis=-1, keepdims=True); write('leather_nor', f * .5 + .5)
-    crease = np.clip(np.hypot(n[..., 0], n[..., 1]) * .9, 0, 1)
+    crease = np.clip(np.hypot(n[..., 0], n[..., 1]) * .9, 0, 1); e = smooth(smooth(n, 0, 12), 1, 12)
+    fold = np.clip((np.gradient(e[..., 0], axis=1) + np.gradient(e[..., 1], axis=0)) * 26, -1, 1); glow = smooth(smooth(sheen(fine, px), 0, 4), 1, 4); glow = glow / (1 + .7 * glow)     # fold: 1 on a ridge, -1 in a valley
     worn = (dif - dif.mean()) / dif.std()
     half = lambda A: A.reshape(px // 2, 2, px // 2, 2, -1).mean((1, 3))
     ro = np.clip(.46 + (arm - arm.mean()) * .32 + .05 * crease + .15 * thread, .36, .72); write('leather_arm', half(np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)])))
-    col = (1 + .07 * np.clip(worn, -2, 2) + .25 * crease)[..., None] * (.158, .140, .126) + thread[..., None] * .022; write('leather_col', half(col))
+    col = (1 + .07 * np.clip(worn, -2, 2) + .25 * crease)[..., None] * (.158, .140, .126) + thread[..., None] * .022; col = (np.maximum(col, 0) ** 2.2 * np.exp(.45 * fold)[..., None] + glow[..., None] * (.110, .088, .068)) ** (1 / 2.2); write('leather_col', half(col))
 
 def make():
     os.makedirs(DATA, exist_ok=True); D = {}
