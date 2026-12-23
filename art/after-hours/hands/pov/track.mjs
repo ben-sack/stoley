@@ -10,3 +10,8 @@ export function recordAt(track, time) {
   const q = curve(Q), n = Math.hypot(...q)
   return { position: curve(P), rotation: q.map((v) => v / n), landed: false }
 }
+/** The tonearm's angles for its step: `x` lifts, `y` swings, as in Turntable.tsx. `needle` is the angle at which the needle is, or shall go down. */
+export function armAt(track, time, needle) {
+  const x = Math.min(track.swing.length - 1, Math.max(0, time / track.step)), i = Math.min(track.swing.length - 2, Math.floor(x)), k = x - i, mix = (a) => a[i] + (a[i + 1] - a[i]) * k
+  return { x: mix(track.lift) * track.up, y: mix(track.swing) * needle }
+}

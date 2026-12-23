@@ -49,8 +49,17 @@ for h in ('left', 'right'):
     opened, _ = lm(lambda q: np.r_[((at_(q) - want) * 300).ravel(), (q - p) * w_ * 1.2], p, 40); opened[[9, 12, 15]] += np.radians(3); opened[[10, 13, 16]] += np.radians(4)        # the free fingers tuck away from the platter
     P = {'hold': p, 'open': opened, 'soft': but(p, knuckles=4 * s, middles=5), 'rest': rest}
     hands[h] = {'grip': {'position': f['root'][:3, 3].round(6).tolist(), 'rotation': quat(f['root'][:3, :3])}, 'poses': {k: {b: quat(R) for b, R in A.local(q).items()} for k, q in P.items()}}
+def loosened(p, root, go):
+    """The same hand with thumb and pointer finger moved off by these vectors, with as little bending as that takes."""
+    pads = [A.pad[1], A.pad[2]]; at_ = lambda q: A.skin(A.matrices(A.local(q), root), pads); want = at_(p) + np.array(go); w_ = np.r_[[1, 1, 1.5, 1, 1], [1.5, .8, .8], [3] * 9]
+    return lm(lambda q: np.r_[((at_(q) - want) * 300).ravel(), (q - p) * w_ * 1.2], p, 40)[0]
+grips = {}
+for name, g in (json.load(open(D + '/grips.json')) if os.path.exists(D + '/grips.json') else {}).items():
+    p = np.array(g['angles']); I = np.eye(4); M = A.matrices(A.local(p), I); go = [-(M[f'f{f}3'][:3, :3] @ A.paddir[f]) * (.008 if f == 1 else .0025 if name == 'tonearm' else .008) for f in (1, 2)]
+    P = {'hold': p, 'open': loosened(p, I, go), 'soft': p, 'rest': p * .5 + .5 * np.radians([18, 8, 0, 10, 14, 0, 26, 28, 0, 34, 38, 0, 38, 42, -2, 42, 42])}
+    grips[name] = {'position': g['position'], 'rotation': g['rotation'], 'extra': g['extra'], 'poses': {k: {b: quat(R) for b, R in A.local(q).items()} for k, q in P.items()}}
 up = unit(A.j['shoulder'] - A.j['elbow'])
-json.dump({'bones': bones, 'shapes': shapes, 'hands': hands, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
+json.dump({'bones': bones, 'shapes': shapes, 'hands': hands, 'grips': grips, 'forearm': A.L, 'axis': A.el.round(6).tolist(), 'upperAxis': up.round(6).tolist(), 'fwd': A.fwd.round(6).tolist(), 'side': A.side.round(6).tolist(), 'palm': A.palm.round(6).tolist(),
            'skinTile': [round(s * at['metresPerPixel'] / .014, 2) for s in size]}, open(D + '/pov.json', 'w')); print('packed', D, len(A.v), 'vertices', len(A.tri), 'triangles')
 
 # fine lines of the skin, our own: a small repeating relief, one tile is 14 mm

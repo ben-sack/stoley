@@ -2,7 +2,7 @@
 // The record's path is data of its own (track.mjs). While they hold it, the hands take their place from that path, so nothing can slide or trail
 // behind, and the record never depends on them. Runtime axes, metres, seconds. The left arm is computed mirrored, as a right one.
 import * as THREE from 'three'
-import { recordAt } from './track.mjs'
+import { armAt, recordAt } from './track.mjs'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Va = (a) => new THREE.Vector3(...a), Qa = (a) => new THREE.Quaternion(...a), Y = V(0, 1, 0), RAD = Math.PI / 180
 /** One stroke of a human movement: starts and ends at rest, smooth in speed and in force. A movement is a sum of overlapping strokes. */
@@ -32,12 +32,16 @@ export const MOTION = {
 const { begin: _b, end: _e, release: _r, leave: _l, ...BODY } = MOTION
 /** Taking the old record off: the hands come in by the way they leave after laying one down, and go out with it. */
 export const LIFT = { ...BODY, begin: 0, end: 3.3, reach: { left: [0, 1.16], right: [0.05, 1.18] }, shut: { left: 1.0, right: 1.08 }, close: 0.22 }
+/** The tonearm by its finger lift, right hand only. `reverse` runs the step the other way: needle off the record, arm to its rest. */
+export const ARM = { ...BODY, begin: 0, end: 3.5, object: 'tonearm', grips: { right: 'tonearm' }, reach: { right: [0, 1.0] }, shut: { right: 0.84 }, close: 0.22, release: { right: 2.42 }, open: 0.22, leave: { right: [2.5, 1.0] }, slack: { right: 0 } }
+export const NEEDLE = { outer: -0.572, inner: -0.948 }
+const PIVOT = V(-0.44, 0.8675, -1.785)
 /** `track` is the record's own path. The hands follow it; it knows nothing of them. */
-export function createPov(data, track, m = MOTION) {
-  if (Math.abs(track.duration - (m.end - m.begin)) > 1e-6 || (m.release && m.release.left < track.landed + m.begin) || (m.reach && Math.max(...['left', 'right'].map((s) => m.shut[s] + m.close)) > track.beats.find((b) => b.name === 'pov-lift').start)) throw new Error('hands and record track do not fit together')
-  const landed = m.release ? track.landed + m.begin : Infinity, names = Object.keys(data.hands.right.poses.hold), L = data.forearm
-  const pose = Object.fromEntries(['left', 'right'].map((s) => [s, Object.fromEntries(Object.entries(data.hands[s].poses).map(([k, p]) => [k, Object.fromEntries(names.map((n) => [n, Qa(p[n])]))]))]))
-  const grip = Object.fromEntries(['left', 'right'].map((s) => [s, { p: Va(data.hands[s].grip.position), q: Qa(data.hands[s].grip.rotation) }]))
+export function createPov(data, track, m = MOTION, { needle = NEEDLE.outer, reverse = false } = {}) {
+  if (Math.abs(track.duration - (m.end - m.begin)) > 1e-6 || (m.release?.left < track.landed + m.begin) || (m.reach && Math.max(...Object.values(m.shut).map((x) => x + m.close)) > track.beats[m.object ? 1 : 2].start)) throw new Error('hands and record track do not fit together')
+  const landed = m.release ? (track.landed ?? 0) + m.begin : Infinity, sides = m.grips ? Object.keys(m.grips) : ['left', 'right'], names = Object.keys(data.hands.right.poses.hold), L = data.forearm
+  const held_ = (s) => (m.grips ? data.grips[m.grips[s]] : data.hands[s]), pose = Object.fromEntries(sides.map((s) => [s, Object.fromEntries(Object.entries(held_(s).poses).map(([k, p]) => [k, Object.fromEntries(names.map((n) => [n, Qa(p[n])]))]))]))
+  const grip = m.grips ? null : Object.fromEntries(sides.map((s) => [s, { p: Va(data.hands[s].grip.position), q: Qa(data.hands[s].grip.rotation) }]))
   const axis = Va(data.axis), back = Va(data.upperAxis), hinge = new THREE.Vector3().crossVectors(axis.clone().negate(), back).normalize()
   const foreRest = basis(axis, hinge).invert(), upRest = basis(back, hinge).invert()
   const palm = Va(data.palm), side = Va(data.side), fwd = Va(data.fwd)
@@ -47,6 +51,17 @@ export function createPov(data, track, m = MOTION) {
   const record = (t) => { const r = recordAt(track, t - m.begin); return { p: Va(r.position).add(SPINDLE), q: Qa(r.rotation) } }
   /** The way back: as if the hand still held a record and took it away along the path it came by. */
   const away = (k, s) => place(s === 'left' ? -0.04 * mj(k, 0.1, 0.9) : 0.004 * mj(k, 0.4, 0.6), 0.46 * mj(k, 0.1, 0.9), (s === 'left' ? 0.075 * mj(k, 0, 0.45) : 0.1 * mj(k, 0, 0.4)) - (s === 'left' ? 0.33 : 0.355) * mj(k, 0.38, 0.62), turned(24 * mj(k, 0.15, 0.85), 0, 0))
+  /** Leaving anything else: first straight back out of the grip, then up a little and down out of the picture. */
+  const depart = (k, w) => {
+    const q = turned(20 * mj(k, 0.2, 0.8), 0, 0), out = fwd.clone().applyQuaternion(w.q).negate().setY(0).normalize().multiplyScalar(0.045 * mj(k, 0, 0.42))
+    return { wrist: w.wrist.clone().add(out).add(V(0.022 * mj(k, 0, 0.3) + 0.03 * mj(k, 0.3, 0.7), 0.06 * mj(k, 0.03, 0.42) - 0.35 * mj(k, 0.4, 0.6), 0.36 * mj(k, 0.18, 0.82))), q: q.multiply(w.q) }
+  }
+  /** The hand on the finger lift turns half as far as the arm, round the point it holds: thumb and finger roll on the thin wire, as they would. */
+  function onArm(t) {
+    const { x, y } = armAt(track, t, needle), g = data.grips.tonearm, { point, mid, share } = g.extra, turn = (Y_, X_) => new THREE.Quaternion().setFromEuler(new THREE.Euler(X_, Y_, 0, 'YXZ'))
+    const from = turn(mid, track.up), c0 = Va(point).applyQuaternion(from), w0 = Va(g.position).applyQuaternion(from).sub(c0), swing = turn((y - mid) * share, 0)
+    return { wrist: Va(point).applyQuaternion(turn(y, x)).add(PIVOT).add(w0.applyQuaternion(swing)), q: swing.clone().multiply(from).multiply(Qa(g.rotation)) }
+  }
   const mirror = (o) => ({ p: flipP(o.p), q: flipQ(o.q) })
 
   /** How far the fingers are off the object: 0 holds it. `late` staggers the free fingers. */
@@ -55,6 +70,10 @@ export function createPov(data, track, m = MOTION) {
   const easy_ = (t, s, late) => 0.9 * ((m.reach ? 1 - mj(t, m.reach[s][0] + m.reach[s][1] - 0.78 - late, 0.6) : 0) + (m.leave ? mj(t, m.leave[s][0] + 0.2 + late, 0.62) : 0))
   function hand(t, s) {
     const some = (x) => Math.min(1, Math.max(0, x))
+    if (m.object === 'tonearm') {
+      const k = t < m.reach[s][0] + m.reach[s][1] ? 1 - some((t - m.reach[s][0]) / m.reach[s][1]) : some((t - m.leave[s][0]) / m.leave[s][1])
+      return { ...depart(k, onArm(t)), open: loose(t, s) }
+    }
     let r = record(t)
     if (m.reach && t < m.reach[s][0] + m.reach[s][1]) r = away(1 - some((t - m.reach[s][0]) / m.reach[s][1]), s)
     if (t > landed) r = away(some((t - m.leave[s][0]) / m.leave[s][1]), s)
@@ -98,7 +117,9 @@ export function createPov(data, track, m = MOTION) {
     return { bones, open: h.open, angles }
   }
   function at(time) {
-    const t = Math.min(m.end, m.begin + Math.max(0, time))
+    let t = Math.min(m.end, m.begin + Math.max(0, time)); const said = t - m.begin
+    if (reverse) t = m.end - said
+    if (m.object === 'tonearm') return { time: said, visible: t > 0 && t < m.end, arm: armAt(track, t, needle), held: { right: t >= m.shut.right + m.close && t <= m.release.right }, right: side_(t, 'right') }
     return { time: t - m.begin, visible: t > m.begin && t < m.end, record: record(t), landed: t >= landed, held: Object.fromEntries(['left', 'right'].map((s) => [s, (!m.reach || t >= m.shut[s] + m.close) && (!m.release || t <= m.release[s])])), left: side_(t, 'left'), right: side_(t, 'right') }
   }
   /** A single picture for the storyboard: hands given as wrist and finger rotations, both as a right hand's. */

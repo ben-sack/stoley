@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createPov, povCamera, SPINDLE } from './pov.mjs'
-import { recordAt } from './track.mjs'
+import { armAt, recordAt } from './track.mjs'
 import { reshape } from './shape.mjs'
 import { STEPS } from './steps.mjs'
 
@@ -114,7 +114,7 @@ export default function PovLayer() {
       old.forEach((t) => t.dispose())
       const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat); root.add(left.root, right.root); root.visible = false
       made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, mat.roughnessMap, detail, mat]) x.dispose() })
-      setRig({ root, left, right, all: Object.fromEntries(Object.entries(STEPS).map(([n, x]) => [n, createPov(data, x.track, x.plan)])), loadMs: performance.now() - t0 })
+      setRig({ root, left, right, all: Object.fromEntries(Object.entries(STEPS).map(([n, x]) => [n, createPov(data, x.track, x.plan, x.how)])), loadMs: performance.now() - t0 })
     })
     return () => { gone = true; made.forEach((f) => f()) }
   }, [on, go, prime, gl])
@@ -123,10 +123,11 @@ export default function PovLayer() {
   useFrame((_, dt) => {
     if (prime && prime.root.visible && ++prime.frames > 8) prime.root.visible = false
     // The record first, from its own track. It does not know whether there are hands: with their files missing it moves just the same.
-    const { track } = STEPS[st.step]
+    const { track, how = {} } = STEPS[st.step]
     if (st.playing) { st.time += Math.min(dt, 0.1); if (st.time >= track.duration) { st.time = track.duration; st.playing = false } }
     const player = window.__afterHoursTimeline, disc = on && !st.still && player && scene.getObjectByName('record_' + player.get().goal)
-    if (disc) { const r = recordAt(track, st.time); st.disc = disc; disc.position.set(...r.position); disc.quaternion.set(...r.rotation); disc.visible = true }
+    if (track.swing) { const a = armAt(track, how.reverse ? track.duration - st.time : st.time, how.needle ?? -0.572); scene.getObjectByName('tt_tonearm').rotation.set(a.x, a.y, 0, 'YXZ') }
+    if (disc) { const r = track.swing ? { position: [0, 0, 0], rotation: [0, 0, 0, 1] } : recordAt(track, st.time); st.disc = disc; disc.position.set(...r.position); disc.quaternion.set(...r.rotation); disc.visible = true }
     if (on) window.__povRecord = st
     if (!rig) return
     if (st.warm < 4) {                     // drawn a few times under the floor first, so that nothing is compiled when the hands first appear
@@ -144,7 +145,8 @@ export default function PovLayer() {
     }
     const f = (st.frame = rig.all[st.step].at(st.time))
     rig.root.visible = f.visible && st.hands
-    for (const s of ['left', 'right']) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) }
+    for (const s of ['left', 'right']) rig[s].root.visible = !!f[s]
+    for (const s of ['left', 'right']) if (f[s]) for (const [n, b] of Object.entries(f[s].bones)) { if (b.p) rig[s].bones[n].position.copy(b.p); rig[s].bones[n].quaternion.copy(b.q) }
     if (st.camera) {
 const c = povCamera(size.width / size.height); camera.position.set(...c.position); camera.lookAt(...c.target); camera.fov = c.fov; camera.updateProjectionMatrix()
     }
