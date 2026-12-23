@@ -26,13 +26,16 @@ export const MOTION = {
   release: { left: 3.17, right: 3.26 }, open: 0.34,              // the fingers let go only when the record rests
   leave: { left: [3.29, 1.3], right: [3.41, 1.36] },
   slack: { left: 0.006, right: 0 },                                                 // how far the fingertips clear the rim sideways before the arms move off
-  body: -0.645, shoulder: V(0.205, 1.3, -1.2), upper: 0.3, hint: V(0.72, -0.6, 0.3), tucked: V(0.2, -1, 0.1),              // where the elbow goes: out to the side when reaching, down by the body before
+  body: -0.645, shoulder: V(0.205, 1.3, -1.2), upper: 0.3, hint: V(0.72, -0.6, 0.3), tucked: V(0.35, -0.5, 0.8),            // where the elbow goes: out to the side when reaching, down by the body before
   begin: 0.22, end: 4.45,                                        // before and after this nothing is in the picture
 }
+const { begin: _b, end: _e, release: _r, leave: _l, ...BODY } = MOTION
+/** Taking the old record off: the hands come in by the way they leave after laying one down, and go out with it. */
+export const LIFT = { ...BODY, begin: 0, end: 3.3, reach: { left: [0, 1.16], right: [0.05, 1.18] }, shut: { left: 1.0, right: 1.08 }, close: 0.22 }
 /** `track` is the record's own path. The hands follow it; it knows nothing of them. */
 export function createPov(data, track, m = MOTION) {
-  if (Math.abs(track.duration - (m.end - m.begin)) > 1e-6 || m.release.left < track.landed + m.begin) throw new Error('hands and record track do not fit together')
-  const landed = track.landed + m.begin, names = Object.keys(data.hands.right.poses.hold), L = data.forearm
+  if (Math.abs(track.duration - (m.end - m.begin)) > 1e-6 || (m.release && m.release.left < track.landed + m.begin) || (m.reach && Math.max(...['left', 'right'].map((s) => m.shut[s] + m.close)) > track.beats.find((b) => b.name === 'pov-lift').start)) throw new Error('hands and record track do not fit together')
+  const landed = m.release ? track.landed + m.begin : Infinity, names = Object.keys(data.hands.right.poses.hold), L = data.forearm
   const pose = Object.fromEntries(['left', 'right'].map((s) => [s, Object.fromEntries(Object.entries(data.hands[s].poses).map(([k, p]) => [k, Object.fromEntries(names.map((n) => [n, Qa(p[n])]))]))]))
   const grip = Object.fromEntries(['left', 'right'].map((s) => [s, { p: Va(data.hands[s].grip.position), q: Qa(data.hands[s].grip.rotation) }]))
   const axis = Va(data.axis), back = Va(data.upperAxis), hinge = new THREE.Vector3().crossVectors(axis.clone().negate(), back).normalize()
@@ -46,11 +49,17 @@ export function createPov(data, track, m = MOTION) {
   const away = (k, s) => place(s === 'left' ? -0.04 * mj(k, 0.1, 0.9) : 0.004 * mj(k, 0.4, 0.6), 0.46 * mj(k, 0.1, 0.9), (s === 'left' ? 0.075 * mj(k, 0, 0.45) : 0.1 * mj(k, 0, 0.4)) - (s === 'left' ? 0.33 : 0.355) * mj(k, 0.38, 0.62), turned(24 * mj(k, 0.15, 0.85), 0, 0))
   const mirror = (o) => ({ p: flipP(o.p), q: flipQ(o.q) })
 
+  /** How far the fingers are off the object: 0 holds it. `late` staggers the free fingers. */
+  const loose = (t, s, late = 0) => (m.reach ? 1 - mj(t, m.shut[s] - late, m.close) : 0) + (m.release ? mj(t, m.release[s] + late, m.open) : 0)
+  /** How far they have relaxed on the way in or out. */
+  const easy_ = (t, s, late) => 0.9 * ((m.reach ? 1 - mj(t, m.reach[s][0] + m.reach[s][1] - 0.78 - late, 0.6) : 0) + (m.leave ? mj(t, m.leave[s][0] + 0.2 + late, 0.62) : 0))
   function hand(t, s) {
-    const go = m.release[s], [set, length] = m.leave[s]
-    let r = t <= landed ? record(t) : away((t - set) / length > 0 ? Math.min(1, (t - set) / length) : 0, s)
+    const some = (x) => Math.min(1, Math.max(0, x))
+    let r = record(t)
+    if (m.reach && t < m.reach[s][0] + m.reach[s][1]) r = away(1 - some((t - m.reach[s][0]) / m.reach[s][1]), s)
+    if (t > landed) r = away(some((t - m.leave[s][0]) / m.leave[s][1]), s)
     r = { p: r.p.clone(), q: r.q.clone() }; if (s === 'left') mirror(r)
-    const open = mj(t, go, m.open), p = grip[s].p.clone(), out = V(p.x, 0, p.z).normalize()
+    const open = loose(t, s), p = grip[s].p.clone(), out = V(p.x, 0, p.z).normalize()
     p.addScaledVector(out, m.slack[s] * open)
     const wrist = p.applyQuaternion(r.q).add(r.p), q = r.q.clone().multiply(grip[s].q)
     return { wrist, q, open }
@@ -59,7 +68,12 @@ export function createPov(data, track, m = MOTION) {
     const S = body ? V(s === 'left' ? -body[0] : body[0], body[1], body[2]).add(V(m.shoulder.x, 0, 0)) : m.shoulder.clone().add(V(s === 'left' ? -m.body : m.body, 0, 0)), rest = S.clone(), a = m.upper, d = h.wrist.clone().sub(S); let D = d.length(); const most = (a + L) * 0.985, near = most - 0.014 * Math.log(1 + Math.exp((most - D) / 0.014))
     S.addScaledVector(d, 1 - near / D); D = near                         // leans in rather than stretch, and does so gradually
     d.normalize(); const x = (a * a - L * L + D * D) / (2 * D), y = Math.sqrt(Math.max(0, a * a - x * x)), reach = mj(-h.wrist.z, 1.2, 0.36), aim = m.tucked.clone().lerp(m.hint, reach), out = aim.addScaledVector(d, -aim.dot(d)).normalize()
-    const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), f = elbow.clone().sub(h.wrist).normalize(), u = S.clone().sub(elbow).normalize()
+    const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), f = elbow.clone().sub(h.wrist).normalize()
+    // a wrist bends about 60 degrees at most: past that the forearm gives way, elbow and shoulder with it, out of the picture
+    const easy = fwd.clone().negate().applyQuaternion(h.q), bent = easy.angleTo(f) / RAD, kept = 60 - 7 * Math.log(1 + Math.exp((60 - bent) / 7))
+    f.applyAxisAngle(new THREE.Vector3().crossVectors(f, easy).normalize(), (bent - kept) * RAD)
+    elbow.copy(h.wrist).addScaledVector(f, L)
+    const u = S.clone().sub(elbow).normalize()
     return { lean: S.distanceTo(rest), elbow, f, u, n: new THREE.Vector3().crossVectors(f.clone().negate(), u).normalize() }
   }
   function limb(h, s, body) {
@@ -72,11 +86,11 @@ export function createPov(data, track, m = MOTION) {
   function side_(t, s) {
     const h = hand(t, s), { bones, r, cuff, fore } = limb(h, s)
     for (const n of names) {
-      const f = +n[1], late = f === 1 ? 0 : 0.035 * (f - 2), P = pose[s], open = mj(t, m.release[s] + late, m.open)
+      const f = +n[1], late = f === 1 ? 0 : 0.035 * (f - 2), P = pose[s], open = loose(t, s, late)
       const q = P.hold[n].clone().slerp(P.open[n], open)
       // the free fingers give a little while the record is lowered, and close again on the way out
-      if (f > 2) q.slerp(P.soft[n], 0.3 * (mj(t, 1.4 + 0.06 * f, 0.9) - mj(t, 2.65, 0.6)))
-      bones[n] = { q: q.slerp(P.rest[n], 0.9 * mj(t, m.leave[s][0] + 0.2 + late, 0.62)) }
+      if (f > 2 && m.release) q.slerp(P.soft[n], 0.3 * (mj(t, 1.4 + 0.06 * f, 0.9) - mj(t, 2.65, 0.6)))
+      bones[n] = { q: q.slerp(P.rest[n], easy_(t, s, late)) }
     }
     const e = r.f.clone().applyQuaternion(h.q.clone().invert()).negate(), rel = cuff.clone().invert().multiply(fore), tw = 2 * Math.atan2(V(rel.x, rel.y, rel.z).dot(axis), rel.w)
     const angles = { bend: Math.atan2(-e.dot(palm), e.dot(fwd)) / RAD, side: Math.asin(e.dot(side)) / RAD, twist: Math.atan2(Math.sin(tw), Math.cos(tw)) / RAD, elbow: Math.acos(-r.f.dot(r.u)) / RAD, lean: r.lean }
@@ -85,7 +99,7 @@ export function createPov(data, track, m = MOTION) {
   }
   function at(time) {
     const t = Math.min(m.end, m.begin + Math.max(0, time))
-    return { time: t - m.begin, visible: t > m.begin && t < m.end, record: record(t), landed: t >= landed, held: { left: t <= m.release.left, right: t <= m.release.right }, left: side_(t, 'left'), right: side_(t, 'right') }
+    return { time: t - m.begin, visible: t > m.begin && t < m.end, record: record(t), landed: t >= landed, held: Object.fromEntries(['left', 'right'].map((s) => [s, (!m.reach || t >= m.shut[s] + m.close) && (!m.release || t <= m.release[s])])), left: side_(t, 'left'), right: side_(t, 'right') }
   }
   /** A single picture for the storyboard: hands given as wrist and finger rotations, both as a right hand's. */
   function still(x) {

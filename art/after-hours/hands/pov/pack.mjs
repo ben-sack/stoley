@@ -17,7 +17,7 @@ for (const b of data.bones) {
 const inv = new Float32Array(data.bones.length * 16); data.bones.forEach((b, i) => inv.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -b.head[0], -b.head[1], -b.head[2], 1], i * 16))
 const skin = doc.createSkin('arm').setInverseBindMatrices(acc('MAT4', inv)).setSkeleton(rig); data.bones.forEach((b) => skin.addJoint(nodes[b.name]))
 const tex = (n) => doc.createTexture(n).setMimeType('image/png').setImage(fs.readFileSync(`${dir}/${n}.png`))
-const look = doc.createMaterial('arm_skin').setBaseColorTexture(tex('skin_color')).setNormalTexture(tex('skin_normal')).setNormalScale(1).setRoughnessFactor(0.52).setMetallicFactor(0)
+const look = doc.createMaterial('arm_skin').setBaseColorTexture(tex('skin_color')).setNormalTexture(tex('skin_normal')).setNormalScale(1).setMetallicRoughnessTexture(tex('skin_rough')).setRoughnessFactor(0.52).setMetallicFactor(0)
 const p = doc.createPrimitive().setMaterial(look).setIndices(acc('SCALAR', bin('index', Uint32Array)))
 for (const [k, n, t, T] of [['POSITION', 'position', 'VEC3', Float32Array], ['NORMAL', 'normal', 'VEC3', Float32Array], ['TEXCOORD_0', 'uv', 'VEC2', Float32Array], ['JOINTS_0', 'joints', 'VEC4', Uint16Array], ['WEIGHTS_0', 'weights', 'VEC4', Float32Array]]) p.setAttribute(k, acc(t, bin(n, T)))
 scene.addChild(doc.createNode('arm_mesh').setMesh(doc.createMesh('arm').addPrimitive(p)).setSkin(skin))

@@ -1,10 +1,10 @@
-// The movement without a browser: every frame's skinned vertices, for measure.py. node dump.mjs <work folder> <out folder> [frames per second]
+// The movement without a browser: every frame's skinned vertices, for measure.py. node dump.mjs <work folder> <out folder> [frames per second] [step]
 // check_pov.mjs writes the same files from what the browser really draws.
 import fs from 'fs'
 import * as THREE from 'three'
 import { reshape } from './shape.mjs'
-import { createPov } from './pov.mjs'
-const [dir, out, fps = 60] = process.argv.slice(2), data = JSON.parse(fs.readFileSync(`${dir}/pov.json`)), pov = createPov(data, JSON.parse(fs.readFileSync(new URL('./record-down-pov.json', import.meta.url)))); fs.mkdirSync(out)
+import { createPov, LIFT } from './pov.mjs'
+const [dir, out, fps = 60, step = 'record-down'] = process.argv.slice(2), data = JSON.parse(fs.readFileSync(`${dir}/pov.json`)), pov = createPov(data, JSON.parse(fs.readFileSync(new URL(`./${step}-pov.json`, import.meta.url))), ...(step === 'old-record-off' ? [LIFT] : [])); fs.mkdirSync(out)
 const bin = (n, T) => { const b = fs.readFileSync(`${dir}/arm.${n}.bin`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
 const both = {}; for (const s of ['left', 'right']) { both[s] = bin('position', Float32Array); const b = fs.readFileSync(`${dir}/shape.bin`); reshape(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), data.shapes[s], both[s]) }
 const P0 = both.left, J = bin('joints', Uint16Array), W = bin('weights', Float32Array), n = P0.length / 3, B = data.bones, files = {}, frames = []

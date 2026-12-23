@@ -3,6 +3,7 @@ import sys, os, json, numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from body import *
 from PIL import Image, ImageDraw, ImageFilter
+import nails
 D = sys.argv[1]; A = Arm(D + '/arm.npz'); at = json.load(open(D + '/atlas.json')); size = at['size']; Z = np.load(D + '/arm.npz')
 SRC = os.path.expanduser(os.environ.get('AH_ASSETS', '~/Projects/stoley-assets')) + '/hands/makehuman-skins02/x/skins/mindfront_aksel_skin/Aksel_Skin_'
 idx = np.argsort(-A.W, 1)[:, :4]; w = np.take_along_axis(A.W, idx, 1); w /= w.sum(1, keepdims=True)
@@ -23,7 +24,9 @@ for name, f, k, flat in (('skin_color', 'diffuse.png', 2, (190, 140, 115)), ('sk
     for x0, y0, x1, y1, x in at['rects']: out.paste(im.crop((x0, y0, x1, y1)), (x, 0))
     im = Image.composite(out, base, used).resize((size[0] * k, size[1] * k), Image.LANCZOS)
     if 'color' in name: im = im.filter(ImageFilter.UnsharpMask(14, 28, 0)).filter(ImageFilter.UnsharpMask(3, 45, 0))       # nails, creases and veins read from arm's length
+    if 'color' in name: im = nails.paint(im)
     im.save(f'{D}/{name}.png')
+nails.smooth(tuple(size)).save(f'{D}/skin_rough.png')
 
 head = {'hand': 'wrist', 'cuff': 'wrist', 'fore': 'elbow', 'upper': 'elbow'}; bones = []
 for b in A.bones:

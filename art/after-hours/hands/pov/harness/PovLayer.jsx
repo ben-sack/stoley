@@ -20,7 +20,7 @@ function flesh(mat, fine, tile) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.dMap = fine; s.uniforms.dTile = tile
     const swap = (src, from, to) => { if (!src.includes(from)) throw new Error('three.js shader changed: ' + from.slice(0, 40)); return src.replace(from, to) }
-    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n mapN.xy += ( texture2D( dMap, vNormalMapUv * dTile ).xy * 2.0 - 1.0 ) * 0.42 * vec2( 1.0, sign( normalScale.y ) );')
+    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n mapN.xy += ( texture2D( dMap, vNormalMapUv * dTile ).xy * 2.0 - 1.0 ) * 0.42 * smoothstep( 0.36, 0.46, roughnessFactor ) * vec2( 1.0, sign( normalScale.y ) );')
     const lights = swap(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
       'vec3 wrap = vec3( 0.12, 0.05, 0.03 ); vec3 soft = clamp( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ), 0.0, 1.0 );\n reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor );')
     // light from table and walls, which no lamp here gives: the site does the same for its other moving parts (withBounce)
@@ -89,7 +89,7 @@ function build(gltf, data, shape, mirrored, material) {
 function primer() {
   const dot = (rgb, srgb) => { const t = new THREE.DataTexture(new Uint8Array([...rgb, 255]), 1, 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t }
   const fine = { value: dot([128, 128, 255]) }, tile = { value: new THREE.Vector2(1, 1) }
-  const mat = new THREE.MeshStandardMaterial({ name: 'arm_skin', map: dot([190, 140, 115], true), normalMap: dot([128, 128, 255]), roughness: LOOK.roughness, metalness: 0 }); mat.normalScale.set(0.8, 0.8); mat.color.setRGB(...LOOK.tint)
+  const mat = new THREE.MeshStandardMaterial({ name: 'arm_skin', map: dot([190, 140, 115], true), normalMap: dot([128, 128, 255]), roughnessMap: dot([255, 255, 0]), roughness: LOOK.roughness, metalness: 0 }); mat.normalScale.set(0.8, 0.8); mat.color.setRGB(...LOOK.tint)
   flesh(mat, fine, tile)
   const geo = new THREE.BufferGeometry(), F = (a, k) => new THREE.BufferAttribute(new Float32Array(a), k)
   geo.setAttribute('position', F([0, 0, 0, 0.01, 0, 0, 0, 0, 0.01], 3)); geo.setAttribute('normal', F([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', F([0, 0, 1, 0, 0, 1], 2))
@@ -109,11 +109,11 @@ export default function PovLayer() {
     Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(URL_ + 'arm.glb'), fetch(URL_ + 'pov.json').then((r) => r.json()), tex('skin_detail.webp'), fetch(URL_ + 'shape.bin').then((r) => r.arrayBuffer())]).then(([gltf, data, detail, shape]) => {
       if (gone) return
       let src; gltf.scene.traverse((o) => { if (o.isMesh) src = o.material })
-      const mat = prime.mat, old = [mat.map, mat.normalMap, prime.fine.value]; mat.map = src.map; mat.normalMap = src.normalMap; prime.fine.value = detail; prime.tile.value.set(...data.skinTile); mat.normalScale.copy(src.normalScale)
-      for (const t of [mat.map, mat.normalMap, detail]) { t.anisotropy = 8; gl.initTexture(t) }
+      const mat = prime.mat, old = [mat.map, mat.normalMap, mat.roughnessMap, prime.fine.value]; mat.map = src.map; mat.normalMap = src.normalMap; mat.roughnessMap = src.roughnessMap; prime.fine.value = detail; prime.tile.value.set(...data.skinTile); mat.normalScale.copy(src.normalScale)
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, detail]) { t.anisotropy = 8; gl.initTexture(t) }
       old.forEach((t) => t.dispose())
       const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat); root.add(left.root, right.root); root.visible = false
-      made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, detail, mat]) x.dispose() })
+      made.push(() => { for (const a of [left, right]) { a.mesh.geometry.dispose(); a.top.geometry.dispose() } for (const x of [mat.map, mat.normalMap, mat.roughnessMap, detail, mat]) x.dispose() })
       setRig({ root, left, right, pov: createPov(data, track), loadMs: performance.now() - t0 })
     })
     return () => { gone = true; made.forEach((f) => f()) }

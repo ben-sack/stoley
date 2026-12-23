@@ -26,11 +26,16 @@ for i, f in enumerate(fr):
 rep = {'source': J['source'], 'frames': len(rows), 'fps': fps, 'seconds': round(fr[-1]['t'], 2)}; r3 = lambda x: round(float(x), 3)
 def when(vals, fn): i = int(fn(vals)); return [r3(vals[i]), 'at ' + str(rows[i]['t'])]
 rep['record'] = {'nearest to the platter, mm (minus is overlap)': when([r['record_to_platter'] for r in rows], np.argmin), 'nearest to turntable or console before it is over the platter, mm': when([r['record_to_furniture'] for r in rows], np.argmin), 'hole off the spindle once around it, mm': r3(max([r['hole_off'] for r in rows if r['hole_off'] is not None], default=0)), 'most tilt while around it, degrees': r3(max([r['tilt'] for r in rows if r['hole_off'] is not None], default=0))}
-P3 = np.array([f['record']['p'] for f in fr]); vel = np.diff(P3, axis=0) * fps; rep['record']['top speed, m/s'] = when(np.linalg.norm(vel, axis=1), np.argmax); land = [i for i, f in enumerate(fr) if f['landed']][0]
-down = -np.gradient([r['record_to_platter'] for r in rows]) * fps / 1000; touch = next(i for i, r in enumerate(rows) if r['record_to_platter'] < .15); rep['record']['first touch, s'] = rows[touch]['t']; rep['record']['speed of the edge 0.1 s before it touches, m/s'] = r3(down[max(0, touch - int(.1 * fps))]); rep['record']['flat, s'] = rows[land]['t']
+P3 = np.array([f['record']['p'] for f in fr]); vel = np.diff(P3, axis=0) * fps; rep['record']['top speed, m/s'] = when(np.linalg.norm(vel, axis=1), np.argmax); land = next((i for i, f in enumerate(fr) if f['landed']), None)
+down = -np.gradient([r['record_to_platter'] for r in rows]) * fps / 1000; touch = next(i for i, r in enumerate(rows) if r['record_to_platter'] < .15); rep['record'].update({'first touch, s': rows[touch]['t']}) if land else None; rep['record']['speed of the edge 0.1 s before it touches, m/s'] = r3(down[max(0, touch - int(.1 * fps))]); rep['record'].update({'flat, s': rows[land]['t']}) if land else None
 for s in raw:
-    k = [r[s] for r in rows]; held = [x for x in k if x['held']]; h = {}; q0 = np.array(held[0]['pads']); h['in the picture, s'] = [rows[i]['t'] for i in (lambda q: (q[0], q[-1]))([i for i, x in enumerate(k) if x['seen']])]; h['held for, s'] = r3(len(held) / fps)
+    k = [r[s] for r in rows]; held = [x for x in k if x['held']]; h = {}; before = [x for i, x in enumerate(k) if not x['held'] and i < 90]
+    if before and not k[0]['held']: h['taking hold: skin through the edge, last eight frames, mm'] = [r3(x['through_plate']) for x in before[-8:]]
+    q0 = np.array(held[0]['pads']); h['in the picture, s'] = [rows[i]['t'] for i in (lambda q: (q[0], q[-1]))([i for i, x in enumerate(k) if x['seen']])]; h['held for, s'] = r3(len(held) / fps)
     for a in ('thumb', 'pointer'): g = [x['gap'][a] for x in held]; h[f'{a} to record while held, mm'] = [r3(min(g)), r3(max(g))]
+    gone = [i for i, x in enumerate(k) if not x['held'] and i > 60]
+    if gone and gone[0] > 90: h['letting go: deepest thumb and pointer after release, mm'] = [r3(min(k[i]['gap'][a] for i in gone)) for a in ('thumb', 'pointer')]
+    if gone and gone[0] > 90: h['letting go: skin through the edge, first eight frames, mm'] = [r3(k[i]['through_plate']) for i in gone[:8]]
     h['sliding while held, mm'] = r3(max(np.linalg.norm(np.array(x['pads']) - q0, axis=1).max() for x in held) * 1000)
     h['skin through the record, mm'] = when([x['through_plate'] for x in k], np.argmax); h['other fingers into the record, mm'] = when([x['others_in_record'] for x in k], np.argmax)
     for name in WORLD: h[f'nearest to {name}, mm'] = when([x[name] for x in k], np.argmin)
