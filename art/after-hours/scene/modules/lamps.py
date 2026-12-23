@@ -7,6 +7,7 @@ import numpy as np
 GROUP = {'table_lamp': 'hifi', 'floor_lamp': 'props', 'src_industrial_wall_sconce': 'props', 'spot_': 'shell'}
 
 # ------------------------------------------------------------------ linen shades
+TMP = tempfile.TemporaryDirectory(prefix='ah_lamps_')   # painted textures go through files so that mat() can load them; the export embeds them
 GLOW = 1.25                               # light from the cloth level with the bulb. The bulb lights the room; this is under 1% of its output
 TILES = 4                                 # texture repeats around a shade
 HEM = .009                                # the tape that binds the top and bottom edges
@@ -32,10 +33,10 @@ def save(name, a, data=False):
     a = np.clip(a, 0, 1)
     if not data: a = np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
     h, w = a.shape[:2]; i = bpy.data.images.new(name, w, h); i.pixels.foreach_set(np.dstack([a, np.ones((h, w))]).astype(np.float32).ravel())
-    i.filepath_raw = f'{tempfile.gettempdir()}/ah_{os.getpid()}_{name}.png'; i.file_format = 'PNG'; i.save(); bpy.data.images.remove(i)
-    return f'{tempfile.gettempdir()}/ah_{os.getpid()}_{name}.png'
+    p = i.filepath_raw = f'{TMP.name}/{name}.png'; i.file_format = 'PNG'; i.save(); bpy.data.images.remove(i)
+    return p
 
-def shade(name, r0, z0, r1, z1, bulb, pitch, px, parent):
+def shade(name, r0, z0, r1, z1, bulb, pitch, px, parent, relief=True):
     """Fabric cone from (r0, z0) up to (r1, z1), lit by a bulb at height `bulb`. Its light is painted into the emission: brightest level with
     the bulb, falling off as the wall gets further away, dark at the double-thickness hems."""
     L = math.hypot(r0 - r1, z1 - z0); v = (np.arange(px) + .5) / px; R = r0 + (r1 - r0) * v; dz = z0 + (z1 - z0) * v - bulb
@@ -47,7 +48,7 @@ def shade(name, r0, z0, r1, z1, bulb, pitch, px, parent):
     k = float(np.percentile(lum, 99.9)); gx, gy = (np.roll(height, -1, i) - np.roll(height, 1, i) for i in (1, 0))
     n = np.dstack([-gx * .5, -gy * .5, np.ones_like(gx)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     m = mat(name + '_linen', color=(.60, .44, .27), rough=.95, col=save(name + '_col', np.repeat(np.clip(.80 * yarn, 0, 1)[..., None], 3, 2)),
-            nortex=save(name + '_nor', n * .5 + .5, True), nor=.7, emit=(1, 1, 1), emit_tex=save(name + '_glow', lum / k), emit_strength=k)
+            nortex=save(name + '_nor', n * .5 + .5, True) if relief else None, nor=.7, emit=(1, 1, 1), emit_tex=save(name + '_glow', lum / k), emit_strength=k)
     # one closed skin, 1.2 mm thick, with a slightly proud, rounded hem at each end
     t, h = .0012, .0009; s = HEM / L; at = lambda v, d: (r0 + (r1 - r0) * v + d * (z1 - z0) / L, z0 + (z1 - z0) * v + d * (r0 - r1) / L)
     outer = [(0, 0), (.0008 / L, h), (s - .0008 / L, h), (s, 0), (.25, 0), (.5, 0), (.75, 0), (1 - s, 0), (1 - s + .0008 / L, h), (1 - .0008 / L, h), (1, 0)]
@@ -76,7 +77,7 @@ def table_lamp(x, y, z):
 def floor_lamp(x, y):
     r = empty('floor_lamp', (x, y, 0))
     lathe('fl_base', [(0, 0), (.135, 0), (.137, .006), (.13, .014), (.03, .024), (.013, .04), (.011, .06), (.011, 1.36), (0, 1.36)], (0, 0, 0), BRASS, 56, parent=r)
-    shade('floor', .215, 1.27, .150, 1.55, 1.40, .0017, 512, r); fitter('fl_fitter', 1.358, .0125, 1.52, .1558, r)
+    shade('floor', .215, 1.27, .150, 1.55, 1.40, .0017, 512, r, relief=False); fitter('fl_fitter', 1.358, .0125, 1.52, .1558, r)
     lathe('fl_bulb', [(0, 1.36), (.014, 1.362), (.028, 1.40), (.02, 1.435), (0, 1.445)], (0, 0, 0), BULB, 20, parent=r)
     light('L_floor', 'POINT', (x, y, 1.40), 80, .035)
 

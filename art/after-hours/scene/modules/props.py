@@ -10,11 +10,12 @@ PIVOTS = ('tumbler',)                                  # not animated: a node of
 
 # ------------------------------------------------------------------ cut-glass tumbler
 CUTS, GLASS_H = 12, .088
+TMP = tempfile.TemporaryDirectory(prefix='ah_props_')
 def paint(name, a):
     """Linear RGBA, first row at the bottom, to a PNG."""
     a = a.copy(); c = np.clip(a[..., :3], 0, 1); a[..., :3] = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
     h, w = a.shape[:2]; i = bpy.data.images.new(name, w, h, alpha=True); i.alpha_mode = 'CHANNEL_PACKED'; i.pixels.foreach_set(a.astype(np.float32).ravel())
-    p = i.filepath_raw = f'{tempfile.gettempdir()}/ah_{os.getpid()}_{name}.png'; i.file_format = 'PNG'; i.save(); bpy.data.images.remove(i)
+    p = i.filepath_raw = f'{TMP.name}/{name}.png'; i.file_format = 'PNG'; i.save(); bpy.data.images.remove(i)
     return p
 
 def glass_material():
@@ -26,7 +27,8 @@ def glass_material():
     rim = bump(z - GLASS_H, .0018); foot = bump(z, .010) * out + .8 * bump(z - .012, .0025)
     k = np.clip(.85 * rim + .55 * foot + .60 * edge * out, 0, 1)
     a = np.dstack([.015 + .50 * k, .013 + .44 * k, .010 + .35 * k, .10 + .50 * k])
-    m = mat('tumbler_glass', col=paint('tumbler', a), rough=.04); nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    glint = np.dstack([k, .74 * k, .46 * k, np.ones_like(k)])                  # lamp light carried to the edges, so the glass reads in a dark room
+    m = mat('tumbler_glass', col=paint('tumbler', a), rough=.04, emit=(1, 1, 1), emit_tex=paint('tumbler_glint', glint), emit_strength=.32); nt = m.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['IOR'].default_value = 1.52
     nt.links.new(next(x for x in nt.nodes if x.type == 'TEX_IMAGE').outputs['Alpha'], b.inputs['Alpha'])
     return m
@@ -57,7 +59,7 @@ def tumbler(loc):
     n = 64; v = ((np.arange(n) + .5) / n)[:, None]; deep, lit = np.array((.095, .024, .003)), np.array((.46, .135, .012))
     side = deep + (lit - deep) * np.clip(1 - v / .75, 0, 1) ** 1.6; side[int(n * .94):] = lit * .8
     top = deep + (lit * .7 - deep) * v ** 5; a = np.ones((n, 16, 4)); a[:, :8, :3] = side[:, None]; a[:, 8:, :3] = top[:, None]; tex = paint('whisky', a)
-    w = lathe('whisky', [(0, .0131), (.0310, .0131), (.0335, .0172), (.0355, .0345), (.0351, .0340), (.0300, .0338), (.0200, .0338), (0, .0338)], (0, 0, 0), mat('whisky', col=tex, rough=.06, emit=(1, 1, 1), emit_tex=tex, emit_strength=.10), 48, parent=r)
+    w = lathe('whisky', [(0, .0131), (.0310, .0131), (.0335, .0172), (.0355, .0345), (.0351, .0340), (.0300, .0338), (.0200, .0338), (0, .0338)], (0, 0, 0), mat('whisky', col=tex, rough=.06, emit=(1, 1, 1), emit_tex=tex, emit_strength=.22), 48, parent=r)
     uv = w.data.uv_layers['UVMap'].data
     for p in w.data.polygons:
         for l in p.loop_indices:
