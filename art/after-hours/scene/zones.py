@@ -6,7 +6,7 @@ from .kit import *
 ZONES = {
     'corner': dict(
         modules=['room_shell', 'cabinet', 'turntable', 'records', 'speakers', 'lamps', 'lounge_chair', 'props', 'foreground'],
-        context=['beyond', 'lounge', 'bar'],  # zones whose light and surfaces must be there while this one bakes
+        context=['beyond', 'lounge', 'bar', 'posters'],  # zones whose light and surfaces must be there while this one bakes
         lightmap=1.0,                # lightmap size relative to the px argument
         # spend texels where the camera looks: ceiling, side wall and floor edge get about a tenth
         texels={'shell': lambda c: .32 if c.z > 2.6 or c.x > 4 else 1},
@@ -15,11 +15,12 @@ ZONES = {
         white={'shell': 1.923, 'hifi': 4.4467, 'props': 1.8506},
         cameras=True),
     # One back room. The shell is all in `beyond`, so nothing has to match across the furniture zones that stand in it
-    'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar'], lightmap=1.0,
+    'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar', 'posters'], lightmap=1.0,
         texels={'beyond': lambda c: .32 if c.z > 2.6 else 1, 'pool': lambda c: .35 if c.z < .74 or c.z > 1.7 else 1},
         white={'beyond': 3.0, 'pool': 2.5}, cameras=False),
-    'lounge': dict(modules=['tv'], context=['corner', 'beyond', 'bar'], lightmap=1.0, texels={}, white={'tv': 1.5}, cameras=False),
-    'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge'], lightmap=.5, texels={}, white={'bar': 2.0}, cameras=False),
+    'lounge': dict(modules=['tv'], context=['corner', 'beyond', 'bar', 'posters'], lightmap=1.0, texels={}, white={'tv': 1.5}, cameras=False),
+    'bar': dict(modules=['bar'], context=['corner', 'beyond', 'lounge', 'posters'], lightmap=.5, texels={}, white={'bar': 2.0}, cameras=False),
+    'posters': dict(modules=['posters'], context=['corner', 'beyond', 'lounge', 'bar'], lightmap=.5, texels={}, white={'posters': 1.7}, cameras=False),
     'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
 }
 

@@ -4,6 +4,7 @@ import cornerData from '@/lib/after-hours/zones/corner.json'
 import beyondData from '@/lib/after-hours/zones/beyond.json'
 import barData from '@/lib/after-hours/zones/bar.json'
 import loungeData from '@/lib/after-hours/zones/lounge.json'
+import postersData from '@/lib/after-hours/zones/posters.json'
 import poolData from '@/lib/after-hours/zones/pool.json'
 import { TV_NODES } from '@/lib/after-hours/tv/nodes'
 import BackRoom from '../back/BackRoom'
@@ -34,6 +35,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   // Seen through the opening from the overview, so they are part of the first view even though the corner works without them.
   beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
   bar: { id: 'bar', data: barData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
+  posters: { id: 'posters', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
   lounge: { id: 'lounge', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
   pool: { id: 'pool', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },

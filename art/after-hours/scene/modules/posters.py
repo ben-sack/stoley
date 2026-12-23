@@ -14,7 +14,8 @@ PREVIEW = dict(angle=(-12, 6))
 RIGHT = 4.5                                          # inside face of the right wall
 STAND_OFF_RIGHT = .008
 A = C + 'tex/posters/'
-PICTURE_LIGHT = False                                # proposal: a baked lamp over the dark left end. Not a real-time light. See picture_light()
+PICTURE_LIGHT = True                                 # a baked lamp over the dark left end. Not a real-time light. See picture_light()
+FLYER_LIGHT = os.environ.get('AH_FLYER_LIGHT', '1') == '1'   # the same lamp, weaker, over the two flyers on the right wall. 0 bakes without it
 
 # name: wall, middle along the wall (x, or y on the right wall), middle z, tilt in degrees, how it hangs
 HANG = {
@@ -115,9 +116,9 @@ def framed(g, name, w, h, frame, mat):
     if mat: rim([(0, GLASS), (mat, GLASS)], 'mat', 1)
     k = mat; f = MOULDING; rim([(k, GLASS), (k + .002, DEPTH - .003), (k + .005, DEPTH), (k + f - .003, DEPTH), (k + f, DEPTH - .003), (k + f, 0)], frame, 0)
 
-def picture_light(g, x=1.05, z=1.98):
+def picture_light(g, name, right, normal, foot, power, aside=0):
     """Black swan-neck sign lamp on the brick, above the pool camera's frame. It uses the atlas, so it costs no draw call."""
-    s = g.st('black', .5, .5); y = FAR - .30
+    s = g.st('black', .5, .5); foot, out, along = Vector(foot), Vector(normal), Vector(right)
     def tube(pts, rad, n=8):
         rows = []
         for i, p in enumerate(pts):
@@ -129,8 +130,8 @@ def picture_light(g, x=1.05, z=1.98):
     tube([(0, .02, 0), (0, .02, .014)], .035, 12); tube([(0, .02, .014), (0, .02, .0141)], [.035, .001], 12)
     tube([(0, .02, .01), (0, .05, .08), (0, .11, .16), (0, .13, .23), (0, .10, .285), (0, .055, .30)], .008)
     tube([(0, .062, .302), (0, .055, .300), (0, .03, .295), (0, -.05, .27)], [.001, .024, .034, .085], 20); tube([(0, -.05, .27), (0, .025, .293)], [.083, .030], 20)
-    light('L_posters', 'SPOT', (x, y + .02, z - .01), 26, .03, WARM, (x - .05, FAR, z - 1.05), 118, .8)
-    g.make('poster_lamp', (1, 0, 0), (0, -1, 0), (x, FAR, z), 0)
+    light('L_' + name, 'SPOT', foot + out * .28 - Vector((0, 0, .01)), power, .03, WARM, foot + along * aside - Vector((0, 0, 1.05)), 118, .8)
+    g.make(name, right, normal, foot, 0)
 
 def build():
     atlas = json.load(open(A + 'atlas.json'))
@@ -139,4 +140,6 @@ def build():
         with stream('poster ' + name): (framed if 'frame' in how else pasted)(g, name, w, h, **how)
         if wall == 'right' and max(p[2] for p in g.v) > STAND_OFF_RIGHT: raise ValueError(f'{name} stands {max(p[2] for p in g.v) * 1000:.0f} mm into the cue space')
         g.make('poster_' + name, *(((1, 0, 0), (0, -1, 0), (along, FAR, z)) if wall == 'far' else ((0, -1, 0), (-1, 0, 0), (RIGHT, along, z))), tilt)
-    if PICTURE_LIGHT: picture_light(Sheet(atlas))
+    if PICTURE_LIGHT: picture_light(Sheet(atlas), 'poster_lamp', (1, 0, 0), (0, -1, 0), (1.05, FAR, 1.98), 26, -.05)
+    # above head height, so it does not take anything from the cue space
+    if FLYER_LIGHT: picture_light(Sheet(atlas), 'poster_lamp_right', (0, -1, 0), (-1, 0, 0), (RIGHT, 7.70, 1.98), 16)

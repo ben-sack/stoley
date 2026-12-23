@@ -27,7 +27,7 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
 {
   test('load and dispose three times: memory returns to the same place', async (p) => {
     await p.goto(lab + '?stats=1&quality=high&view=pool'); await ready(p) // the view that loads every zone
-    const all = ['beyond', 'bar', 'lounge', 'pool', 'corner'], full = await memory(p), seen = { corner: [], beyond: [], bar: [], lounge: [], pool: [], none: [] }
+    const all = ['beyond', 'bar', 'posters', 'lounge', 'pool', 'corner'], full = await memory(p), seen = { corner: [], beyond: [], bar: [], posters: [], lounge: [], pool: [], none: [] }
     for (let i = 0; i < 3; i++) {
       for (const id of all) { // one zone at a time, so textures they share must survive
         await act(p, 'dispose', id); seen[id].push(await memory(p)); await act(p, 'load', id)
@@ -59,7 +59,7 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
   })
   test('television and balls are not downloaded with the first view', async (p) => {
     const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?stats=1'); await ready(p); await p.waitForTimeout(1000)
-    must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'on-demand zone in the first view'); const s = await states(p); must(s.beyond === 'ready' && s.bar === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
+    must(!urls.some((u) => /zones\/(lounge|pool)\//.test(u)), 'on-demand zone in the first view'); const s = await states(p); must(s.beyond === 'ready' && s.bar === 'ready' && s.posters === 'ready' && !s.lounge && !s.pool, JSON.stringify(s))
   })
   test('television is slow: the camera waits in the opening, then walks on', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })

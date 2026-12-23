@@ -14,7 +14,7 @@ export const VIEWS: Record<ViewName, { wide: View; tall: View; across?: number; 
   cabinet: { wide: cams.cabinet, tall: { position: [-0.5, 1.42, 0.55], target: [-0.5, 0.98, -1.86], fov: 50 }, across: 32, room: 1, tvRoom: 0.4 },
   deck: { wide: cams.turntable, tall: { position: [-0.5, 1.42, -0.72], target: [-0.6, 0.76, -1.7], fov: 42 }, room: 1, tvRoom: 0.4 },
   // The back room, from docs/after-hours/plans/layout.json. The controls cover the foot of the picture, so both look a little low.
-  pool: { wide: { position: [2.375, 1.62, -3.55], target: [2.375, 0.6, -5.75], fov: 50 }, tall: { position: [2.375, 2.2, -2.95], target: [2.375, 0.45, -5.3], fov: 50 }, across: 37, room: 0.55, tvRoom: 0.6 },
+  pool: { wide: { position: [2.375, 1.62, -3.55], target: [2.375, 0.6, -5.75], fov: 50 }, tall: { position: [2.375, 2.2, -2.95], target: [2.375, 0.76, -5.3], fov: 50 }, across: 37, room: 0.55, tvRoom: 0.6 },
   lounge: { wide: { position: [-2.08, 0.9, -4.45], target: [-2.085, 0.6, -2.64], fov: 32 }, tall: { position: [-2.08, 0.9, -4.45], target: [-2.085, 0.5, -2.64], fov: 42 }, across: 26, room: 0.45, tvRoom: 1 },
 }
 

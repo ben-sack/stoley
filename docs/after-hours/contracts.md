@@ -17,6 +17,7 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 | `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner. Required, first view |
 | `beyond` | −3.20 to 4.50 | −2.30 to −8.90 | The back room of floor plan A: shell, beams, lounge pendant, pool table and lamp, coarse balls. Optional, first view |
 | `bar` | inside `beyond` | | Counter, back counter, two bottle shelves, two pendants. Optional, first view, because the far shelf shows through the opening |
+| `posters` | inside `beyond` | | Nine posters on the far and right walls, with two small lamps whose light is only baked. Optional, first view. Group `posters`, no moving nodes |
 | `lounge` | inside `beyond` | | Television and stand. On demand |
 | `pool` | inside `beyond` | | Sixteen balls and the cue. On demand, nothing baked |
 
@@ -137,8 +138,8 @@ Run from the worktree root. `B` is `/Applications/Blender.app/Contents/MacOS/Ble
 |---|---|
 | One module, neutral light, 800 px, 20 samples | `$B art/after-hours/preview.py -- lamps out.png [--only floor_lamp] [--angle 30,20] [--own-lights]` |
 | The room from a site camera | `$B art/after-hours/build_scene.py -- preview arrival,cabinet a.png,b.png 20 800` |
-| Trial bake | `$B art/after-hours/bake_export.py -- corner 128 2`. Zones: `corner`, `beyond`, `bar`, `lounge`, `pool` |
-| Final bake (integrator) | `$B art/after-hours/bake_export.py -- corner 1024 96 build/full`, then the same for `beyond`, `bar`, `lounge` and `pool`. A lamp moved in one means baking them all, except `pool` |
+| Trial bake | `$B art/after-hours/bake_export.py -- corner 128 2`. Zones: `corner`, `beyond`, `bar`, `posters`, `lounge`, `pool` |
+| Final bake (integrator) | `$B art/after-hours/bake_export.py -- corner 1024 96 build/full`, then the same for `posters`, `beyond`, `bar`, `lounge` and `pool`. A lamp moved in one means baking them all, except `pool` |
 | Publish a bake | `art/after-hours/postprocess.sh corner build/full` |
 | Servers | `npm run dev -- -p 3111`, `npm run build`, `npm start -- -p 3111` |
 | Checks | `node art/after-hours/smoke.mjs 3111`, and the same for `zones.mjs` and `perf.mjs` |
