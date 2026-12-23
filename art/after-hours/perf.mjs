@@ -1,6 +1,9 @@
-// Frame-rate and transfer sample per quality tier, sequential so tiers don't share the GPU. usage: node perf.mjs <base url of a production build>
+// Frame-rate and transfer sample per quality tier, sequential so tiers don't share the GPU, and under the machine-wide GPU lock.
+// usage: node perf.mjs [url or port of a production build]
 import { chromium } from 'playwright-core'
-const base = process.argv[2] ?? 'http://localhost:3000'
+import { baseUrl, underGpuLock } from './target.mjs'
+const base = baseUrl(process.argv[2])
+underGpuLock('frame-rate run ' + base)
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 console.log('Chrome', b.version())
 for (const [tier, w, h, dpr] of [['high', 1440, 900, 2], ['low', 1440, 900, 2]]) {

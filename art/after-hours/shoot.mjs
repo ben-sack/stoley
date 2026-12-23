@@ -1,6 +1,7 @@
-// Real browser captures. usage: node shoot.mjs <base url> <out dir> name=query@WxH ...
+// Real browser captures. usage: node shoot.mjs <url or port> <out dir> name=query@WxH ...
 import { chromium } from 'playwright-core'
-const [base, out, ...jobs] = process.argv.slice(2)
+import { baseUrl } from './target.mjs'
+const [target, out, ...jobs] = process.argv.slice(2), base = baseUrl(target)
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 await Promise.all(jobs.map(async (j) => {
   const [, name, query, w, h] = j.match(/^(.+?)=(.*)@(\d+)x(\d+)$/)

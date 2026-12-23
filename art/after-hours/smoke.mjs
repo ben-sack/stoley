@@ -1,6 +1,7 @@
-// Required smoke scenarios, run as independent parallel contexts. usage: node smoke.mjs <base url>
+// Required smoke scenarios, run as independent parallel contexts. usage: node smoke.mjs [url or port]
 import { chromium } from 'playwright-core'
-const base = process.argv[2] ?? 'http://localhost:3000', lab = base + '/after-hours/lab'
+import { baseUrl } from './target.mjs'
+const base = baseUrl(process.argv[2]), lab = base + '/after-hours/lab'
 const args = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required']
 const b = await chromium.launch({ channel: 'chrome', headless: true, args })
 const noGl = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu', '--disable-3d-apis'] })
