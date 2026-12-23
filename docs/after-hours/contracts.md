@@ -108,7 +108,7 @@ Record geometry: 0.3016 across, 0.0021 thick at the label, spindle hole radius 0
 
 - `walk.ts` is pure. `walk.test.ts` flies every route, and every change of mind on the way, at wide and phone size, and fails if the camera comes within 0.25 m of a wall or a piece of furniture. Add new furniture to its list. From the records the way passes over the low table, never less than 0.8 m above the candle.
 - The television's view is between the places of the sofa and the story table, at the height of somebody sitting. Keep that strip (runtime z −4.35 to −4.75) free.
-- A walk can be skipped. Reduced motion cuts.
+- A walk can be skipped. Reduced motion cuts. Controls for the table and the television appear on arrival. Focus that the press left nowhere goes to Skip walk, then to those controls.
 - The corner's lamps cast no shadows at runtime. Zones behind the brick set `behindWall`, which lets those lamps in only through the opening.
 - `across` in `VIEWS` is the narrowest a phone may show, in degrees. The vertical `fov` opens up to keep it.
 - The bar is not a destination until it is modelled properly.
@@ -249,15 +249,16 @@ effects ───────── effects gain (own mute) ──────�
 - A clip with sound follows the rules above and starts only with Play.
 - A silent clip never calls `sound.tv`, so the record plays on and the programme does not change. It loads when it is chosen and somebody is looking, starts once by itself, muted and looping, and rests while the set is off, the tab is hidden or the visitor is elsewhere. The controls say Silent instead of offering volume, and offer Play only when the clip is paused or could not start by itself, never while it loads.
 - The poster is on the screen until the first frame, if the file fails, if the browser refuses to start the clip, and with reduced motion until Play is pressed. A missing file shows as Unavailable.
+- The set comes on with the first clip. Test pattern and static are the last channels.
 - Real clips carry no placeholder label. With `?stats=1`, `window.__afterHoursStations` lets a test add a stand-in.
 
 **Effects.**
 - Short files in `public/after-hours/audio/sfx/<id>.m4a`, decoded once and played as buffers.
 - Their own gain and their own mute. Muting the music does not mute effects, and the reverse.
 - They bypass the analyser, so the meters show only music.
-- They never create or resume the `AudioContext`. Until the visitor's first Play or TV power-on they are silent, because sound starts only when the visitor asks for it. `SoundOwner.unlock()` is for that power-on alone.
+- They never create or resume the `AudioContext`. They are silent until the visitor asks for sound: the first Play, TV power-on or Shoot (Ben, 2026-12-23). `SoundOwner.unlock()` is for those last two. It starts no record and no clip. Aiming, the sliders and Rack again do not count. Effects off still silences a shot.
 - Their gains are in `ritual/sounds.ts`, `pool/sounds.ts`, `Turntable.tsx` and `playback.ts`. Seek, skip and reduced motion are silent.
-- Their files load after that first gesture, not with the room.
+- Their files load after that first gesture, not with the room. The pool's nine are fetched when its controls appear (`prepare`), because the cue strikes 0.42 s after Shoot.
 - A missing or failed effect is silent and never blocks an animation.
 - Run-in crackle is an effect. It ends when the music's `playing` event arrives.
 

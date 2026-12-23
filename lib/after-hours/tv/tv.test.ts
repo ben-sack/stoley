@@ -1,9 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SoundOwner, SoundState } from '../sound'
-import { channels } from './channels'
+import { channels as real } from './channels'
+import type { Station } from './clip'
 import { Television } from './player'
 import { cold, initial, tune } from './timeline'
+
+const channels: Station[] = [{ kind: 'pattern', title: 'Test pattern' }, { kind: 'static', title: 'Static' }]
+test('the set comes on with a live clip; test pattern and static come last', () => {
+  assert.equal(real[initial.channel].kind, 'clip')
+  assert.deepEqual(real.slice(-2).map(c => c.kind), ['pattern', 'static'])
+  const calls: string[] = [], tv = new Television(names, { get: () => ({}), subscribe: () => () => {}, unlock: () => {}, effects: { play: () => {} }, tv: { setVolume: () => {} } } as unknown as SoundOwner, real, () => { calls.push('made'); return new FakeVideo(calls) as unknown as HTMLVideoElement })
+  tv.mount(false); tv.setSeen(false); tv.setSeen(true); assert.deepEqual(calls, []) // nothing loads for a set that is off
+  tv.toggle(); assert.deepEqual(calls.slice(0, 2), ['made', 'src'])
+})
 
 const names = { power: 'switch', channel: 'dial', volume: 'gain' }
 class FakeVideo {
@@ -28,7 +38,7 @@ function silentSet(refuse?: string) {
   const calls: string[] = [], touched: string[] = [], made: FakeVideo[] = []
   const never = (what: string) => () => { touched.push(what); return () => {} }
   const state: SoundState = { programme: 'record', id: 'annie', status: 'playing', muted: false, effectsMuted: false, error: null }
-  const sound = { get: () => state, subscribe: () => () => {}, unlock: () => {}, effects: { play: () => {}, setMuted: () => {} },
+  const sound = { get: () => state, subscribe: () => () => {}, unlock: () => {}, effects: { play: () => {}, setMuted: () => {}, prepare: () => {} },
     tv: { attach: never('attach'), play: never('play'), pause: never('pause'), setVolume: () => {} } } as unknown as SoundOwner
   const tv = new Television(names, sound, [channels[0], channels[1], { kind: 'clip', title: 'Stand-in', src: '/after-hours/video/stand-in.mp4', poster: '/after-hours/video/stand-in.jpg', clearance: 'test double only', silent: true }],
     () => { const v = new FakeVideo(calls, refuse); made.push(v); return v as unknown as HTMLVideoElement })
@@ -50,7 +60,7 @@ function fixture() {
       play: async () => { calls.push('play'); return false },
       pause: () => calls.push('pause'),
     },
-    effects: { play: id => calls.push(id), setMuted: () => assert.fail() },
+    effects: { play: id => calls.push(id), setMuted: () => assert.fail(), prepare: () => assert.fail() },
   }
   const tv = new Television(names, sound, [
     ...channels.slice(0, 2),

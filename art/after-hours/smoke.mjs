@@ -14,6 +14,8 @@ async function run(name, fn, { browser = b, ...ctx } = {}) {
   const c = await browser.newContext({ viewport: { width: 1000, height: 640 }, ...ctx }), p = await c.newPage(), errs = []
   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(`${m.text()} ${m.location().url}`))
   // count every audio element the page makes, so overlap is measured rather than assumed
+  // every effect that really starts, and every audio context, for the same reason
+  await p.addInitScript(() => { window.__fx = []; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...x) { window.__fx.push(performance.now()); return s.apply(this, x) }; window.__ctx = 0; const C = window.AudioContext; window.AudioContext = class extends C { constructor(...x) { super(...x); window.__ctx++ } } })
   await p.addInitScript(() => { window.__a = []; const A = window.Audio; window.Audio = function (...x) { const e = new A(...x); window.__a.push(e); return e } })
   const t = Date.now()
   try { const note = await fn(p); results.push([true, name, note ?? '', errs, Date.now() - t]) } catch (e) { results.push([false, name, e.message.split('\n')[0], errs, Date.now() - t]) }
@@ -107,8 +109,8 @@ const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
   test('television: dials in the room and buttons move the same set', async (p) => {
     await p.goto(lab + '?view=lounge&stats=1'); await ready(p); await p.getByText('TV off').waitFor()
     const knob = await p.evaluate(() => window.__afterHoursPoint('tv_knob_power')); await p.mouse.click(...knob); await p.getByText(/CH 01/).waitFor({ timeout: 4000 })
-    await btn(p, 'Next channel').click(); await p.getByText(/CH 02/).waitFor(); await p.getByRole('slider', { name: 'Volume' }).fill('80'); await p.getByText('80%').waitFor()
-    await btn(p, 'Simple view').click(); await p.getByText(/CH 02/).waitFor(); await btn(p, 'Power').click(); await p.getByText('TV off').waitFor()
+    await btn(p, 'Previous channel').click(); await p.getByText(/CH 06 · Static/).waitFor(); await p.getByRole('slider', { name: 'Volume' }).fill('80'); await p.getByText('80%').waitFor()
+    await btn(p, 'Simple view').click(); await p.getByText(/CH 06/).waitFor(); await btn(p, 'Power').click(); await p.getByText('TV off').waitFor()
   })
   test('effects are muted apart from the music, in both views', async (p) => {
     await p.goto(lab + '?view=cabinet'); await ready(p); await btn(p, 'Play').click(); await status(p, 'playing'); await btn(p, 'Effects on').click(); await btn(p, 'Effects off').waitFor()
@@ -124,7 +126,7 @@ const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
   })
   test('simple view: pool and television without 3D', async (p) => {
     await p.goto(lab + '?simple=1'); await btn(p, 'Shoot').scrollIntoViewIfNeeded(); await btn(p, 'Shoot').click(); await p.getByText('Shot in play').waitFor(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
-    await btn(p, 'Power').click(); await p.getByText(/CH 01/).waitFor(); must((await p.locator('section[aria-label=Television] canvas').count()) === 1, 'no picture')
+    await btn(p, 'Power').click(); await p.getByText(/CH 01/).waitFor(); must((await p.locator('section[aria-label=Television] video').count()) === 1, 'no picture')
   }, { browser: noGl })
   test('phone: the menu reaches the back room, with every control on screen', async (p) => {
     await p.goto(lab); await ready(p)
@@ -146,9 +148,34 @@ const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
     await btn(p, 'Pause music').waitFor(); await btn(p, 'Pool table').click(); await btn(p, 'Skip walk').click(); await btn(p, 'Television').click(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 })
     await btn(p, 'Simple view').click(); await p.getByText('Stand-in · Silent').scrollIntoViewIfNeeded(); await btn(p, 'Pause TV').waitFor({ timeout: 8000 }); must((await sounding(p)) === 1, 'the record stopped in the simple view')
   })
+  test('Shoot is the first sound: heard at once, and nothing else starts', async (p) => {
+    await p.goto(lab + '?view=pool'); await ready(p); await p.waitForTimeout(800); await p.getByRole('slider', { name: /^Power/ }).fill('100'); await p.getByRole('slider', { name: /^Aim/ }).fill('0'); await btn(p, 'Rack again').click()
+    must((await p.evaluate(() => window.__ctx)) === 0, 'sound unlocked before Shoot')
+    await p.evaluate(() => window.addEventListener('click', () => { window.__t = performance.now() }, { capture: true }))
+    await btn(p, 'Shoot').click(); await p.getByText('Tap the table to aim').waitFor({ timeout: 40000 }); const { fx, ctx, t0, records } = await p.evaluate(() => ({ fx: window.__fx, ctx: window.__ctx, t0: window.__t, records: window.__a.length }))
+    must(ctx === 1 && fx.length > 6, `${fx.length} sounds`); const first = Math.round(fx[0] - t0); must(first > 300 && first < 900, `first sound ${first} ms after the press`); must(records === 0 && (await p.locator('[data-status=playing]').count()) === 0, 'a record started')
+    await btn(p, 'Television').click(); await btn(p, 'Skip walk').click(); await p.getByText('TV off').waitFor({ timeout: 15000 }); return `first sound ${first} ms after the press, ${fx.length} in all`
+  })
+  test('Shoot with effects off is silent; turned on, the next shot is heard', async (p) => {
+    await p.goto(lab + '?view=pool'); await ready(p); await btn(p, 'Effects on').click(); const heard = () => p.evaluate(() => window.__fx.length), settled = () => p.getByText('Tap the table to aim').waitFor({ timeout: 40000 })
+    await btn(p, 'Shoot').click(); await p.waitForTimeout(1500); must((await heard()) === 0, 'heard with effects off'); await settled(); await btn(p, 'Effects off').click(); await btn(p, 'Rack again').click(); await btn(p, 'Shoot').click(); await p.waitForTimeout(1500); must((await heard()) > 3, 'still silent')
+  })
+  test('Shoot while a record plays: both are heard, the record is left alone', async (p) => {
+    await p.goto(lab + '?view=cabinet'); await ready(p); await btn(p, 'Play').click(); await status(p, 'playing'); await btn(p, 'Back').click(); await btn(p, 'Pool table').click(); await btn(p, 'Skip walk').click(); const n = await p.evaluate(() => window.__a.length), t = await p.evaluate(() => window.__a.at(-1).currentTime), fx = await p.evaluate(() => window.__fx.length)
+    await btn(p, 'Shoot').click(); await p.waitForTimeout(2000); must((await p.evaluate(() => window.__fx.length)) > fx + 3, 'the shot is silent'); must((await sounding(p)) === 1 && (await p.evaluate(() => window.__a.length)) === n && (await p.evaluate(() => window.__a.at(-1).currentTime)) !== t && (await p.evaluate(() => window.__ctx)) === 1, 'the record was touched')
+  })
+  test('controls wait for arrival, and the keyboard can go on from where it is', async (p) => {
+    await p.goto(lab); await ready(p)
+    for (const [name, control] of [['Pool table', 'Shoot'], ['Television', 'Power']]) {
+      await btn(p, name).focus(); await p.keyboard.press('Enter'); await btn(p, 'Skip walk').waitFor(); must((await btn(p, control).count()) === 0, `${control} shown on the way`)
+      const at = () => p.evaluate(() => document.activeElement?.textContent ?? ''); must((await at()) === 'Skip walk', `focus on "${await at()}" during the walk`); await p.keyboard.press('Enter'); await btn(p, control).waitFor({ timeout: 15000 })
+      must(await btn(p, control).evaluate((b) => document.activeElement !== document.body && document.activeElement.contains(b)), 'focus lost on arrival'); await p.keyboard.press('Tab'); must(await p.evaluate(() => !!document.activeElement.closest('section')), 'Tab does not reach the controls')
+    }
+  })
   test('real clip: no Play button while it loads, then it runs', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/video/*.mp4', async (r) => { await held; await r.continue() })
-    await p.goto(lab + '?view=lounge'); await ready(p); await btn(p, 'Power').click(); await btn(p, 'Next channel').click(); await btn(p, 'Next channel').click(); await p.getByText('CH 03 · ClubView Records, Wurstkuche Venice · Silent').waitFor()
+    const urls = []; p.on('request', (r) => urls.push(r.url())); await p.goto(lab + '?view=lounge'); await ready(p); await p.waitForTimeout(800); must(!urls.some((u) => /\/video\//.test(u)), 'clip or poster loaded for a set that is off')
+    await btn(p, 'Power').click(); await p.getByText('CH 01 · ClubView Records, Wurstkuche Venice · Silent').waitFor()
     await p.waitForTimeout(1200); must((await btn(p, 'Play TV').count()) === 0 && (await btn(p, 'Pause TV').count()) === 0, 'a button while loading'); arrive(); await btn(p, 'Pause TV').waitFor({ timeout: 10000 }); await btn(p, 'Pause TV').click(); await btn(p, 'Play TV').waitFor()
   })
   test('silent clip with reduced motion: poster until Play', async (p) => {

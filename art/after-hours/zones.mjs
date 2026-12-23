@@ -70,7 +70,7 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
   test('television or balls fail: the flat ones take over', async (p) => {
     await p.route(/zones\/(lounge|pool)\/model.glb/, (r) => r.abort()); await p.goto(lab + '?stats=1'); await ready(p)
     await p.getByRole('button', { name: 'Pool table' }).click(); await p.getByLabel('Pool table from above').waitFor(); await p.getByRole('button', { name: 'Shoot' }).click(); await p.getByText('Shot in play').waitFor()
-    await p.getByRole('button', { name: 'Television' }).click(); await p.getByRole('button', { name: 'Power' }).click(); await p.locator('section[aria-label=Television] canvas').waitFor(); await p.waitForSelector('[data-walking=false]', { timeout: 15000 })
+    await p.getByRole('button', { name: 'Television' }).click(); await p.getByRole('button', { name: 'Power' }).click(); await p.locator('section[aria-label=Television] video').waitFor(); await p.waitForSelector('[data-walking=false]', { timeout: 15000 })
   })
   test('corner fails: simple view with a message', async (p) => {
     await p.route('**/zones/corner/model.glb', (r) => r.abort()); await p.goto(lab)

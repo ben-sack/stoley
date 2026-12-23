@@ -4,7 +4,7 @@ import { PoolGame } from './pool/game'
 import { poolSounds } from './pool/sounds'
 import { RitualPlayer } from './ritual/player'
 
-const listen = () => { const heard: { id: string; gain: number }[] = []; return { heard, effects: { play: (id: string, o?: { gain?: number }) => { heard.push({ id, gain: o?.gain ?? 1 }) }, setMuted: () => {} } } }
+const listen = () => { const heard: { id: string; gain: number }[] = []; return { heard, effects: { play: (id: string, o?: { gain?: number }) => { heard.push({ id, gain: o?.gain ?? 1 }) }, setMuted: () => {}, prepare: () => {} } } }
 function change(from: string, to: string, steps: (p: RitualPlayer) => void) {
   const p = new RitualPlayer(from), heard: [string, number][] = []
   p.onCue = (c) => heard.push([c.id, c.gain])

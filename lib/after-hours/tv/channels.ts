@@ -28,7 +28,8 @@ export const approvedClips: readonly ApprovedClip[] = [
 
 export type Channel = { kind: 'pattern' | 'static'; title: string } | ({ kind: 'clip' } & ApprovedClip)
 export const channels: readonly Channel[] = [
+  // the set comes on with the first of these: Stoley first, the placeholders after
+  ...approvedClips.map(clip => ({ kind: 'clip' as const, ...clip })),
   { kind: 'pattern', title: 'Test pattern' },
   { kind: 'static', title: 'Static' },
-  ...approvedClips.map(clip => ({ kind: 'clip' as const, ...clip })),
 ]

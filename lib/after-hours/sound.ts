@@ -20,14 +20,16 @@ export interface EffectOptions { gain?: number; /** -1 left to 1 right */ pan?: 
 export interface Effects {
   /** Fire and forget. Does nothing if effects are muted, sound has not been unlocked, or the file is missing. Never throws. */
   play: (id: string, o?: EffectOptions) => void
+  /** Fetches files early, so that an effect can follow at once on the press that unlocks sound. Makes no sound and no AudioContext. */
+  prepare: (ids: readonly string[]) => void
   /** Separate from the music's mute, in both directions. */
   setMuted: (muted: boolean) => void
 }
 
 export interface SoundState extends PlaybackState { programme: Programme | null; effectsMuted: boolean }
 export interface SoundOwner {
-  /** Call from the visitor's own gesture when they switch something on that makes sound, before playing it. Never on a view change, a seek or
-   *  a switch-off. Play does this by itself. */
+  /** Call from the visitor's own gesture when it asks for sound: switching the television on, or Shoot. Never on a view change, a seek, aiming
+   *  or a switch-off. Play does this by itself. It starts no record and no clip. */
   unlock: () => void
   tv: TvSound; effects: Effects; get: () => SoundState; subscribe: (fn: () => void) => () => void
 }

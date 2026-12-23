@@ -1,6 +1,7 @@
 import type { Effects } from '../sound'
 import type { PoolGame } from './game'
 
+export const POOL_SOUNDS = ['cue-strike', 'ball-roll', 'pocket-drop', ...[1, 2, 3].flatMap((n) => [`ball-contact-${n}`, `cushion-${n}`])]
 const ROLL_DELAY = 25 // ms after the cue strikes
 const QUIET = 0.025 //   softer touches between balls and cushions are left out
 

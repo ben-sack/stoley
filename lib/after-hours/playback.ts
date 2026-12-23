@@ -62,12 +62,23 @@ export class Playback {
       'ball-contact-1', 'ball-contact-2', 'ball-contact-3', 'cushion-1', 'cushion-2', 'cushion-3',
     ]
     for (const id of ids) {
-      void fetch(`/after-hours/audio/sfx/${id}.m4a`).then(async response => {
-        if (!response.ok || this.ctx !== ctx) return
-        const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+      void this.file(id).then(async bytes => {
+        if (!bytes || this.ctx !== ctx) return
+        const buffer = await ctx.decodeAudioData(bytes.slice(0)) // decoding empties what it is given
         if (this.ctx === ctx) this.buffers.set(id, buffer)
       }).catch(() => {}) // Late or missing buffers simply miss their beat.
     }
+  }
+
+  private files = new Map<string, Promise<ArrayBuffer | null>>()
+  private file(id: string) {
+    let file = this.files.get(id)
+    if (!file) {
+      file = fetch(`/after-hours/audio/sfx/${id}.m4a`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+      this.files.set(id, file)
+      void file.then(bytes => { if (!bytes) this.files.delete(id) }) // ask again next time
+    }
+    return file
   }
 
   private crackle?: AudioBufferSourceNode
@@ -85,6 +96,7 @@ export class Playback {
   }
 
   private effects: Effects = {
+    prepare: ids => ids.forEach(id => void this.file(id)),
     setMuted: muted => {
       if (this.fxGain && this.ctx) {
         this.fxGain.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.003)

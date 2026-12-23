@@ -46,7 +46,7 @@ export default function CameraRig({ view, reduced, wait, skips, onWalking }: Pro
       const start = { ...poseOf({ position: r.p.toArray(), target: r.g.toArray(), fov: r.fov }), position: r.p.toArray() }
       r.walk = straight(from, view) || from.every((s) => s === view) ? null : plan(start, from, view, views)
     }
-    if (r.t >= 1) { r.p.copy(r.p1); r.g.copy(r.g1); r.fov = r.f1; r.walk = null } else onWalking(true)
+    if (r.t >= 1) { r.p.copy(r.p1); r.g.copy(r.g1); r.fov = r.f1; r.walk = null; onWalking(false) } else onWalking(true)
   }, [view, views, reduced, r, onWalking])
 
   useEffect(() => {

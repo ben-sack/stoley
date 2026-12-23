@@ -1,6 +1,6 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { Component, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Playback } from '@/lib/after-hours/playback'
 import { VIEWS, type ViewName } from '@/lib/after-hours/scene-manifest'
 import { PoolGame } from '@/lib/after-hours/pool/game'
@@ -68,7 +68,18 @@ export default function Experience() {
   useEffect(() => poolSounds(pool, sound.effects), [pool, sound])
   useEffect(() => { playback.setRoom(mode === '3d' ? VIEWS[view][programme === 'tv' ? 'tvRoom' : 'room'] : 1) }, [playback, view, mode, programme])
 
-  const back = useCallback(() => setView((v) => (v === 'deck' ? 'cabinet' : 'overview')), [])
+  // `walking` is set here as well as by the camera, so that controls for the place ahead never flash up before the first step.
+  const moved = useRef(false)
+  const go = useCallback((v: ViewName) => { if (v !== view) { moved.current = true; setWalking(true); setView(v) } }, [view])
+  const back = useCallback(() => go(view === 'deck' ? 'cabinet' : 'overview'), [go, view])
+  // The button that was pressed is often gone after the press. If that left the focus nowhere, put it on Skip during the walk and on the controls
+  // on arrival, so that the next Tab continues from there. Focus somebody has put elsewhere stays.
+  const skip = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (mode !== '3d' || !moved.current || (document.activeElement && document.activeElement !== document.body)) return
+    const at = walking ? skip.current : panel.current
+    at?.focus({ preventScroll: true })
+  }, [mode, view, walking])
   useEffect(() => {
     if (mode !== '3d') return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
@@ -99,7 +110,7 @@ export default function Experience() {
         <RecordSelector state={state} onSelect={select} large />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Pool table</h2>
         <div className="mx-auto mb-4 aspect-[137/236] max-h-[75vh] w-full sm:aspect-[236/137] sm:max-h-none"><FlatPool game={pool} active reduced={reduced} /></div>
-        <PoolControls game={pool} />
+        <PoolControls game={pool} sound={sound} />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Television</h2>
         <TvControls tv={tv} simple reduced={reduced} />
       </div>
@@ -112,7 +123,7 @@ export default function Experience() {
         <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? 'opacity-100' : 'opacity-0'}`}>
           <Boundary onError={fail}>
             <Scene view={view} state={state} playback={playback} reduced={reduced} stats={opts.stats} quality={opts.quality}
-              onView={setView} onSelect={select} onReady={onReady} onLost={fail}
+              onView={go} onSelect={select} onReady={onReady} onLost={fail}
               sound={sound} tv={tv} pool={pool} skips={skips} onWalking={setWalking} onZones={setZones} />
           </Boundary>
         </div>
@@ -122,35 +133,36 @@ export default function Experience() {
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
             <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
             <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
-              {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => setView('deck')}>Turntable</button>}
+              {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => go('deck')}>Turntable</button>}
               {view !== 'overview' && <button type="button" className={`${btn} bg-black/50`} onClick={back}>Back</button>}
               {effects}
               <button type="button" className={`${btn} bg-black/50`} onClick={() => setMode('simple')}>Simple view</button>
             </div>
             {back3d && (
               <div className="pointer-events-auto flex w-full flex-wrap gap-2">
-                <ZoneMenu view={view} onView={setView} />
+                <ZoneMenu view={view} onView={go} />
                 {programme !== 'tv' && heard && <MusicSwitch state={state} playback={playback} />}
-                {walking && <button type="button" className={`${btn} bg-black/50`} onClick={() => setSkips((n) => n + 1)}>Skip walk</button>}
+                {walking && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={() => setSkips((n) => n + 1)}>Skip walk</button>}
               </div>
             )}
           </header>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
+          <div ref={panel} tabIndex={-1} className="pointer-events-none absolute inset-x-0 bottom-0 outline-none bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
             {!ready && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the room</p>}
             {view === 'overview' ? (
               <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-end gap-4">
-                <ZoneMenu view={view} onView={setView} />
-                {walking && <button type="button" className={`${btn} bg-black/50`} onClick={() => setSkips((n) => n + 1)}>Skip walk</button>}
+                <ZoneMenu view={view} onView={go} />
+                {walking && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={() => setSkips((n) => n + 1)}>Skip walk</button>}
                 {heard && <div className="w-full max-w-xl"><Player state={state} playback={playback} /></div>}
               </div>
+            ) : back3d && walking ? (
+              view === 'lounge' && zones.lounge === 'loading' && ready && <p role="status" className="text-center text-sm text-[#F1E6D2]">Opening the television corner</p>
             ) : view === 'pool' ? (
               <div className="pointer-events-auto">
                 {zones.pool === 'error' && <div className="mx-auto mb-3 h-[38vh] w-full max-w-2xl"><FlatPool game={pool} active reduced={reduced} /></div>}
-                <PoolControls game={pool} />
+                <PoolControls game={pool} sound={sound} />
               </div>
             ) : view === 'lounge' ? (
               <div className="pointer-events-auto">
-                {zones.lounge === 'loading' && ready && <p role="status" className="mb-3 text-center text-sm text-[#F1E6D2]">Opening the television corner</p>}
                 <TvControls key={String(zones.lounge === 'error')} tv={tv} simple={zones.lounge === 'error'} reduced={reduced} />
               </div>
             ) : (
