@@ -6,6 +6,8 @@ import barData from '@/lib/after-hours/zones/bar.json'
 import shelfData from '@/lib/after-hours/zones/shelf.json'
 import loungeData from '@/lib/after-hours/zones/lounge.json'
 import postersData from '@/lib/after-hours/zones/posters.json'
+import wallData from '@/lib/after-hours/zones/wall.json'
+import tvcornerData from '@/lib/after-hours/zones/tvcorner.json'
 import poolData from '@/lib/after-hours/zones/pool.json'
 import { TV_NODES } from '@/lib/after-hours/tv/nodes'
 import BackRoom from '../back/BackRoom'
@@ -39,10 +41,16 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   // The bottles over the posters: all that the arrival camera sees of the bar
   shelf: { id: 'shelf', within: 'beyond', data: shelfData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   bar: { id: 'bar', within: 'beyond', data: barData as unknown as ZoneData, behindWall: true, loadOn: ['pool', 'lounge'], next: true, blend: ['bar_clear'], View: Bar },
+  // Pictures and shelf on the lounge's left wall. After the bar; if it arrives in sight it fades in, as the bar does
+  wall: { id: 'wall', within: 'beyond', data: wallData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], material: inLounge, View: Bar },
+  // Rugs and the brick behind the television. Nothing moves; Bar only fades it in if it arrives in sight
+  tvcorner: { id: 'tvcorner', within: 'beyond', data: tvcornerData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], View: Bar },
   posters: { id: 'posters', within: 'beyond', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
   lounge: { id: 'lounge', within: 'beyond', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },
   pool: { id: 'pool', within: 'beyond', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
 }
+/** Walking freely, these come one after the other as soon as the first view is there, and then all the rest. */
+export const QUEUE: ZoneId[] = ['bar', 'wall', 'tvcorner'] // games goes before tvcorner
 /** The zone a view cannot do without. The camera waits in the opening until it is there. */
 export const NEEDS: Partial<Record<string, ZoneId>> = { lounge: 'lounge' }

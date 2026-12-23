@@ -6,17 +6,21 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
 import { REFLECTION } from '@/lib/after-hours/scene-manifest'
 import type { ZoneId, ZoneState, ZoneViewProps } from '@/lib/after-hours/zones/types'
 import { ZoneManager } from './loader'
-import { ZONES } from './registry'
+import { QUEUE, ZONES } from './registry'
 
 const IDS = Object.keys(ZONES) as ZoneId[]
 const LATER = IDS.filter((id) => ZONES[id].loadOn !== 'first-view'), NEXT = LATER.filter((id) => ZONES[id].next)
 const HEAD_START = 2500 // ms
 const FIRST = IDS.filter((id) => ZONES[id].loadOn === 'first-view')
 const wanted = (view: ZoneViewProps['view']) => IDS.filter((id) => ZONES[id].loadOn !== 'first-view' && ZONES[id].loadOn.includes(view))
-/** How long to wait for an optional zone whose download has stalled: in the first view, once the required zones are in; later, from asking. */
-const STALL_MS = 20000
-/** Without its required zones and reflections there is no room. A slow line gets all the time it needs, but nothing arriving for STALL_MS ends it. */
-const CHECK_MS = 1000
+/** A slow line gets all the time it needs. Only when nothing at all has arrived for this long is a download taken for dead. */
+const STALL_MS = 20000, CHECK_MS = 1000
+/** Counted in checks, not on the clock, so that a frozen tab or a busy machine is not taken for a dead line. Returns its own end. */
+function whenQuiet(zones: ZoneManager, then: () => void) {
+  let quiet = 0, last = zones.arrived
+  const t = setInterval(() => { if (zones.arrived !== last) { last = zones.arrived; quiet = 0 } else if (++quiet * CHECK_MS >= STALL_MS) { quiet = 0; then() } }, CHECK_MS)
+  return () => clearInterval(t)
+}
 
 class ZoneBoundary extends Component<{ onError: (e: Error) => void; children: ReactNode }, { bad: boolean }> {
   state = { bad: false }
@@ -40,11 +44,12 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
   useEffect(() => {
     const ids = everything ? LATER : wanted(view.view)
     let on = true
-    // what comes next goes ahead of the rest, but holds nobody up for long on a slow line
-    if (everything) void Promise.race([Promise.all(NEXT.map(zones.load)), new Promise((f) => setTimeout(f, HEAD_START))]).then(() => { if (on) ids.forEach((id) => void zones.load(id)) })
+    // the queue goes ahead of the rest, but the rest opens the back room, so it holds nobody up for long on a slow line
+    const queue = async () => { for (const id of QUEUE) if (on) await zones.load(id) }
+    if (everything) void Promise.race([queue(), new Promise((f) => setTimeout(f, HEAD_START))]).then(() => { if (on) ids.forEach((id) => void zones.load(id)) })
     else ids.forEach((id) => void zones.load(id))
-    const t = setTimeout(() => ids.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }), STALL_MS)
-    return () => { on = false; clearTimeout(t) }
+    const end = whenQuiet(zones, () => ids.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }))
+    return () => { on = false; end() }
   }, [zones, view.view, everything])
   useEffect(() => onZones(Object.fromEntries(Object.entries(states).map(([k, s]) => [k, s!.status]))), [states, onZones])
   const loaded = useMemo(() => new Set(IDS.filter((id) => states[id]?.status === 'ready')), [states])
@@ -60,21 +65,14 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
 
   const settled = (id: ZoneId) => states[id]?.status === 'ready' || states[id]?.status === 'error'
   const usable = lit && FIRST.filter((id) => ZONES[id].required).every(settled)
-  // Counted in checks, not on the clock, so that a frozen tab or a busy machine is not taken for a dead line.
-  useEffect(() => {
-    if (usable) return
-    let quiet = 0, last = zones.arrived
-    const t = setInterval(() => { if (zones.arrived !== last) { last = zones.arrived; quiet = 0 } else if (++quiet * CHECK_MS >= STALL_MS) setStalled(true) }, CHECK_MS)
-    return () => clearInterval(t)
-  }, [usable, zones])
+  useEffect(() => { if (!usable) return whenQuiet(zones, () => setStalled(true)) }, [usable, zones])
   if (stalled && !usable) throw new Error('The room stopped loading') // same way out as above
   // a link straight to the table or the television opens with it in place
   const complete = usable && FIRST.every(settled) && wanted(view.view).every(settled)
   useEffect(() => { if (complete) { onReady(); NEXT.forEach((id) => void zones.load(id)) } }, [complete, onReady, zones])
   useEffect(() => {
     if (!usable || complete) return
-    const t = setTimeout(() => FIRST.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }), STALL_MS)
-    return () => clearTimeout(t)
+    return whenQuiet(zones, () => FIRST.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }))
   }, [usable, complete, zones])
 
   return (
