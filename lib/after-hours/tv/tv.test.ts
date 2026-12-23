@@ -117,3 +117,36 @@ test('no sound before Play, never unmutes or retries, detaches on static, power 
   assert.deepEqual(calls.filter(c => ['pause', 'detach', 'clear', 'load'].includes(c)),
     Array(3).fill(['pause', 'detach', 'clear', 'load']).flat())
 })
+
+test('switching views silences the old zone and preserves the controls until the last unmount', () => {
+  const { tv, calls } = fixture()
+  const leaveRoom = tv.mount(false)
+  tv.toggle()
+  tv.step(-1)
+  const leaveSimple = tv.mount(true)
+  const active = tv.video
+  assert.ok(active)
+  leaveRoom()
+  assert.equal(tv.video, active)
+  tv.volume(0.1)
+  assert.equal(tv.get().status, 'idle')
+  leaveSimple()
+  assert.equal(tv.video, null)
+  assert.equal(calls.filter(c => c === 'detach').length, 2)
+  assert.ok(!calls.includes('play'))
+})
+
+test('fast retuning holds a single static field instead of flashing the picture between presses', () => {
+  const { tv, calls } = fixture()
+  tv.toggle()
+  tv.skip()
+  for (let i = 0; i < 9; i++) {
+    tv.step(i % 2 === 0 ? 1 : -1)
+    tv.advance(0.25)
+    assert.equal(tv.get().frame.snow, 1)
+  }
+  tv.advance(0.3)
+  assert.equal(tv.get().frame.snow, 0)
+  assert.equal(tv.get().frame.picture, 1)
+  assert.deepEqual(calls, ['tv-switch', 'tv-static'])
+})

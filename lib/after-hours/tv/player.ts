@@ -16,6 +16,7 @@ export class Television implements TimelinePlayer<Settings, Control> {
   private detach?: () => void
   private elapsed = 0
   private reduced = false
+  private view?: { simple: boolean }
   private element: HTMLVideoElement | null = null
 
   constructor(
@@ -76,7 +77,7 @@ export class Television implements TimelinePlayer<Settings, Control> {
         beat.sounds?.forEach(sound => this.sound.effects.play(sound.id))
       }
     }
-    if (this.reduced) this.skip()
+    if (this.reduced || this.view?.simple) this.skip()
     else this.notify()
   }
 
@@ -90,7 +91,7 @@ export class Television implements TimelinePlayer<Settings, Control> {
   play = this.interrupt
 
   advance(dt: number) {
-    if (this.status === 'held' || this.reduced || !this.goal.power && this.status === 'idle') return
+    if (this.status === 'held' || this.reduced || this.view?.simple || !this.goal.power && this.status === 'idle') return
     this.elapsed += dt
     if (this.status !== 'playing' || !this.track) return
     this.frame = this.track.at(this.frame.time + dt)
@@ -120,7 +121,23 @@ export class Television implements TimelinePlayer<Settings, Control> {
     this.reduced = value
     if (value) this.skip()
   }
+  /** A Canvas may unmount after its replacement has mounted in the DOM. Only
+   * the active view may release the shared video. A new view never resumes it. */
+  mount(simple: boolean) {
+    const view = { simple }
+    this.view = view
+    this.skip()
+    this.select()
+    return () => {
+      if (this.view !== view) return
+      this.view = undefined
+      this.skip()
+      this.release()
+    }
+  }
+
   dispose = () => {
+    this.view = undefined
     this.release()
     this.listeners.clear()
     this.track = null

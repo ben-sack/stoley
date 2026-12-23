@@ -19,7 +19,7 @@ export interface TvTimeline extends Timeline<Control> {
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
-const mix = (a: number, b: number, t: number) => a + (b - a) * clamp(t)
+const mix = (a: number, b: number, t: number) => t >= 1 ? b : a + (b - a) * clamp(t)
 const turn = (angle: number) => ({ rotation: [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)] as [number, number, number, number] })
 const nodes = (names: Knobs, heat: number, dial: number, level: number) => ({
   [names.power]: turn(-heat * 0.55),
@@ -39,7 +39,7 @@ export function tune(names: Knobs, from: TvFrame, goal: Settings): TvTimeline {
   const grip: GripTarget = { hand: 'right', node: names[control], pose: 'turn-knob',
     position: [0, 0, 0], rotation: [0, 0, 0, 1] }
   const warm = Math.abs(+goal.power - from.heat) * (goal.power ? 1.15 : 0.46)
-  const burst = !goal.power ? 0 : changing ? 0.36 : from.tuning
+  const burst = !goal.power ? 0 : changing ? 0.46 : from.tuning
   const dialTime = from.dial === goal.channel ? 0 : 0.18
   const levelTime = from.level === goal.volume ? 0 : 0.12
   const duration = Math.max(warm, burst, dialTime, levelTime, 0.12)
@@ -56,9 +56,9 @@ export function tune(names: Knobs, from: TvFrame, goal: Settings): TvTimeline {
     const level = mix(from.level, goal.volume, levelTime ? time / levelTime : 1)
     const tuning = Math.max(0, burst - time)
     // Switch sources behind the peak of the noise, even after a second retune.
-    const picture = (tuning > 0.26 || (!goal.power && heat > 0)) ? from.picture : goal.channel
+    const picture = (tuning > 0.36 || (!goal.power && heat > 0)) ? from.picture : goal.channel
     const snow = goal.power
-      ? tuning > 0.26 ? mix(from.snow, 1, time / (burst - 0.26)) : clamp(tuning / 0.19)
+      ? tuning > 0.36 ? mix(from.snow, 1, time / (burst - 0.36)) : clamp(tuning / 0.125)
       : mix(from.snow, 0, warm ? time / warm : 1)
     const active: TvFrame['active'] = time < beats[0].duration ? [{ name: control, progress: time / beats[0].duration }] : []
     return { time, target: goal, heat, snow, picture, tuning, dial, level,
