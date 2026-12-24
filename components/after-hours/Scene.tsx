@@ -12,6 +12,7 @@ import type { Playback, PlaybackState } from '@/lib/after-hours/playback'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
 import type { SoundOwner } from '@/lib/after-hours/sound'
 import type { Television } from '@/lib/after-hours/tv/player'
+import type { EyesRef } from '@/lib/after-hours/zones/types'
 import type { FreeHooks, Walker } from '@/lib/after-hours/free/walker'
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
 export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, hooks, onWalker, onMoved, ...p }: Props) {
   const [high, setHigh] = useState(quality !== 'low')
   const [ready, setReady] = useState(false)
+  const eyes: EyesRef = useRef(null)
   const [zones, setZones] = useState<ZoneStatus>({})
   const { onReady } = p
   const report = useCallback((s: ZoneStatus) => { setZones(s); onZones(s) }, [onZones])
@@ -43,9 +45,9 @@ export default function Scene({ stats, quality, onLost, onWalking, onZones, skip
       {ready && quality === 'auto' && <PerformanceMonitor bounds={() => [40, 58]} flipflops={1} onDecline={() => setHigh(false)} />}
       <ContextLoss onLost={onLost} />
       {p.free
-        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} lost={zones.beyond === 'error'} zones={Object.values(zones).filter((s) => s === 'ready').length} start={start} playback={p.playback} hooks={hooks} stats={stats} onWalker={onWalker} onMoved={onMoved} />
+        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} lost={zones.beyond === 'error'} zones={Object.values(zones).filter((s) => s === 'ready').length} start={start} playback={p.playback} hooks={hooks} eyes={eyes} stats={stats} onWalker={onWalker} onMoved={onMoved} />
         : <CameraRig view={p.view} reduced={p.reduced} wait={wait} skips={skips} onWalking={onWalking} />}
-      <ZoneLayer {...p} high={high} debug={stats} everything={p.free && ready} onReady={done} onZones={report} />
+      <ZoneLayer {...p} eyes={eyes} high={high} debug={stats} everything={p.free && ready} onReady={done} onZones={report} />
       {stats && <Stats high={high} />}
     </Canvas>
   )

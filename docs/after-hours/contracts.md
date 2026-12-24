@@ -280,9 +280,19 @@ Used by the record ritual, the TV and the pool cue. Types in `lib/after-hours/ti
 | Leaving the view | The interaction finishes on its own; leaving the 3D room skips it |
 | Reduced motion | `play` and `interrupt` go straight to the end state, with at most a 150 ms fade. No grips |
 
-**State of the music.** Choosing a record never starts sound. `playback.select()` runs at once, so the interface and the audio never wait for the animation. The arm goes to the groove only when the audio element reports `playing`, and not before `record-down` has ended. If Play is pressed earlier, the timeline skips to its end. A release without approved audio gets the whole ritual, and the arm stays at rest.
+**State of the music.** Choosing a record never starts sound. `playback.select()` runs at once, so the interface and the audio never wait for the animation. The arm goes to the groove only when the audio element reports `playing`, and not before `record-down` has ended (in first person it is the other way round, see below). If Play is pressed earlier, the timeline skips to its end. A release without approved audio gets the whole ritual, and the arm stays at rest.
 
-**Hands are not part of this round** (Ben, 2026-12-23). Nothing draws them. The timelines still publish grips, which cost nothing and are covered by tests.
+**The change in first person** (Ben, 2026-12-23). With `?move=free`, a record chosen at the turntable is changed by the visitor's own two hands. Everywhere else, and always without `?move=free`, the ritual above plays.
+
+- `ritual/pov/player.ts` is the only clock. `PACE` there is the one number for how fast it plays: 1 is the approved 12 s, needle included.
+- The movement is data and pure functions in `art/after-hours/hands/pov/` (`change.mjs`, the `*-pov.json` tracks), shared by the site and the tools that make it. The site fetches it, and the hands (`public/after-hours/hands/`, 277 KB), when somebody comes to the turntable.
+- **Beats** are called `pov-` and the step's name: `pov-tonearm-off`, `pov-old-record-off`, `pov-sleeve-and-record-out`, `pov-record-down`, `pov-sleeve-home`, `pov-tonearm-on`. Sounds are in `ritual/pov/sounds.ts`.
+- The ritual's player already stands at the end when a change begins, and the change is shown over it. So whatever ends one early shows the resting state: Skip, Escape, Back, walking off, the simple view, less motion. Another record ends the change first; if nothing but the needle has been touched, the old record simply stays the old record.
+- **The needle comes first.** Here Play waits (`playback.beforeSound`) until the needle is on the record, then the music starts, and the platter turns when the audio element says so. Going on after a pause lowers the lifted needle first, without a hand.
+- The skin's shader is drawn once, under the floor, while the room loads. Built later it would stop the room for a second. It comes only with `?move=free`.
+- With `?stats=1`: `__afterHoursChange` is the player, `__afterHoursNodes(names)` reads the scene.
+
+The ritual's own timelines still publish grips, which nothing draws.
 
 **Grips.** Each beat publishes at most one target per hand:
 
@@ -291,7 +301,7 @@ Used by the record ritual, the TV and the pool cue. Types in `lib/after-hours/ti
 - `node`: the object held. `position` and `rotation` (quaternion, x y z w) are in its local space, runtime axes, so the hand follows the object.
 - The point is the middle of the grip, between the pads of thumb and fingers. With an identity rotation the fingers point along −Z and the back of the hand faces +Y.
 
-A hand layer reads `grips` and moves hands to them, including the reach before a beat and the release after it. It may use the beats to look ahead. **Objects never depend on hands**: no timeline, player or object may check whether hands exist, wait for them or be parented to them. With the hand layer removed, every frame's `nodes` are the same.
+A hand layer reads `grips` and moves hands to them, including the reach before a beat and the release after it. It may use the beats to look ahead. **Objects never depend on hands**, in the first-person change either: no timeline, player or object may check whether hands exist, wait for them or be parented to them. With the hand layer removed, every frame's `nodes` are the same.
 
 ## Sound
 

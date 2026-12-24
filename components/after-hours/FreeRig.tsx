@@ -7,6 +7,10 @@ import type { Playback } from '@/lib/after-hours/playback'
 import { FEEL } from '@/lib/after-hours/free/config'
 import { beside, middle, thingOf, type Thing } from '@/lib/after-hours/free/things'
 import { Walker, wheelPx, type FreeHooks, type Keys } from '@/lib/after-hours/free/walker'
+import type { EyesRef } from '@/lib/after-hours/zones/types'
+
+/** Moving to the eyes of an interaction and back to one's own, seconds. */
+const GLIDE = 0.6
 
 interface Props {
   reduced: boolean
@@ -20,6 +24,7 @@ interface Props {
   start: ViewName
   playback: Playback
   hooks: FreeHooks
+  eyes: EyesRef
   stats: boolean
   onWalker: (w: Walker | null) => void
   /** The visitor has found out how to move. */
@@ -37,13 +42,14 @@ const RECORD = middle(thingOf('deck')!)
  * ?move=free: the room through somebody's eyes. Only inputs, camera and label live here; lib/after-hours/free/walker.ts does the walking.
  * While a thing is in use, clicks belong to the thing, as with the fixed views.
  */
-export default function FreeRig({ reduced, open, lost, zones, start, playback, hooks, stats, onWalker, onMoved }: Props) {
+export default function FreeRig({ reduced, open, lost, zones, start, playback, hooks, eyes, stats, onWalker, onMoved }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
   const walker = useMemo(() => { const w = new Walker(aspect, hooks); w.setGate(true); return w }, []) // eslint-disable-line react-hooks/exhaustive-deps -- one person per visit
   const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
-  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shift: [0, 0] as [number, number], shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3() }).current
+  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shift: [0, 0] as [number, number], shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3(),
+    run: null as number | null, k: 1, from: { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 40 }, own: new THREE.Vector3() }).current
 
   useEffect(() => { walker.setAspect(aspect, beside(width, height)) }, [walker, aspect, width, height])
   useEffect(() => { onWalker(walker); return () => onWalker(null) }, [walker, onWalker])
@@ -154,7 +160,16 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
     walker.step(Math.min(dt, 0.1))
     const { mode } = walker.get(), b = el.getBoundingClientRect(), { x, y, over } = r.pointer
     const p = walker.pose()
+    const lent = eyes.current
+    if ((lent?.run ?? null) !== r.run) { r.run = lent?.run ?? null; r.k = reduced ? 1 : 0; r.from.p.copy(camera.position); r.from.q.copy(camera.quaternion); r.from.fov = camera.fov }
     camera.position.set(p.x, p.eye, p.z); camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    if (lent || r.k < 1) {
+      // somebody else's eyes, or the way there or back. The lens is not shifted at any of these places
+      r.k = Math.min(1, r.k + dt / GLIDE); const k = r.k * r.k * r.k * (10 - 15 * r.k + 6 * r.k * r.k)
+      if (lent) { camera.position.set(...lent.position); camera.lookAt(...lent.target) }
+      p.fov = r.from.fov + ((lent ? lent.fov : p.fov) - r.from.fov) * k
+      camera.position.lerpVectors(r.from.p, r.own.copy(camera.position), k); camera.quaternion.slerpQuaternions(r.from.q, camera.quaternion.clone(), k)
+    }
     if (Math.abs(camera.fov - p.fov) > 1e-3 || r.shift[0] !== p.shift[0] || r.shift[1] !== p.shift[1]) {
       camera.fov = p.fov; camera.updateProjectionMatrix(); r.shift = p.shift
       // a shifted lens: the picture moves aside for a panel without anything in it leaning

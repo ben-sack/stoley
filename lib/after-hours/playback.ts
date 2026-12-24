@@ -226,6 +226,9 @@ export class Playback {
     this.set({ id, status: item.media ? 'ready' : 'unavailable', error: null })
   }
 
+  /** Set at the turntable while walking about: settles when the needle is on the record. The music starts after it, and only if Play still counts. */
+  beforeSound: (() => Promise<void>) | null = null
+
   /** Must be called from a user gesture. */
   play = async () => {
     const item = getItem(this.state.id)
@@ -237,9 +240,12 @@ export class Playback {
     this.publish({ ...this.state, programme: 'record' })
     const token = this.audio ? this.token : this.open(item.media.src)
     if (this.state.status !== 'paused') this.set({ status: 'loading', error: null })
+    const needle = this.beforeSound?.()
+    if (needle && this.audio && !this.audio.readyState) this.audio.load() // inside the press: Safari then lets it start a moment later
     try {
       if (this.ctx?.state === 'suspended') await this.ctx.resume()
       if (intent !== this.intent || token !== this.token) return
+      if (needle) { await needle; if (intent !== this.intent || token !== this.token) return }
       this.effects.play('run-in', { gain: 0.75 }) // only heard while the record is loading; fades when the music starts
       await this.audio!.play()
     } catch (e) {

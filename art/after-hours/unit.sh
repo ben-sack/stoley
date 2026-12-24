@@ -11,5 +11,6 @@ cat > "$out/tsconfig.json" <<END
 END
 node_modules/.bin/tsc -p "$out"
 mkdir "$out/@"; ln -s "$out/lib" "$out/@/lib"
+[ -e "$out/art" ] || ln -s "$PWD/art" "$out/art"; ln -s "$PWD/art" "$out/@/art"          # the hands' motion is JavaScript that the site and its tools share
 if [ $# -gt 0 ]; then files=(); for n in "$@"; do files+=("$(find "$out/lib" -name "$n.test.js")"); done; else IFS=$'\n' read -r -d '' -a files < <(find "$out/lib" -name '*.test.js' && printf '\0'); fi
-NODE_PATH="$out:$PWD/node_modules" node --test "${files[@]}"
+NODE_PATH="$out:$PWD/node_modules" node --require "$PWD/art/after-hours/json-hook.cjs" --test "${files[@]}"

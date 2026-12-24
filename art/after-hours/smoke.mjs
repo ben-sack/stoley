@@ -65,6 +65,9 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     const n = await p.locator('#releases img').count(); must(n === 13, `${n} covers`)
     must(!urls.some((u) => /after-hours|\.glb|\.hdr/.test(u)), 'homepage requested lab files')
   })
+  test('the loading picture is wide enough: in any window up to 12:5 it is as high as the room, so nothing jumps', async (p) => {
+    await p.goto(lab); const [w, h] = await p.evaluate(async () => { const i = new Image(); i.src = '/after-hours/poster.webp'; await i.decode(); return [i.naturalWidth, i.naturalHeight] }); must(w / h >= 2.399, `${w} x ${h}`)
+  })
   test('overview -> cabinet -> deck -> back with Escape', async (p) => {
     await p.goto(lab); await ready(p); await btn(p, 'Go to the records').click(); await p.waitForSelector('[data-view=cabinet]')
     await p.waitForTimeout(2300); await p.mouse.click(409, 470); await p.waitForSelector('[data-view=deck]', { timeout: 4000 })
@@ -236,6 +239,51 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
   test('free: the buttons are quick travel; leaving steps back; skip works', async (p) => {
     await free(p); await btn(p, 'Television').click(); await btn(p, 'Skip walk').click(); await inMode(p, 'focus', 1500); const a = await pose(p); await btn(p, 'Back').click(); await inMode(p, 'free'); const b = await pose(p); must(apart(a, b) > 0.3 && apart(a, b) < 1.1 && b.eye > 1.5, JSON.stringify(b))
     await btn(p, 'Go to the records').click(); await inMode(p, 'focus', 20000); await btn(p, 'Turntable').click(); await p.waitForSelector('[data-view=deck]')
+  })
+  // ---- the record change with one's own hands
+  const HANDS = /\/after-hours\/hands\//, change = (p) => p.evaluate(() => { const c = window.__afterHoursChange; return { active: c.active, kind: c.kind, time: c.time, duration: c.duration, eyes: !!c.eyes, left: !!c.now?.left, right: !!c.now?.right, down: c.needleDown } })
+  const pick = (p, n) => p.getByRole('button', { name: n }).first().click(), reach = async (p, t) => { await p.waitForFunction((t) => window.__afterHoursChange.time >= t, t, { timeout: 30000, polling: 16 }) }
+  const deck = async (p, q = '') => { await p.goto(lab + '?move=free&stats=1&view=deck' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursChange?.ready, null, { timeout: 15000 }) }
+  /** One record on the platter, all sleeves on the shelf, no hand, nothing under way: read from the scene itself. */
+  const clean = async (p, id) => { await p.waitForFunction(() => !window.__afterHoursChange.active, null, { timeout: 2000 }); await p.waitForTimeout(80); const { goal, nodes } = await p.evaluate(() => { const t = window.__afterHoursTimeline.get(); return { goal: t.goal, nodes: window.__afterHoursNodes(Object.keys(t.frame.nodes)) } })
+    must(goal === id, `${goal} instead of ${id}`); const up = Object.entries(nodes).filter(([n, v]) => n.startsWith('record_') && v.visible); must(up.length === 1 && up[0][0] === `record_${id}` && Math.hypot(...up[0][1].at) < 1e-3, `in sight: ${JSON.stringify(up)}`)
+    const off = Object.entries(nodes).filter(([n, v]) => n.startsWith('sleeve_') && (Math.abs(v.at[1] - 1.212) > 0.002 || Math.abs(v.at[2] + 1.937) > 0.002)); must(!off.length, `not on the shelf: ${JSON.stringify(off)}`) }
+  test('hands: a record chosen at the turntable: hands fetched there only, one change, clean at the end, no sound by itself', async (p) => {
+    const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await free(p); must(!urls.length, 'hands in the first view'); await place(p, -0.6, 1.0, 0, -0.2); await p.waitForTimeout(500); must(!urls.length, 'hands before the turntable')
+    await btn(p, 'Go to the records').click(); await inMode(p, 'focus', 20000); await btn(p, 'Turntable').click(); await p.waitForSelector('[data-view=deck]'); await p.waitForFunction(() => window.__afterHoursChange.ready); await p.waitForTimeout(800); must(urls.length === 4, `${urls.length} hand files`)
+    await pick(p, /^Annie/); await reach(p, 1.0); let c = await change(p); must(c.kind === 'change' && c.left && c.right && c.eyes, JSON.stringify(c)); await reach(p, 9); await p.waitForFunction(() => !window.__afterHoursChange.active, null, { timeout: 20000 }); await clean(p, 'annie'); must((await sounding(p)) === 0, 'sound without Play')
+  })
+  test('hands: their files are missing: the change is the same without them', async (p) => {
+    await p.route(HANDS, (r) => r.abort()); await deck(p); await pick(p, /^Annie/); await reach(p, 1.0); const c = await change(p); must(c.kind === 'change' && !c.left && !c.right && c.eyes, JSON.stringify(c)); await btn(p, 'Skip change').click(); await clean(p, 'annie'); return 'the failed requests are deliberate'
+  })
+  test('hands: Escape, Back, scrolling away and the simple view in the middle: at rest at once, never a record in the air', async (p) => {
+    for (const [id, name, at, leave, view] of [['annie', /^Annie/, 1.6, () => p.keyboard.press('Escape'), 'overview'], ['yesu', /^Yesu/, 4.2, () => btn(p, 'Back').click(), 'overview'], ['push-that', /^Push That/, 6.5, async () => { await p.mouse.move(500, 250); await wheel(p, Array(6).fill(100)) }, 'overview']]) {
+      await deck(p); await pick(p, name); await reach(p, at); await leave(); await p.waitForSelector(`[data-view=${view}]`, { timeout: 3000 }); await clean(p, id); must(!(await btn(p, 'Skip change').isVisible()), 'Skip change is still offered')
+    }
+    await deck(p); await pick(p, /^Annie/); await reach(p, 4.2); await btn(p, 'Simple view').click(); await p.getByRole('heading', { name: 'Records' }).waitFor(); await btn(p, 'Open the 3D room').click(); await ready(p); await clean(p, 'annie')
+  })
+  test('hands: other records in the middle, quickly and slowly: one change at a time, the last one wins', async (p) => {
+    await deck(p); await pick(p, /^Annie/); await reach(p, 4.2); await pick(p, /^Yesu/); await p.waitForFunction(() => window.__afterHoursChange.kind === 'change' && window.__afterHoursChange.time < 1, null, { timeout: 1000 }); await reach(p, 1.8)
+    for (const n of [/^Annie/, /^Kilimanjaro/, /^Push That/, /^Yesu/, /^Seeking Pleasure/]) await pick(p, n); await reach(p, 3); await p.waitForFunction(() => !window.__afterHoursChange.active, null, { timeout: 25000 }); await clean(p, 'seeking-pleasure')
+  })
+  test('hands: the music starts only from Play, and only when the needle is down; the platter turns with it', async (p) => {
+    await deck(p); await pick(p, /side B/); await reach(p, 2); must((await sounding(p)) === 0, 'sound without Play'); await btn(p, 'Play').click(); await reach(p, 4); must((await sounding(p)) === 0 && (await change(p)).kind === 'change', 'music during the change')
+    const seen = await p.evaluate(() => new Promise((done) => { let last = null; const look = () => { const c = window.__afterHoursChange, on = window.__a.some((a) => !a.paused); if (on) return done({ down: c.needleDown || c.arm === null, last }); last = c.kind; requestAnimationFrame(look) }; look() })); must(seen.down && seen.last === 'needle', JSON.stringify(seen))
+    await status(p, 'playing'); await p.waitForFunction(() => !window.__afterHoursChange.active && window.__afterHoursChange.arm === null); const [a, b] = [await p.evaluate(() => window.__afterHoursNodes(['tt_platter', 'tt_tonearm'])), await p.waitForTimeout(600).then(() => p.evaluate(() => window.__afterHoursNodes(['tt_platter', 'tt_tonearm'])))]
+    must(Math.abs(a.tt_platter.yaw - b.tt_platter.yaw) > 0.2, 'the platter stands still'); must(b.tt_tonearm.yaw < -0.55, `needle at ${b.tt_tonearm.yaw}`)
+    // pause and go on: no hand, but the needle first
+    await btn(p, 'Pause').click(); await status(p, 'paused'); await p.waitForTimeout(500); await btn(p, 'Play').click(); await status(p, 'playing'); must((await sounding(p)) === 1, 'not going on')
+    // another record while it plays: silence at once, the needle comes off first
+    await pick(p, /^Annie/); must((await sounding(p)) === 0, 'the old record plays on'); await reach(p, 0.5); must((await p.evaluate(() => window.__afterHoursChange.arm.y)) < -0.5, 'the needle is not where it was'); await btn(p, 'Skip change').click(); await clean(p, 'annie')
+  })
+  test('hands: Play and then Skip, or Play and then away: needle down and music, nothing left over', async (p) => {
+    for (const end of [() => btn(p, 'Skip change').click(), () => p.keyboard.press('Escape')]) { await deck(p); await pick(p, /side B/); await reach(p, 3); await btn(p, 'Play').click(); await end(); await status(p, 'playing'); await clean(p, 'test-loop-b'); must((await sounding(p)) === 1, 'not one sound') }
+  })
+  test('hands: less motion shows the end at once, fetches no hands, and Play works', async (p) => {
+    const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await deck(p); await pick(p, /side B/); await clean(p, 'test-loop-b'); await btn(p, 'Play').click(); await status(p, 'playing'); must(!urls.length && !(await change(p)).active, 'moved or fetched')
+  }, { reducedMotion: 'reduce' })
+  test('hands: without ?move=free nothing of it is there, and the record changes as before', async (p) => {
+    const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await p.goto(lab + '?stats=1&view=deck'); await ready(p); await pick(p, /^Annie/); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'playing'); must(await p.evaluate(() => !window.__afterHoursChange), 'the first-person change is there'); const d = await p.evaluate(() => window.__afterHoursTimeline.duration); must(d < 4.01, `${d} s`); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'idle'); must(!urls.length, 'hands fetched')
   })
   test('free: scrolling back a little settles again, further lets go, and the momentum walks nobody', async (p) => {
     await free(p); await place(p, 1.3, -7.0, 0, -0.05); const home = await pose(p), [x, y] = await spot(p, 'poster-london'); await p.mouse.click(x, y); await inMode(p, 'focus'); await p.waitForTimeout(400); const at = await pose(p)

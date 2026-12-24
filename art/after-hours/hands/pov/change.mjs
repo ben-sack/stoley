@@ -62,3 +62,13 @@ export function buildChange({ from, to, needle = null, play = true, aspect = 1.6
   }
   return { at, duration, beats, steps: steps.map(({ name, start, takes, rate }) => ({ name, start, takes, rate })) }
 }
+/** Only the last step, for a record that already lies there: the needle goes down when the visitor presses Play. Starts where the hand comes into the picture.
+ *  `down` is when the needle is on the record. Same shape as buildChange(). */
+export function buildNeedle({ aspect = 1.6 } = {}, data = null) {
+  const s = STEPS['tonearm-on'], hands = data && pov.createPov(data, s.track, s.plan, {}), duration = (s.out - s.in) / s.rate + 0.05, local = (t) => s.in + t * s.rate, lower = arm.beats.find((b) => b.name === 'pov-arm-lower'), eyes = T.eyesAt({ step: 1 }, 0, aspect, 0, pov.povCamera(aspect))
+  function at(time) {
+    const t = Math.min(duration, Math.max(0, time)), f = hands && t < duration ? hands.at(local(t)) : null, seen = f && f.visible !== false
+    return { time: t, nodes: { arm: t < duration ? T.armAt(arm, local(t), pov.NEEDLE.outer) : { x: 0, y: pov.NEEDLE.outer } }, eyes, left: null, right: seen ? f.right ?? null : null, step: 'tonearm-on' }
+  }
+  return { at, duration, down: (lower.start + lower.duration - s.in) / s.rate, beats: [{ name: 'pov-tonearm-on', start: 0, duration }], steps: [{ name: 'tonearm-on', start: -s.in / s.rate, takes: 0, rate: s.rate }] }
+}

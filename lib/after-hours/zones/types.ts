@@ -5,6 +5,10 @@ import type { Playback, PlaybackState } from '../playback'
 import type { PoolGame } from '../pool/game'
 import type { SoundOwner } from '../sound'
 import type { Television } from '../tv/player'
+import type { Eyes } from '@/art/after-hours/hands/pov/change.mjs'
+
+/** Where an interaction wants the visitor to look from. Whoever sets it only writes; FreeRig moves the camera there and back. `run` changes with each new one. */
+export type EyesRef = { current: (Eyes & { run: number }) | null }
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
 export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'games' | 'tvcorner'
@@ -95,6 +99,7 @@ export interface ZoneViewProps {
   /** One of each for the whole visit, shared with the simple view. */
   tv: Television
   pool: PoolGame
+  eyes: EyesRef
   onView: (v: ViewName) => void
   onSelect: (id: string) => void
 }

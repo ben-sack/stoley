@@ -1,0 +1,129 @@
+'use client'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import * as THREE from 'three'
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import type { HandData, HandPose } from '@/art/after-hours/hands/pov/change.mjs'
+import { reshape } from '@/art/after-hours/hands/pov/shape.mjs'
+import type { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
+
+const FILES = '/after-hours/hands/'
+/** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
+const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 0.5 }
+/** Below the floor, where things are drawn a few times so that their first real picture does not stall. */
+const HIDDEN = -5
+const swap = (src: string, from: string, to: string) => { if (!src.includes(from)) throw new Error(`three.js shader changed: ${from.slice(0, 40)}`); return src.replace(from, to) }
+
+/** Skin: fine lines on top of the model's own relief, and light that reaches a little past the edge of the shadow, redder there, as it does in flesh. */
+function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THREE.IUniform) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.dMap = fine; s.uniforms.dTile = tile
+    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n mapN.xy += ( texture2D( dMap, vNormalMapUv * dTile ).xy * 2.0 - 1.0 ) * 0.42 * smoothstep( 0.36, 0.46, roughnessFactor ) * vec2( 1.0, sign( normalScale.y ) );')
+    const lights = swap(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+      'vec3 wrap = vec3( 0.12, 0.05, 0.03 ); vec3 soft = clamp( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ), 0.0, 1.0 );\n reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor );')
+    // light from table and walls, which no lamp here gives: withBounce() does the same for the room's other moving parts
+    const bounce = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.055, 0.034, 0.021 ) * ( 1.0 - 0.45 * inverseTransformDirection( normal, viewMatrix ).y );'
+    s.fragmentShader = 'uniform sampler2D dMap; uniform vec2 dTile;\n' + swap(swap(swap(s.fragmentShader, '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
+  }
+  mat.customProgramCacheKey = () => 'after-hours-skin'
+}
+
+/**
+ * The finished skin on one triangle under the floor, drawn while the room is still loading. It costs no download. Building the shader when the hands
+ * arrive stopped the running room for a second or more. The real pictures and arms replace the stand-ins later, on this same material.
+ */
+function primer() {
+  const dot = (rgb: number[], srgb = false) => { const t = new THREE.DataTexture(new Uint8Array([...rgb, 255]), 1, 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t as THREE.Texture }
+  const fine = { value: dot([128, 128, 255]) }, tile = { value: new THREE.Vector2(1, 1) }
+  const mat = new THREE.MeshStandardMaterial({ name: 'arm_skin', map: dot([190, 140, 115], true), normalMap: dot([128, 128, 255]), roughnessMap: dot([255, 255, 0]), roughness: LOOK.roughness, metalness: 0 })
+  mat.normalScale.set(0.8, 0.8); mat.color.setRGB(...LOOK.tint); flesh(mat, fine, tile)
+  const geo = new THREE.BufferGeometry(), F = (a: number[], k: number) => new THREE.BufferAttribute(new Float32Array(a), k)
+  geo.setAttribute('position', F([0, 0, 0, 0.01, 0, 0, 0, 0, 0.01], 3)); geo.setAttribute('normal', F([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', F([0, 0, 1, 0, 0, 1], 2))
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(12), 4)); geo.setAttribute('skinWeight', F([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4)); geo.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 2, 1]), 1))
+  const root = new THREE.Group(), bone = new THREE.Bone(), mesh = new THREE.SkinnedMesh(geo, mat), skeleton = new THREE.Skeleton([bone])
+  root.add(bone, mesh); mesh.bind(skeleton); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.position.y = HIDDEN
+  return { root, mat, fine, tile, geo, skeleton, frames: 0 }
+}
+
+/** One arm in metres from the packed model. The left one is the mirror image of the same mesh; its poses and movement are its own. */
+function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean, material: THREE.Material) {
+  let found: THREE.SkinnedMesh | undefined
+  gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found = o as THREE.SkinnedMesh })
+  const src = found!
+  gltf.scene.updateMatrixWorld(true)
+  const k = mirrored ? -1 : 1, geo = new THREE.BufferGeometry(), a = src.geometry.attributes, n = a.position.count, v = new THREE.Vector3()
+  // the packed positions are whole numbers; any bone's rest matrix turns them back into metres
+  const real = src.skeleton.bones[0].matrixWorld.clone().multiply(src.skeleton.boneInverses[0]), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(real).toArray(pos, i * 3); v.fromBufferAttribute(a.normal, i).normalize().toArray(nor, i * 3) }
+  reshape(shape, data.shapes[mirrored ? 'left' : 'right'], pos, nor)
+  for (let i = 0; i < n; i++) { pos[i * 3] *= k; nor[i * 3] *= k }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  // plain number types, the same as the primer's: the graphics card builds a pipeline for each combination
+  const plain = (x: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number, T: typeof Float32Array | typeof Uint16Array) => { const o = new T(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = x.getComponent(i, c); return new THREE.BufferAttribute(o, size) }
+  geo.setAttribute('uv', plain(a.uv, 2, Float32Array)); geo.setAttribute('skinIndex', plain(a.skinIndex, 4, Uint16Array)); geo.setAttribute('skinWeight', plain(a.skinWeight, 4, Float32Array))
+  const index = Array.from(src.geometry.index!.array)
+  if (mirrored) for (let i = 0; i < index.length; i += 3) { const t = index[i]; index[i] = index[i + 1]; index[i + 1] = t }
+  const root = new THREE.Group(), bones: Record<string, THREE.Bone> = {}
+  for (const b of data.bones) bones[b.name] = Object.assign(new THREE.Bone(), { name: b.name })
+  for (const b of data.bones) {
+    const up = data.bones.find((x) => x.name === b.parent), at = b.head.map((c, i) => (c - (up ? up.head[i] : 0)) * (i ? 1 : k))
+    bones[b.name].position.set(at[0], at[1], at[2]); (up ? bones[up.name] : root).add(bones[b.name])
+  }
+  root.updateMatrixWorld(true)
+  // The upper arm and elbow throw no shadow: the lamp is behind the visitor, and a hard shadow across one's own forearm only distracts.
+  const at = src.skeleton.bones.findIndex((b) => b.name === 'upper'), low: number[] = [], high: number[] = []
+  const share = (i: number) => { let w = 0; for (let c = 0; c < 4; c++) if (a.skinIndex.getComponent(i, c) === at) w += a.skinWeight.getComponent(i, c); return w }
+  for (let i = 0; i < index.length; i += 3) (at >= 0 && share(index[i]) > 0.35 ? high : low).push(index[i], index[i + 1], index[i + 2])
+  const rest = geo.clone(); geo.setIndex(low); rest.setIndex(high)
+  const skeleton = new THREE.Skeleton(src.skeleton.bones.map((b) => bones[b.name]))
+  for (const [g, shadow] of [[geo, true], [rest, false]] as const) { const m = new THREE.SkinnedMesh(g, material); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; root.add(m); m.bind(skeleton, new THREE.Matrix4()) }
+  return { root, bones, dispose: () => { geo.dispose(); rest.dispose(); skeleton.dispose() } }
+}
+type Arm = ReturnType<typeof build>
+
+/** Two hands on the record change, drawn from what the change says. It works the same if they are late or never come: nothing reads this component. */
+export default function Hands({ change, near }: { change: ChangePlayer; /** Somebody is at the turntable. */ near: boolean }) {
+  const gl = useThree((s) => s.gl), prime = useMemo(primer, [])
+  const [rig, setRig] = useState<{ root: THREE.Group; left: Arm; right: Arm } | null>(null), warm = useRef(0), asked = useRef(false), alive = useRef(false), made = useRef<(() => void)[]>([])
+
+  useEffect(() => {
+    alive.current = true
+    const { mat, fine, geo, skeleton } = prime, off = made.current
+    return () => { alive.current = false; change.setHands(null); off.forEach((f) => f()); geo.dispose(); skeleton.dispose(); for (const t of [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]) t?.dispose(); mat.dispose() }
+  }, [prime, change])
+
+  useEffect(() => {
+    if (!near || asked.current) return
+    asked.current = true
+    const get = async (f: string) => { const r = await fetch(FILES + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r }
+    void Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(FILES + 'arm.glb'), get('pov.json').then((r) => r.json() as Promise<HandData>), new THREE.TextureLoader().loadAsync(FILES + 'skin_detail.webp'), get('shape.bin').then((r) => r.arrayBuffer())]).then(([gltf, data, detail, shape]) => {
+      let src: THREE.MeshStandardMaterial | undefined
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).material as THREE.MeshStandardMaterial })
+      if (!alive.current || !src) { for (const t of [src?.map, src?.normalMap, src?.roughnessMap, detail]) t?.dispose(); return }
+      const { mat, fine, tile } = prime, old = [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]
+      mat.map = src.map; mat.normalMap = src.normalMap; mat.roughnessMap = src.roughnessMap; mat.normalScale.copy(src.normalScale); fine.value = detail; tile.value.set(...data.skinTile)
+      detail.wrapS = detail.wrapT = THREE.RepeatWrapping
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, detail]) if (t) { t.anisotropy = 8; gl.initTexture(t) }
+      old.forEach((t) => t?.dispose())
+      const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat)
+      root.add(left.root, right.root); root.position.y = HIDDEN; made.current.push(left.dispose, right.dispose)
+      gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
+      setRig({ root, left, right }); change.setHands(data)
+    }).catch((e: Error) => console.warn('The record is changed without hands:', e.message))
+  }, [near, prime, gl, change])
+
+  useFrame(() => {
+    if (prime.root.visible && ++prime.frames > 8) prime.root.visible = false
+    if (!rig) return
+    if (warm.current < 4) { warm.current++; return }
+    const f = change.now
+    rig.root.position.y = 0; rig.root.visible = !!(f?.left || f?.right)
+    for (const s of ['left', 'right'] as const) {
+      const pose: HandPose | null = f?.[s] ?? null
+      rig[s].root.visible = !!pose
+      if (pose) for (const [n, b] of Object.entries(pose.bones)) { const bone = rig[s].bones[n]; if (b.p) bone.position.set(b.p.x, b.p.y, b.p.z); bone.quaternion.set(b.q.x, b.q.y, b.q.z, b.q.w) }
+    }
+  })
+  return <><primitive object={prime.root} />{rig && <primitive object={rig.root} />}</>
+}

@@ -1,9 +1,11 @@
 'use client'
-import { useLayoutEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ITEMS, SLEEVE_IDS } from '@/lib/after-hours/content'
 import { RitualPlayer } from '@/lib/after-hours/ritual/player'
+import type { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
+import { POV_SOUNDS } from '@/lib/after-hours/ritual/pov/sounds'
 import type { ZoneViewProps } from '@/lib/after-hours/zones/types'
 import { btn } from '../Controls'
 import { Target } from './Target'
@@ -51,47 +53,53 @@ function bindLabels(zone: ZoneViewProps['zone']) {
 
 // A real button outside the aria-hidden canvas, in the same tab order as
 // the other cabinet controls. Escape still belongs to camera navigation.
-function skipControl(root: HTMLElement, player: RitualPlayer, shortcut: boolean) {
+function skipControl(root: HTMLElement, players: { idle: () => boolean; skip: () => void; subscribe: (fn: () => void) => () => void }[], shortcut: boolean) {
+  const all = () => players.forEach((p) => p.skip())
   const skip = document.createElement('button')
   skip.type = 'button'
   skip.className = btn + ' absolute left-4 top-20 bg-black/70 font-mono sm:left-6'
   skip.textContent = 'Skip change'
   if (shortcut) skip.setAttribute('aria-keyshortcuts', 'S')
-  skip.onclick = player.skip
+  skip.onclick = all
   const key = (e: KeyboardEvent) => {
-    if (shortcut && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') player.skip()
+    if (shortcut && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') all()
   }
   const update = () => {
-    const hidden = player.get().status === 'idle'
+    const hidden = players.every((p) => p.idle())
     if (hidden !== skip.hidden) skip.hidden = hidden
   }
   update()
-  const off = player.subscribe(update)
+  const offs = players.map((p) => p.subscribe(update))
   root.appendChild(skip)
   window.addEventListener('keydown', key)
-  return () => { off(); skip.remove(); window.removeEventListener('keydown', key) }
+  return () => { offs.forEach((off) => off()); skip.remove(); window.removeEventListener('keydown', key) }
 }
 
-export default function RecordRitual({ zone, state, playback, sound, view, free, reduced, onSelect }: ZoneViewProps) {
+/** Loading change.mjs takes a moment on a slow line. Nobody waits longer than this for it: then the record changes as it does elsewhere. */
+const PATIENCE = 4000 // ms
+
+export default function RecordRitual({ zone, state, playback, sound, view, free, reduced, onSelect, change }: ZoneViewProps & { change: ChangePlayer | null }) {
   const canvas = useThree((s) => s.gl.domElement)
-  const { player, platter, spindle, targets } = useMemo(() => {
+  const { player, platter, spindle, arm, targets } = useMemo(() => {
     const platter = zone.node('tt_platter')
     const player = new RitualPlayer(playback.get().id, platter.rotation.y)
     const targets = Object.keys(player.get().frame.nodes).map((name) => ({ name, node: zone.node(name) }))
-    return { player, platter, spindle: zone.node('tt_record'), targets }
+    return { player, platter, spindle: zone.node('tt_record'), arm: zone.node('tt_tonearm'), targets }
   }, [zone, playback])
+  const draw = useRef(() => {}), last = useRef(state)
+  const [moves, setMoves] = useState<'none' | 'ready' | 'failed'>('none')
 
   useLayoutEffect(() => {
     const query = new URLSearchParams(window.location.search)
-    const debug = window as Window & { __afterHoursTimeline?: RitualPlayer }
-    if (query.has('stats')) debug.__afterHoursTimeline = player
+    const debug = window as Window & { __afterHoursTimeline?: RitualPlayer; __afterHoursChange?: ChangePlayer; __afterHoursNodes?: (names: string[]) => Record<string, unknown> }
+    if (query.has('stats')) { debug.__afterHoursTimeline = player; if (change) debug.__afterHoursChange = change; debug.__afterHoursNodes = (names) => Object.fromEntries(names.map((n) => { const o = zone.node(n); return [n, { at: o.position.toArray(), yaw: o.rotation.y, visible: o.visible }] })) }
     const root = canvas.closest<HTMLElement>('[data-ready]')
-    const remove = root && !query.has('bare') ? skipControl(root, player, !free) : null // walking about, S is a step back
+    const remove = root && !query.has('bare') ? skipControl(root, [{ idle: () => player.get().status === 'idle', skip: player.skip, subscribe: player.subscribe }, ...(change ? [{ idle: () => !change.active, skip: change.skip, subscribe: change.subscribe }] : [])], !free) : null // walking about, S is a step back
     const unbind = bindLabels(zone)
     SLEEVE_IDS.forEach((id) => { zone.node('cover_' + id).castShadow = false })
     let previous: ReturnType<typeof player.get>['frame']['nodes'] = {}
     const write = () => {
-      const { nodes } = player.get().frame
+      const { nodes: rest, motion } = player.get().frame, led = change?.nodes(motion.yaw), nodes = led ? { ...rest, ...led } : rest
       for (const { node, name } of targets) {
         const pose = nodes[name]
         if (previous[name] === pose) continue
@@ -102,29 +110,64 @@ export default function RecordRitual({ zone, state, playback, sound, view, free,
       previous = nodes
     }
     write()
-    const off = player.subscribe(write)
-    player.onCue = ({ id, gain }) => sound.effects.play(id, { gain })
+    draw.current = write
+    const off = player.subscribe(write), offChange = change?.subscribe(write)
+    const cue = ({ id, gain }: { id: string; gain: number }) => sound.effects.play(id, { gain })
+    player.onCue = cue; if (change) change.onCue = cue
     return () => {
       player.onCue = null
       player.skip()
-      off()
+      if (change) { change.onCue = null; change.skip(); change.giveUp() }
+      off(); offChange?.()
       remove?.()
       unbind()
       if (debug.__afterHoursTimeline === player) delete debug.__afterHoursTimeline
+      if (debug.__afterHoursChange === change) delete debug.__afterHoursChange
+      delete debug.__afterHoursNodes
     }
-  }, [canvas, player, zone, targets, sound, free])
+  }, [canvas, player, zone, targets, sound, free, change])
+
+  // At the turntable a record is changed in first person. Everywhere else, and outside ?move=free, the ritual below does it as it always has.
+  const own = !!change && view === 'deck', close = !!change && (view === 'deck' || view === 'cabinet')
+  useEffect(() => {
+    if (!change || !close || change.ready) return
+    let on = true
+    const late = setTimeout(() => { if (on && !change.ready) setMoves('failed') }, PATIENCE)
+    import('@/art/after-hours/hands/pov/change.mjs').then((m) => { if (on) { change.setBuilders(m); setMoves('ready') } }, () => { if (on) setMoves('failed') })
+    return () => { on = false; clearTimeout(late) }
+  }, [change, close])
+  useEffect(() => { if (own) sound.effects.prepare(POV_SOUNDS) }, [own, sound])
+  // The music waits for the needle. Set before anybody can press Play here, and taken away with the visitor.
+  useLayoutEffect(() => {
+    if (!change || !own) return
+    const wait = () => change.needle({ x: arm.rotation.x, y: arm.rotation.y }, reduced)
+    playback.beforeSound = wait
+    return () => { if (playback.beforeSound === wait) playback.beforeSound = null; change.skip(); change.giveUp() }
+  }, [change, own, reduced, arm, playback])
 
   useLayoutEffect(() => {
     player.setReduced(reduced)
+    const before = last.current
+    last.current = state
+    if (change && (before.id !== state.id || (before.status === 'loading' && state.status === 'paused'))) change.forget()
+    if (change && own && !reduced && moves !== 'failed' && state.id !== player.get().goal) {
+      if (!change.ready) { change.blocked = true; return }
+      player.skip()
+      const { goal, frame } = player.get()
+      player.interrupt(state.id); player.skip() // the ritual already stands at the end; the change is shown over it
+      return change.start(state.id, { from: goal, yaw: frame.motion.yaw, arm: { x: arm.rotation.x, y: arm.rotation.y } })
+    }
+    if (change?.blocked) change.giveUp()
     player.interrupt(state.id)
     if (state.status === 'loading' || state.status === 'playing' || state.status === 'paused') player.skip()
-  }, [player, reduced, state.id, state.status])
+  }, [player, reduced, state, change, own, moves, arm])
 
   // Turntable updates first. Counter-rotate the common pivot on every
   // frame, even during coast-down and when holding a seek for a capture.
   useFrame((_, dt) => {
     spindle.quaternion.copy(platter.quaternion).invert()
     player.advance(dt, platter.rotation.y)
+    if (change?.kind === 'change') draw.current()
   }, -1)
 
   return view !== 'cabinet' && view !== 'deck' ? null : <>{SLEEVE_IDS.map((id, i) => <Target key={id} name={`sleeve_${id}`} position={[-0.5 + (i - 2) * 0.345, 1.37, -1.93]} size={[0.33, 0.36, 0.08]} onPick={() => onSelect(id)} />)}</>
