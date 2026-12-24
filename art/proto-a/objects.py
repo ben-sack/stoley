@@ -93,7 +93,7 @@ with stream('proto-a-' + what):
     elif what == 'tv': tvm.television(); bpy.data.objects['tv'].location = (0, -tvm.D / 2, tvm.FOOT); moving = ('tv_knob_power', 'tv_knob_channel', 'tv_knob_volume')
 bpy.context.view_layer.update()
 gpu('proto-a ' + what)
-keep = ('tv_screen',)
+keep = ('tv_screen', 'crate_logo')
 groups = {}
 for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in keep]: groups.setdefault(under(o, moving) or 'body', []).append(o)
 body = None

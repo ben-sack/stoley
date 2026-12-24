@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Player from './Player'
 import { releases } from './content'
 import type { MusicStage } from './three/music'
-import { useStage } from './useStage'
+import { backTo, useStage } from './useStage'
 
 export default function Music() {
   const [at, setAt] = useState(0), [deck, setDeck] = useState(-1), [moving, setMoving] = useState(false), [player, setPlayer] = useState(-1), [playing, setPlaying] = useState(false)
@@ -55,7 +55,7 @@ export default function Music() {
       <ol className="list" aria-label="All 15 releases, newest first">
         {releases.map((x, i) => (
           <li key={x.id} data-on={i === at || undefined} data-deck={i === deck || undefined}>
-            <button type="button" onClick={() => choose(i)} onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !moving) browse(i) }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) browse(i) }} aria-label={`Put ${x.title} on the turntable`}><b>{x.title}</b>{x.by && <i> {x.by}</i>}</button>
+            <button type="button" onClick={() => { choose(i); backTo(section.current) }} onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !moving) browse(i) }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) browse(i) }} aria-label={`Put ${x.title} on the turntable`}><b>{x.title}</b>{x.by && <i> {x.by}</i>}</button>
             <span>{x.year}</span><a href={x.href} target="_blank" rel="noreferrer" aria-label={`${x.title} on ${x.site}`}>{x.site}</a>
           </li>
         ))}

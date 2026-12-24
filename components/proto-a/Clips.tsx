@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clips } from './content'
 import type { TvStage } from './three/tv'
-import { useStage } from './useStage'
+import { backTo, useStage } from './useStage'
 
 export default function Clips() {
   const [at, setAt] = useState(0), [on, setOn] = useState(false), video = useRef<HTMLVideoElement>(null), hand = useRef<boolean | null>(null), seen = useRef(false), current = useRef(0)
@@ -28,7 +28,7 @@ export default function Clips() {
         <video ref={video} src={`/proto-a/clips/${clips[0].id}.mp4`} poster={`/proto-a/clips/${clips[0].id}.webp`} width={c.w} height={c.h} muted loop playsInline preload="none" aria-label={`${c.title}, ${c.place}. Without sound.`} onPlay={() => setOn(true)} onPause={() => setOn(false)} />
       </div>
       <div className="channels">
-        <ol>{clips.map((x, i) => <li key={x.id}><button type="button" aria-pressed={i === at} onClick={() => tune(i)}><b>{x.title}</b> <span>{x.place}</span></button></li>)}</ol>
+        <ol>{clips.map((x, i) => <li key={x.id}><button type="button" aria-pressed={i === at} onClick={() => { tune(i); backTo(box.current) }}><b>{x.title}</b> <span>{x.place}</span></button></li>)}</ol>
         <p><button type="button" className="act line" onClick={toggle}>{on ? 'Pause' : 'Play'}</button> <span>Picture only, no sound.</span></p>
       </div>
     </section>

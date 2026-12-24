@@ -70,7 +70,7 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
 .pa .stage-still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .3s .2s }
 .pa .is-ready .stage-still img { opacity: 0 }
 .pa .now { grid-area: now; min-height: 250px }
-.pa .now-title { font: 400 clamp(30px, 3.1vw, 46px)/1 var(--display), sans-serif; letter-spacing: -.03em; margin: 0 0 6px; min-height: 1em }
+.pa .now-title { font: 400 clamp(28px, 2.5vw, 38px)/1.05 var(--display), sans-serif; letter-spacing: -.03em; margin: 0 0 6px; min-height: 1em }
 .pa .now-facts { margin: 0 0 16px }
 .pa .now .more { font-weight: 600 }
 .pa .now-player { min-height: 80px; margin-top: 14px }
@@ -136,13 +136,13 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
 .pa .tv canvas { cursor: pointer; --fade: linear-gradient(90deg, #000 88%, transparent), linear-gradient(#000 88%, transparent); -webkit-mask: var(--fade); -webkit-mask-composite: source-in; mask: var(--fade); mask-composite: intersect }
 .pa .tv video { position: absolute; left: 50%; top: 52%; translate: -50% -50%; max-height: 84%; width: auto; max-width: 84%; transition: opacity .3s }
 .pa .tv.is-ready video { opacity: 0; pointer-events: none }
-.pa .channels { grid-area: ch; align-self: center }
-.pa .channels button:not(.act) { display: block; width: 100%; padding: 9px 12px 10px; border-top: 1px solid rgb(255 241 220 / .3) }
-.pa .channels b { display: block; font: 400 clamp(26px, 2.35vw, 36px)/1 var(--condensed), sans-serif }
-.pa .channels span { font-size: 16px; opacity: .86 }
+.pa .channels { grid-area: ch; align-self: start; margin-top: -44px }
+.pa .channels button:not(.act) { display: block; width: 100%; padding: 5px 12px 7px; border-top: 1px solid rgb(255 241 220 / .3) }
+.pa .channels b { display: block; font: 400 clamp(26px, 2.1vw, 34px)/1 var(--condensed), sans-serif }
+.pa .channels span { font-size: 16px; line-height: 1.3; opacity: .86 }
 .pa .channels button[aria-pressed='true'] { background: var(--cream); color: var(--ink) }
 .pa .channels button:not(.act):hover:not([aria-pressed='true']) { color: var(--amber) }
-.pa .channels p { margin: 20px 0 0; display: flex; align-items: center; gap: 16px }
+.pa .channels p { margin: 14px 0 0; display: flex; align-items: center; gap: 16px }
 
 /* ------------------------------------------------------------ ClubView */
 .pa .club { background: var(--red); color: var(--cream); padding: 0 var(--pad) clamp(64px, 8vw, 116px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 30px 24px }
@@ -251,7 +251,7 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
 
   .pa .clips { display: block; padding: 48px 20px 52px } 
   .pa .tv { height: 116vw; max-height: 620px; min-height: 0; margin: -4px -20px 8px }
-  .pa .channels b { font-size: 28px }
+  .pa .channels { margin-top: 0 } .pa .channels b { font-size: 28px } .pa .channels button:not(.act) { padding: 9px 12px 10px }
 
   .pa .club { display: flex; flex-direction: column; gap: 0; padding: 0 20px 60px } .pa .club-film { order: -1; margin: 0 -20px } .pa .club h2 { font-size: 15.8vw; margin: -.5em 0 22px } .pa .club-film .tap { top: 14px; bottom: auto }
   .pa .club-lead { margin-bottom: 20px } .pa .club-text { columns: 1; margin-bottom: 22px }

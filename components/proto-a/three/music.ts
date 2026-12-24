@@ -42,7 +42,7 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
   const st = new Stage(canvas), { scene, camera } = st, still = reduced()
   const key = daylight(st, page); scene.add(key)
   st.renderer.shadowMap.enabled = true; st.renderer.shadowMap.type = THREE.PCFShadowMap
-  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.002
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 12; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.002
   Object.assign(key.shadow.camera, { left: -0.95, right: 0.95, top: 0.95, bottom: -0.95, near: 0.5, far: 6 })
 
   const tl = new THREE.TextureLoader(), aniso = Math.min(8, st.renderer.capabilities.getMaxAnisotropy())
@@ -89,15 +89,16 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
   const onPlatter = (h: number, out: Pose) => { out.p.copy(SPINDLE).setY(SPINDLE.y + h).applyQuaternion(D.quaternion).add(D.position); out.q.copy(D.quaternion).multiply(q.setFromEuler(E3.set(0, angle, 0))); return out }
 
   // With a record already on the deck, that one goes home first and the new sleeve follows, so that they never cross
-  const LENGTH = 2.55, AFTER = 0.6
+  const LENGTH = 2.55, AFTER = 0.95
   function step(time: number, from: number, to: number) {
     const t = from >= 0 ? time - AFTER : time
     const it = items[to]
     inCrate(to, a)
-    const out = ease(t, 0, 0.6), back = ease(t, 1.12, 1.95)
-    mixPose(a, hand, out * (1 - back), b, 0.05 * (1 - back)); put(it.sleeve, b)
+    // straight up out of the crate, forward, and the same way back, so that it never cuts through the covers in front
+    const out = ease(t, 0.2, 0.68), back = ease(t, 1.12, 1.62); a.p.y += 0.185 * ease(t, 0, 0.34) * (1 - ease(t, 1.55, 2))
+    mixPose(a, hand, out * (1 - back), b); put(it.sleeve, b)
     // the record: out to the right, over to the deck, down
-    const slide = ease(t, 0.55, 1.05), x = pose(), y = pose()
+    const slide = ease(t, 0.62, 1.08), x = pose(), y = pose()
     mixPose(a, hand, out, x); inSleeve(x, slide * 0.325, 0, x); it.record.visible = slide > 0.01
     const fly = ease(t, 1.05, 1.9), down = ease(t, 1.86, 2.3)
     onPlatter(lerp(0.13, 0, down), y); mixPose(x, y, fly, x, 0.05); put(it.record, x)

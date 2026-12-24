@@ -71,7 +71,7 @@ export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElemen
     return moving
   }
   st.fit = (w, h) => {
-    camera.fov = 22; const t = Math.tan((11 * Math.PI) / 180), dist = Math.max(0.43 / (t * (w / h)), 0.44 / t), el = 0.17, yaw = -0.24
+    camera.fov = 22; const t = Math.tan((11 * Math.PI) / 180), dist = Math.max(0.46 / (t * (w / h)), 0.44 / t), el = 0.17, yaw = -0.24
     camera.position.set(Math.sin(yaw) * Math.cos(el) * dist, 0.3 + Math.sin(el) * dist, Math.cos(yaw) * Math.cos(el) * dist); camera.lookAt(0.01, 0.31, 0)
   }
   const move = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; const r = canvas.getBoundingClientRect(); aim = clamp(((e.clientX - r.left) / r.width - 0.5) * 0.36, -0.2, 0.2); st.wake() }, leave = () => { aim = 0; st.wake() }

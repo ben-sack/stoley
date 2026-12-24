@@ -51,7 +51,7 @@ export default function Page() {
 
         <section className="club" id="clubview" aria-labelledby="club-h">
           <h2 id="club-h">ClubView</h2>
-          <div className="club-film"><Loop src="/proto-a/clips/clubview-wurstkuche-1.mp4" poster="/proto-a/clips/clubview-wurstkuche-1.webp" w={960} h={540} label="Stoley and friends behind the decks at Würstküche, under a red ceiling." /></div>
+          <div className="club-film"><Loop src="/proto-a/clips/clubview-wurstkuche-1.mp4" poster="/proto-a/clips/clubview-wurstkuche-1.webp" w={960} h={540} label="A crowd around the decks at Würstküche, under a red ceiling." /></div>
           <p className="club-lead">Stoley’s own label and party series, from the heart of West Los Angeles.</p>
           <div className="club-text">
             <p><b>The label</b> puts out new house and techno every month, by artists from around the world.</p>
