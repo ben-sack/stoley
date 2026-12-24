@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { V3 } from '../scene-manifest'
 import { FEEL } from './config'
-import { dist, fromPlan, hit, WalkMap, type P2 } from './map'
-import { beside, GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose, type Thing } from './things'
+import { dist, hit, WalkMap, type P2 } from './map'
+import { beside, BOOKS, GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose } from './things'
 import { Walker, wheelPx } from './walker'
 
 const WIDE = 1.6, PHONE = 390 / 844, R = FEEL.body.radius, frame = 1 / 60
@@ -65,7 +65,7 @@ test('everything can be reached, is stood in front of, and is what somebody then
   }
 })
 test('a poster fills the space beside its panel squarely', () => {
-  for (const [W, H] of [[1440, 900], [1280, 720], [1920, 1080], [2560, 1080], [820, 1180], [390, 844], [360, 640], [844, 390]]) for (const t of THINGS) if (t.stand.kind === 'face') {
+  for (const [W, H] of [[1440, 900], [1280, 720], [1920, 1080], [2560, 1080], [820, 1180], [390, 844], [360, 640], [844, 390]]) for (const t of THINGS) if (t.opens.kind === 'poster' && t.stand.kind === 'face') {
     const aspect = W / H, f = beside(W, H), s = standAt(t, map, aspect, f), { centre: c, size: [w, h] } = t.stand, d = Math.hypot(c[0] - s.x, c[1] - s.eye, c[2] - s.z), tall = 2 * d * Math.tan((s.fov * Math.PI) / 360)
     assert.ok(Math.abs(s.pitch) < 0.01 && Math.abs(Math.sin(2 * s.yaw)) < 0.02, `${t.id} is not square: yaw ${s.yaw} pitch ${s.pitch}`)
     // its edges on the screen, 0 to 1
@@ -97,10 +97,26 @@ test('the hooks hear of posters and of the turntable, once each way', () => {
   w.use(thing('poster-london')); w.skip(); w.leave(); w.skip(); w.use(thing('turntable')); w.skip(); w.leave()
   assert.deepEqual(heard, ['open poster', 'poster london', 'open null', 'poster null', 'open view', 'turntable true', 'open null', 'turntable false'])
 })
-test('a book on the low table needs data only', () => {
-  const book: Thing = { id: 'book', label: 'A book', own: ['low_table'], boxes: [{ poly: fromPlan([[-0.35, -0.2], [-0.1, -0.2], [-0.1, 0.05], [-0.35, 0.05]]), z0: 0.38, z1: 0.43 }], stand: { kind: 'face', centre: [-0.22, 0.43, 0.08], from: [0.2, 0.85, 0.5], size: [0.21, 0.29] }, opens: { kind: 'poster', poster: 'book' } }
-  const w = new Walker(WIDE, {}, [...THINGS, book]); w.place(-0.25, 1.2, 0, -0.7); assert.equal(w.near()?.id, 'book')
-  w.use(book); until(w, () => w.get().mode === 'focus', 20, clear); assert.ok(w.pose(true).pitch < -0.5); w.leave(); until(w, () => w.get().mode === 'free', 20, clear)
+test('the upper book hides the lower one except at exposed edges', () => {
+  for (const [x, z, id] of [[-0.26, 0.075, 'book-green'], [-0.332, 0.222, 'book-brown'], [-0.15, 0.17, 'book-brown']] as const) {
+    const hit = lookAt([x, 1.62, z], [0, -1, 0])
+    assert.equal(hit?.kind === 'thing' && hit.thing.id, id)
+  }
+})
+test('each book opens after leaning in, then scrolling back closes it and returns home', () => {
+  for (const book of BOOKS) {
+    const heard: unknown[] = [], w = new Walker(WIDE, { onOpen: value => heard.push(value) })
+    w.place(-0.25, 1.2, 0, -0.7)
+    const home = w.pose(true)
+    w.use(book)
+    assert.equal(heard.length, 0)
+    until(w, () => w.get().mode === 'focus', 20, clear)
+    assert.ok(w.pose(true).pitch < -0.5 && w.pose(true).eye < home.eye)
+    for (let i = 0; i < 3; i++) w.wheel(100, i ? 0.1 : 1)
+    until(w, () => w.get().mode === 'free', 20, clear)
+    same(w.pose(true), home, book.id)
+    assert.deepEqual(heard, [book.opens, null])
+  }
 })
 
 test('the closed gate hides the television corner and the balls, and opens the way later', () => {

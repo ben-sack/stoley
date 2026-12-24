@@ -1,5 +1,6 @@
 import { viewFor, type V3, type ViewName } from '../scene-manifest'
 import { POSTERS, type PosterId } from '../posters/content'
+import type { Book } from '../books/content'
 import { poseOf } from '../walk'
 import { FEEL } from './config'
 import { fromPlan, hit, WalkMap, type P2, type Prism, type Solid } from './map'
@@ -24,16 +25,11 @@ export function beside(w: number, h: number): Frame {
 }
 
 /** What using a thing opens. `view` hands over to the controls the room already has. Add a kind here for a new sort of panel. */
-export type Opens = { kind: 'view'; view: ViewName } | { kind: 'poster'; poster: string }
+export type Opens = { kind: 'view'; view: ViewName } | { kind: 'poster'; poster: string } | { kind: 'book'; book: Book }
 
 /**
  * Anything that can be walked up to and used. Data only: adding an entry to THINGS (or passing one to the Walker) is all it takes. Approach,
- * label, focus, scrolling out and leaving work the same for all of them. A book on the low table would be:
- *
- *   { id: 'book-green', label: 'The green book', own: ['low_table'],
- *     boxes: [{ poly: fromPlan([[-.35, -.2], [-.1, -.2], [-.1, .05], [-.35, .05]]), z0: .38, z1: .43 }],
- *     stand: { kind: 'face', centre: [-.22, .43, .08], from: [.2, .85, .5], size: [.21, .29] },
- *     opens: { kind: 'poster', poster: 'book-green' } }     // or a new kind
+ * label, focus, scrolling out and leaving work the same for all of them.
  */
 export interface Thing {
   id: string
@@ -73,12 +69,33 @@ const poster = ({ id, wall, along, z, size: [w, h] }: (typeof room.posters)[numb
   }
 }
 
+// The two boards in foreground.py, in plan coordinates. Trace the full footprint so
+// the lower book can be picked from any exposed edge, never through the upper one.
+function board(x: number, y: number, w: number, d: number, angle: number, z0: number, z1: number): Prism {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const poly = fromPlan([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+    [x + (i * w * c - j * d * s) / 2, y + (i * w * s + j * d * c) / 2]))
+  return { poly, z0, z1 }
+}
+
+export const BOOKS: (Thing & { shortcut: string })[] = [
+  { id: 'book-green', shortcut: 'Green book', label: 'Green book · On the road', own: ['low_table'],
+    boxes: [board(-0.266, -0.078, 0.2, 0.272, -0.16, 0.41, 0.431)],
+    stand: { kind: 'face', centre: [-0.266, 0.431, 0.078], from: [0.25, 0.92, 0.67], size: [0.32, 0.73] },
+    opens: { kind: 'book', book: 'green' } },
+  { id: 'book-brown', shortcut: 'Brown book', label: 'Brown book · The records', own: ['low_table'],
+    boxes: [board(-0.26, -0.075, 0.214, 0.29, 0.13, 0.38, 0.41)],
+    stand: { kind: 'face', centre: [-0.26, 0.41, 0.075], from: [0.25, 0.92, 0.67], size: [0.32, 0.73] },
+    opens: { kind: 'book', book: 'brown' } },
+]
+
 export const THINGS: Thing[] = [
   { id: 'turntable', label: 'Turntable', ...part('turntable'), stand: TURNTABLE_POV, opens: { kind: 'view', view: 'deck' } },
   { id: 'records', label: 'Records', ...part('records'), stand: { kind: 'view', view: 'cabinet' }, opens: { kind: 'view', view: 'cabinet' } },
   { id: 'pool', label: 'Pool table', ...part('pool'), stand: { kind: 'view', view: 'pool' }, opens: { kind: 'view', view: 'pool' } },
   { id: 'tv', label: 'Television', ...part('tv'), stand: { kind: 'view', view: 'lounge' }, opens: { kind: 'view', view: 'lounge' } },
   ...room.posters.map(poster),
+  ...BOOKS,
 ]
 /** The buttons and `?view=` speak of views. */
 export const thingOf = (view: ViewName) => THINGS.find((t) => t.opens.kind === 'view' && t.opens.view === view)
@@ -123,7 +140,9 @@ export function lookAt(o: V3, dir: V3, things: Thing[] = THINGS): Seen {
 }
 
 /** Middle of what there is to point at, for the label. */
-export function middle({ boxes: [b] }: Thing): V3 {
+export function middle({ boxes: [b], opens }: Thing): V3 {
+  // The brown book's centre is underneath the green book. Aim at its near corner.
+  if (opens.kind === 'book' && opens.book === 'brown') return [-0.332, b.z1, 0.222]
   const n = b.poly.length
   return [b.poly.reduce((s, p) => s + p[0], 0) / n, (b.z0 + b.z1) / 2, b.poly.reduce((s, p) => s + p[1], 0) / n]
 }
