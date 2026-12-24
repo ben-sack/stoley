@@ -1,0 +1,274 @@
+/* Website prototype A. Everything is under .pa; the few global rules only undo what the current site's stylesheet does to the whole page. */
+body:has(.pa) { background: #c92e1b; font-family: var(--text), sans-serif; overflow-x: clip }
+body:has(.pa) > .grain-overlay { display: none }
+html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
+.pa {
+  /* his light: red, amber and blue gels, the dark between them, and paper */
+  --red: #c92e1b; --amber: #f2a33a; --blue: #1b3799; --ink: #17100c; --paper: #f5eada; --cream: #fff1dc;
+  --pad: clamp(20px, 4.4vw, 72px);
+  color: var(--ink); font: 400 18px/1.5 var(--text), sans-serif; font-variation-settings: 'wdth' 100; overflow-x: clip; position: relative;
+}
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box }
+.pa img, .pa video, .pa canvas { display: block; max-width: 100%; height: auto }
+.pa ul, .pa ol { list-style: none; margin: 0; padding: 0 }
+.pa a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .07em }
+.pa button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left }
+.pa :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 2px }
+.pa h2 { font: 400 clamp(52px, 9.4vw, 150px)/.86 var(--display), sans-serif; letter-spacing: -.035em; margin: 0 }
+.pa h3 { font: 400 clamp(24px, 2.3vw, 34px)/1.05 var(--display), sans-serif; letter-spacing: -.02em; margin: 0 }
+.pa .skip { position: fixed; left: 12px; top: -80px; z-index: 60; background: var(--cream); padding: 12px 18px }
+.pa .skip:focus { top: 12px }
+.pa .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+.pa .acts { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; margin: 0 }
+.pa .act { display: inline-flex; align-items: center; gap: .5em; min-height: 50px; padding: 11px 22px 12px; background: var(--ink); color: var(--cream); font: 600 18px/1.2 var(--text), sans-serif; text-decoration: none; border: 2px solid var(--ink); transition: background .16s, color .16s }
+.pa .act.line { background: transparent; color: inherit; border-color: currentColor }
+.pa .act:hover:not(:disabled) { background: var(--cream); color: var(--ink); border-color: var(--cream) }
+.pa .act:disabled { opacity: .75; cursor: default }
+.pa .act small { font-weight: 400; font-size: 15px; opacity: .8 }
+
+/* ------------------------------------------------------------ the bar: always there, on top on a desk, under the thumb on a phone */
+.pa .bar { position: fixed; z-index: 40; inset: 0 0 auto; height: 52px; background: var(--ink); color: var(--cream); display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 calc(var(--pad) - 14px) }
+.pa .bar a { text-decoration: none; font-weight: 500; font-size: 18px; padding: 10px 14px }
+.pa .bar a:hover { color: var(--amber) }
+.pa .bar :focus-visible { outline-offset: -4px }
+.pa .bar .bar-logo { margin-right: auto; padding: 6px 14px }
+.pa .bar-logo img { width: 78px }
+
+/* ------------------------------------------------------------ opening */
+.pa .open { position: relative; background: var(--red); color: var(--cream); min-height: max(680px, 100svh); padding: 52px var(--pad) 0; display: flex; flex-direction: column; justify-content: center }
+.pa .open-photo { position: absolute; right: 0; top: 52px; bottom: 0; width: 50% }
+.pa .open-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 30% }
+.pa .open h1 { position: relative; margin: 0; font: 400 clamp(30px, 3.35vw, 52px)/1.02 var(--display), sans-serif; letter-spacing: -.028em }
+.pa .open-logo { width: min(58vw, 118vh); margin: 0 0 clamp(6px, 2.4vh, 30px) -1.2vw }
+.pa .open h1 span { display: block; max-width: 13.5em; text-wrap: balance }
+.pa .open-say { position: relative; max-width: 27em; margin-top: 20px; font-size: 20px; line-height: 1.42 }
+.pa .open-say p { margin: 0 0 24px }
+.pa .open .act:not(.line) { background: var(--cream); color: var(--ink); border-color: var(--cream) }
+.pa .open .act:not(.line):hover { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+.pa .open-single { position: absolute; z-index: 5; right: 3.4vw; bottom: -96px; width: clamp(240px, 23vw, 350px); text-decoration: none; transition: transform .5s cubic-bezier(.2, .8, .2, 1) }
+.pa .open-single:hover { transform: translate(6px, -8px) rotate(1.5deg) }
+.pa .open-single span { position: absolute; right: 101%; top: 25%; white-space: nowrap; background: var(--cream); color: var(--ink); padding: 7px 12px 8px; font-weight: 600; font-size: 17px }
+
+/* ------------------------------------------------------------ in short */
+.pa .proof { background: #06101a; color: var(--cream); padding-bottom: clamp(56px, 7vw, 104px) }
+.pa .proof figure { margin: 0; position: relative }
+.pa .proof figure img { width: 100%; max-height: 64vh; object-fit: cover; object-position: 50% 30% }
+.pa .proof figcaption { position: absolute; left: var(--pad); bottom: 18px; font-size: 16px }
+.pa .proof-big { font: 400 clamp(38px, 6.1vw, 98px)/.98 var(--condensed), sans-serif; letter-spacing: -.008em; margin: clamp(32px, 4.5vw, 64px) var(--pad) clamp(28px, 3vw, 44px); text-wrap: balance; color: #a9c4de }
+.pa .proof-big b { font-weight: 400; color: var(--cream) }
+.pa .proof-more { display: grid; grid-template-columns: repeat(2, minmax(0, 30em)); gap: 20px clamp(28px, 4vw, 64px); margin: 0 var(--pad); font-size: 19px }
+.pa .proof-more p { margin: 0 }
+
+/* ------------------------------------------------------------ music */
+.pa .music { position: relative; background: var(--amber); padding: 60px var(--pad) 40px; display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(360px, 1fr); grid-template-areas: 'h now' 'stage now' 'stage list'; grid-template-rows: auto auto 1fr; column-gap: 24px }
+.pa .music h2 { grid-area: h; position: relative; z-index: 1; pointer-events: none }
+.pa .music-stage { grid-area: stage; position: relative; height: min(76vh, 760px); min-height: 520px; margin: -22px 0 0 calc(var(--pad) * -1) }
+.pa .music-stage canvas, .pa .tv canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; opacity: 0; transition: opacity .3s }
+.pa .is-ready > canvas { opacity: 1 }
+.pa .music-stage canvas { -webkit-mask-image: linear-gradient(90deg, #000 95%, transparent); mask-image: linear-gradient(90deg, #000 95%, transparent) }
+.pa .stage-still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .3s .2s }
+.pa .is-ready .stage-still img { opacity: 0 }
+.pa .now { grid-area: now; min-height: 250px }
+.pa .now-title { font: 400 clamp(30px, 3.1vw, 46px)/1 var(--display), sans-serif; letter-spacing: -.03em; margin: 0 0 6px; min-height: 1em }
+.pa .now-facts { margin: 0 0 16px }
+.pa .now .more { font-weight: 600 }
+.pa .now-player { min-height: 80px; margin-top: 14px }
+.pa .now-player p { margin: 0; font-size: 16px; line-height: 1.4; max-width: 26em }
+.pa .player iframe { border: 0; display: block; width: 100% }
+.pa .list { grid-area: list; border-top: 2px solid var(--ink); align-self: start }
+.pa .list li { display: grid; grid-template-columns: 1fr auto 92px; align-items: center; gap: 12px; border-bottom: 1px solid rgb(23 16 12 / .35); font-size: 16px }
+.pa .list button { font: 400 23px/1 var(--condensed), sans-serif; padding: 5px 0 5px 10px; white-space: nowrap; min-width: 0 }
+.pa .list b { font-weight: 400 } .pa .list i { font: 400 16px/1 var(--text), sans-serif }
+.pa .list a { padding: 5px 0 }
+.pa .list li[data-on] { background: var(--ink); color: var(--cream) }
+.pa .list li[data-deck] b::after { content: ''; display: inline-block; width: .5em; height: .5em; border-radius: 50%; border: .13em solid currentColor; margin-left: .45em; vertical-align: .06em }
+.pa .sets { background: var(--amber); padding: 24px var(--pad) clamp(64px, 7vw, 104px) }
+.pa .sets ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; margin-top: 18px }
+.pa .sets a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; text-decoration: none; padding: 13px 0; border-top: 2px solid var(--ink) }
+.pa .sets b { font: 400 clamp(24px, 2.3vw, 34px)/1.05 var(--condensed), sans-serif }
+.pa .sets span { white-space: nowrap }
+.pa .sets a:hover { background: var(--ink); color: var(--cream); box-shadow: -12px 0 var(--ink), 12px 0 var(--ink) }
+
+/* ------------------------------------------------------------ shows */
+.pa .shows { background: var(--blue); color: var(--cream); padding: 84px 0 clamp(64px, 8vw, 120px) }
+.pa .shows-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 48px; padding: 0 var(--pad) }
+.pa .shows-head p { margin: 0 0 8px; max-width: 34em; font-size: 19px }
+.pa .prints { position: relative; isolation: isolate; aspect-ratio: 1440 / 880; margin-top: 22px }
+.pa .prints canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: none; opacity: 0; transition: opacity .25s }
+.pa .print { --r: var(--wr); position: absolute; left: var(--x); top: var(--y); width: var(--w); rotate: var(--r); touch-action: pan-y }
+.pa .print img { width: 100%; height: 100%; object-fit: cover; box-shadow: 0 1px 2px rgb(5 8 40 / .5), 4px 9px 18px rgb(5 8 40 / .42) }
+.pa .edged { border: 9px solid #f4efe4 }
+.pa .prints.is-ready canvas { opacity: 1 }
+.pa .prints.is-ready img { opacity: 0; transition: opacity 0s .25s }
+.pa .prints .print:focus-visible { outline-offset: 8px; z-index: 101 !important }
+.pa .shows-sub { padding: 0 var(--pad); margin-top: 8px }
+.pa .venues { columns: 3; column-gap: clamp(28px, 3.4vw, 56px); padding: 0 var(--pad); margin-top: 20px }
+.pa .venues li { break-inside: avoid; padding-bottom: 15px }
+.pa .venues b, .pa .venues button { display: block; font: 400 clamp(34px, 3.75vw, 58px)/.95 var(--condensed), sans-serif }
+.pa .venues button { text-decoration: underline; text-decoration-thickness: .045em; text-underline-offset: .1em }
+.pa .venues button:hover { color: var(--amber) }
+
+.pa .night { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: #101f5c; color: var(--cream); overflow: hidden auto; overscroll-behavior: contain }
+.pa .night::backdrop { background: #101f5c }
+.pa .night-in { min-height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; gap: 30px clamp(28px, 5vw, 84px); padding: clamp(28px, 4vw, 60px) var(--pad) }
+.pa .night-close { position: fixed; z-index: 3; right: var(--pad); top: 22px; background: var(--cream); color: var(--ink); border-color: var(--cream) }
+.pa .night-close:hover:not(:disabled) { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+.pa .night-front { grid-row: 1 / 3; justify-self: end; align-self: start; width: min(100%, calc(82vh * var(--a))); height: auto; position: sticky; top: clamp(28px, 4vw, 60px); box-shadow: 6px 14px 34px rgb(3 5 30 / .55) }
+.pa .night-text { max-width: 34em; font-size: 20px }
+.pa .night-text p { margin: 0 0 14px }
+.pa .night-text h2 { font-size: clamp(38px, 4.6vw, 72px); line-height: .92; padding-right: 100px }
+.pa .night-text .night-place { font: 400 30px/1.1 var(--condensed), sans-serif; margin: 10px 0 18px; color: var(--amber) }
+.pa .night-text .act { background: var(--amber); border-color: var(--amber); color: var(--ink) }
+.pa .night-text .night-note { font-size: 16px; opacity: .85 }
+.pa .night-media { display: flex; flex-wrap: wrap; gap: 18px; align-content: flex-start }
+.pa .night-media li { flex: calc(var(--a) * 10) 1 calc(var(--a) * 270px); max-width: calc(var(--a) * 400px); font-size: 16px }
+.pa .night-media li:nth-child(odd) { rotate: -.7deg } .pa .night-media li:nth-child(even) { rotate: .8deg }
+.pa .night-media img, .pa .night-media video { width: 100%; border: 7px solid #f4efe4; background: #000; box-shadow: 3px 8px 20px rgb(3 5 30 / .5) }
+.pa .loop { position: relative }
+.pa .loop video { width: 100% }
+.pa .loop .tap { position: absolute; right: 14px; bottom: 14px; background: var(--ink); color: var(--cream); font-weight: 600; font-size: 16px; min-height: 40px; padding: 7px 14px 8px }
+
+/* ------------------------------------------------------------ clips */
+.pa .clips { background: var(--ink); color: var(--cream); padding: 66px var(--pad) 64px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr); grid-template-areas: 'h h' 'tv ch'; gap: 0 40px; overflow: clip }
+.pa .clips h2 { grid-area: h; position: relative; z-index: 1; pointer-events: none }
+.pa .tv { grid-area: tv; position: relative; height: min(77vh, 740px); min-height: 500px; margin: -14px 0 0 calc(var(--pad) * -1) }
+.pa .tv canvas { cursor: pointer; --fade: linear-gradient(90deg, #000 88%, transparent), linear-gradient(#000 88%, transparent); -webkit-mask: var(--fade); -webkit-mask-composite: source-in; mask: var(--fade); mask-composite: intersect }
+.pa .tv video { position: absolute; left: 50%; top: 52%; translate: -50% -50%; max-height: 84%; width: auto; max-width: 84%; transition: opacity .3s }
+.pa .tv.is-ready video { opacity: 0; pointer-events: none }
+.pa .channels { grid-area: ch; align-self: center }
+.pa .channels button:not(.act) { display: block; width: 100%; padding: 9px 12px 10px; border-top: 1px solid rgb(255 241 220 / .3) }
+.pa .channels b { display: block; font: 400 clamp(26px, 2.35vw, 36px)/1 var(--condensed), sans-serif }
+.pa .channels span { font-size: 16px; opacity: .86 }
+.pa .channels button[aria-pressed='true'] { background: var(--cream); color: var(--ink) }
+.pa .channels button:not(.act):hover:not([aria-pressed='true']) { color: var(--amber) }
+.pa .channels p { margin: 20px 0 0; display: flex; align-items: center; gap: 16px }
+
+/* ------------------------------------------------------------ ClubView */
+.pa .club { background: var(--red); color: var(--cream); padding: 0 var(--pad) clamp(64px, 8vw, 116px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 30px 24px }
+.pa .club-film { grid-column: 4 / 13; margin-right: calc(var(--pad) * -1); grid-row: 1 }
+.pa .club h2 { grid-column: 1 / 13; margin-top: calc(-30px - .5em); position: relative; z-index: 2; font-size: clamp(56px, 13.4vw, 214px); pointer-events: none }
+.pa .club-lead { grid-column: 1 / 6; margin: 0; font: 400 clamp(26px, 2.5vw, 38px)/1.08 var(--display), sans-serif; letter-spacing: -.025em }
+.pa .club-text { grid-column: 6 / 13; columns: 2; column-gap: 32px }
+.pa .club-text p { margin: 0 0 16px; break-inside: avoid }
+.pa .club .acts { grid-column: 6 / 13 }
+
+/* ------------------------------------------------------------ press kit */
+.pa .press { background: var(--paper); padding: 84px var(--pad) clamp(64px, 8vw, 110px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr auto; gap: 34px 24px }
+.pa .press h2 { grid-column: 1 / 8; grid-row: 1; color: var(--red) }
+.pa .press-book { grid-column: 7 / 13; grid-row: 1 / 3; margin: -130px calc(var(--pad) * -.5) 0 0; z-index: 2; text-decoration: none; align-self: start }
+.pa .press-book img { transition: transform .5s cubic-bezier(.2, .8, .2, 1) }
+.pa .press-book:hover img { transform: translate(-4px, -9px) rotate(-1deg) }
+.pa .press-book .act { margin: -6px 0 0 8% } .pa .press-book:hover .act { background: var(--red); border-color: var(--red); color: var(--cream) }
+.pa .press-bio { grid-column: 1 / 7; grid-row: 2 }
+.pa .press-bio p { margin: 0 0 16px; max-width: 36em }
+.pa .press-bio .press-lead { font: 400 clamp(23px, 2vw, 30px)/1.16 var(--display), sans-serif; letter-spacing: -.02em; margin-bottom: 22px }
+.pa .press-bio summary { cursor: pointer; font-weight: 600; text-decoration: underline; padding: 8px 0; margin-bottom: 8px }
+.pa .press-photos { grid-column: 1 / 13 }
+.pa .press-photos > p { margin: 8px 0 18px }
+.pa .press-photos ul { display: flex; flex-wrap: wrap; gap: 20px 16px }
+.pa .press-photos li { flex: var(--a) 1 calc(var(--a) * 214px); max-width: calc(var(--a) * 380px) }
+.pa .press-photos a { text-decoration: none; display: block; font-size: 16px; line-height: 1.35 }
+.pa .press-photos img { width: 100%; margin-bottom: 8px }
+.pa .press-photos a:hover span { text-decoration: underline } .pa .press-photos small { font-size: 15px; white-space: nowrap }
+
+/* ------------------------------------------------------------ booking, by lamp light */
+.pa .book { position: relative; background: #250400; color: var(--cream); min-height: max(760px, 62.5vw); padding: 78px var(--pad) 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px 40px; overflow: clip }
+.pa .book-lamp { position: absolute; inset: 0 }
+.pa .book-lamp img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 50% }
+.pa .book-lamp.on { transition: opacity .28s }
+.pa .book[data-lit='false'] .book-lamp.on { opacity: 0 }
+.pa .book-switch { position: absolute; z-index: 1; left: 64%; top: 42%; width: 17%; height: 42% }
+.pa .book-say { position: relative; grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px } .pa .book-say h2, .pa .book-say h2 + p { flex: 1 0 100% }
+.pa .book-say h2 { margin-bottom: 18px }
+.pa .book-say p { margin: 0 0 8px; font-size: 20px }
+.pa .book-mail { font: 400 clamp(25px, 3.6vw, 56px)/1.1 var(--condensed), sans-serif; overflow-wrap: anywhere }
+.pa .book-say .book-mail { font-size: clamp(28px, 3.9vw, 60px); margin-bottom: 8px }
+.pa .slip { position: relative; z-index: 2; background: var(--paper); color: var(--ink); padding: 26px 28px 22px; max-width: 520px; display: grid; grid-template-columns: 1fr 1fr; gap: 11px 18px; align-self: start; box-shadow: 0 2px 4px rgb(20 0 0 / .5), 10px 18px 40px rgb(20 0 0 / .5); rotate: -.8deg; transition: filter .28s }
+.pa .book[data-lit='false'] .slip { filter: brightness(.62) }
+.pa .slip > * { grid-column: 1 / 3 } .pa .slip .half { grid-column: auto }
+.pa .slip label { font-weight: 600; font-size: 16px; display: block }
+.pa .slip input, .pa .slip textarea { display: block; width: 100%; font: 400 18px/1.35 var(--text), sans-serif; color: var(--ink); background: transparent; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; padding: 5px 0 6px; resize: vertical }
+.pa .slip ::placeholder { color: #6d5f52; opacity: 1 }
+.pa .slip input:focus-visible, .pa .slip textarea:focus-visible { outline: 3px solid var(--red); outline-offset: 2px }
+.pa .slip .act { justify-self: start; background: var(--red); border-color: var(--red) } .pa .slip .act:hover { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+.pa .slip p { margin: 0; font-size: 16px; line-height: 1.4 }
+
+/* ------------------------------------------------------------ the door */
+.pa .door { background: #6b2717; color: var(--cream) }
+.pa .door > a { display: block; position: relative; text-decoration: none; overflow: clip }
+.pa .door > a > img, .pa .door canvas { width: 100%; height: min(62.5vw, 100vh); min-height: 560px; object-fit: cover; object-position: 60% 50% }
+.pa .door canvas { position: absolute; inset: 0; opacity: 0 }
+.pa .door-say { position: absolute; left: var(--pad); top: 50%; translate: 0 -50%; max-width: 40vw; display: grid; gap: 18px; justify-items: start; font-size: 20px }
+.pa .door-say strong { font: 400 clamp(46px, 6.4vw, 104px)/.88 var(--display), sans-serif; letter-spacing: -.035em }
+.pa .door-say > span:not(.act) { max-width: 21em } .pa .door-say small { font-size: 16px }
+.pa .door-say .act { background: var(--cream); color: var(--ink); border-color: var(--cream) } .pa .door a:hover .act { background: var(--ink); color: var(--cream); border-color: var(--ink) }
+.pa .door :focus-visible { outline-offset: -8px }
+
+.pa .foot { background: var(--ink); color: var(--cream); padding: 44px var(--pad) 40px }
+.pa .foot ul { display: flex; flex-wrap: wrap; gap: 4px 34px }
+.pa .foot li a { font: 400 clamp(32px, 4vw, 60px)/1.15 var(--condensed), sans-serif; text-decoration: none } .pa .foot li a:hover { color: var(--amber) }
+.pa .foot p { margin: 22px 0 0 } .pa .foot p a, .pa .club-text a { display: inline-block; padding: 4px 0 }
+
+/* ------------------------------------------------------------ phone and small tablet: its own order, not a squeezed desk */
+@media (max-width: 899px) {
+  html:has(.pa) { scroll-padding-top: 0; scroll-padding-bottom: 60px }
+  .pa { font-size: 17px; padding-bottom: calc(56px + env(safe-area-inset-bottom)) }
+  .pa .bar { inset: auto 0 0; height: calc(56px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom); justify-content: space-between; gap: 0 }
+  .pa .bar .bar-logo { display: none }
+  .pa .bar a { flex: 1 1 auto; text-align: center; font-size: 17px; padding: 15px 4px }
+
+  .pa .open { min-height: calc(100svh - 56px); padding: 0 20px 26px; justify-content: flex-start }
+  .pa .open-photo { position: relative; inset: auto; width: auto; margin: 0 -20px; height: 43svh; min-height: 300px }
+  .pa .open-photo img { object-position: 78% 34% }
+  .pa .open-logo { width: 88vw; margin: -27vw 0 10px -4px }
+  .pa .open h1 { font-size: clamp(26px, 7.7vw, 36px) }
+  .pa .open-say { font-size: 17px; margin-top: 12px } .pa .open-say p { margin-bottom: 16px }
+  .pa .open .act { padding: 10px 17px 11px }
+  .pa .open-single { right: -14px; bottom: -58px; width: 196px } .pa .open-single span { display: block; right: 97%; top: 14%; font-size: 16px }
+
+  .pa .proof figure img { max-height: none; aspect-ratio: 900 / 1125 }
+  .pa .proof figcaption { left: 20px }
+  .pa .proof-more { grid-template-columns: 1fr; font-size: 17px }
+
+  .pa .music { display: block; padding: 44px 20px 28px }
+  .pa .music-stage { height: 124vw; max-height: 620px; min-height: 0; margin: -18px -20px 0 }
+  .pa .now { min-height: 0; margin-top: 2px } .pa .now-player { min-height: 0; margin-bottom: 22px }
+  .pa .now-title { font-size: 34px }
+  .pa .list li { grid-template-columns: 1fr auto 88px } .pa .list button { font-size: 25px; padding: 11px 0 11px 8px } .pa .list a { padding: 11px 0 } .pa .list i { display: block; margin-top: 3px }
+  .pa .sets { padding: 20px 20px 64px } .pa .sets ul { grid-template-columns: 1fr } .pa .sets a { display: block } .pa .sets b { display: block; font-size: 27px }
+
+  .pa .shows { padding-top: 48px } .pa .shows-head p { font-size: 17px }
+  .pa .prints { aspect-ratio: 390 / 1040 }
+  .pa .print { --r: var(--mr); left: var(--mx); top: var(--my); width: var(--mw) } .pa .print .edged { border-width: 6px }
+  .pa .venues { columns: 1 } .pa .venues li { padding-bottom: 13px } .pa .venues b, .pa .venues button { font-size: 40px }
+
+  .pa .night-in { display: block; padding: 20px 20px 90px }
+  .pa .night-close { right: 16px; top: auto; bottom: 16px; box-shadow: 0 4px 18px rgb(3 5 30 / .5) }
+  .pa .night-front { position: static; margin: 0 auto 24px; width: min(82%, calc(54vh * var(--a))) }
+  .pa .night-text h2 { padding: 0; font-size: 38px } .pa .night-text { font-size: 18px; margin-bottom: 26px }
+  .pa .night-media li { flex-basis: calc(var(--a) * 200px); max-width: 100% }
+
+  .pa .clips { display: block; padding: 48px 20px 52px } 
+  .pa .tv { height: 116vw; max-height: 620px; min-height: 0; margin: -4px -20px 8px }
+  .pa .channels b { font-size: 28px }
+
+  .pa .club { display: flex; flex-direction: column; gap: 0; padding: 0 20px 60px } .pa .club-film { order: -1; margin: 0 -20px } .pa .club h2 { font-size: 15.8vw; margin: -.5em 0 22px } .pa .club-film .tap { top: 14px; bottom: auto }
+  .pa .club-lead { margin-bottom: 20px } .pa .club-text { columns: 1; margin-bottom: 22px }
+
+  .pa .press { display: flex; flex-direction: column; padding: 48px 20px 60px; gap: 22px } .pa .press h2 { font-size: 13.6vw }
+  .pa .press-book { margin: -6px -10px 8px } .pa .press-book .act { margin: 4px 0 0 10px }
+  .pa .press-bio .press-lead { font-size: 20px; line-height: 1.2 }
+  .pa .press-photos ul { gap: 18px 12px } .pa .press-photos li { flex-basis: calc(var(--a) * 150px) }
+
+  .pa .book { display: block; padding: 48px 20px 60px; min-height: 0 } .pa .book h2 { font-size: 15vw }
+  .pa .book-lamp { inset: 17vw 0 auto; height: 162.5vw; -webkit-mask-image: linear-gradient(transparent, #000 26vw); mask-image: linear-gradient(transparent, #000 26vw) } .pa .book-lamp img { object-position: 50% 50% }
+  .pa .book-say { position: relative; min-height: 150vw; flex-flow: column; align-items: flex-start } .pa .book-say h2, .pa .book-say h2 + p { flex: none } .pa .book-say h2 + p { margin-top: auto }
+  .pa .book-switch { left: 33%; top: 65vw; width: 34%; height: 60vw } .pa .book-say .book-mail { font-size: 8.3vw }
+  .pa .slip { padding: 22px 20px 20px }
+
+  .pa .door > a { display: flex; flex-direction: column } .pa .door > a > img, .pa .door canvas { height: 118vw; min-height: 0; object-position: 61% 50% } .pa .door canvas { inset: 0 0 auto }
+  .pa .door-say { position: static; translate: none; max-width: none; padding: 22px 20px 44px; background: linear-gradient(#83301d, #6b2717) }
+  .pa .foot { padding: 34px 20px 30px }
+}
+@media (prefers-reduced-motion: reduce) { html:has(.pa) { scroll-behavior: auto } .pa *, .pa *::before { transition-duration: .01s !important } }
