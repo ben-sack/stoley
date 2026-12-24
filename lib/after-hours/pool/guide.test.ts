@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PoolGame } from './game'
+import { objectTip, trailSize } from './guide'
+import { step } from './physics'
 import { ball, halfWidth, Point, radius } from './table'
 
 const point = ({ x, z }: Point) => ({ x, z })
@@ -91,6 +93,34 @@ test('spin changes the preview and the actual path together', () => {
   assert.deepEqual(point(g.balls[1]), right.end)
 })
 
+test('white dots follow the actual cut and stop before the next contact', () => {
+  for (const gap of [0.15, 0.28, 0.36]) {
+    const g = cut(45, gap, 1)
+    const { object, trail } = g.guide()
+    assert(object?.pocket)
+    const tip = objectTip(object)
+    assert(Math.hypot(tip.x - object.start.x, tip.z - object.start.z) <= 0.351)
+    assert(Math.hypot(tip.x - object.end.x, tip.z - object.end.z) > radius)
+    assert(trail.length > 2 && trail.length <= trailSize)
+    let contacts = 0, matched = 0
+    g.onContact(e => { if (e.id === 0 && e.type !== 'cue') contacts++ })
+    g.shoot()
+    for (let i = 0; g.busy && i < 1 / step && contacts < 2; i++) {
+      g.advance(step)
+      const white = g.balls[0], dot = trail[matched]
+      if (contacts === 1 && dot && dot.x === white.x && dot.z === white.z) matched++
+    }
+    assert.equal(matched, trail.length)
+  }
+  const bank = new PoolGame()
+  Object.assign(bank.balls[0], { x: 0.44, z: 0.25 })
+  Object.assign(bank.balls[1], { x: 0.35, z: 0.25 })
+  // Approach the ball from the rail side. The white rolls only a short
+  // distance after the head-on hit, with no fictitious extension.
+  bank.setAim({ angle: -Math.PI / 2, power: 0.2 })
+  assert(bank.guide().trail.length < trailSize)
+})
+
 test('a scratch announces the returned white, even when reduced or switched mid-shot', () => {
   for (const mode of ['full', 'reduced', 'switch']) {
     const g = new PoolGame()
@@ -138,7 +168,7 @@ test('hint after the straight break lines up a real pot without firing', () => {
   g.setAim({ power: 0.05 })
   const shot = g.aim
   g.lineUp()
-  assert(g.advice)
+  assert.equal(g.advice, 'bank')
   assert.deepEqual(g.aim, shot)
   g.rackAgain()
   assert(!g.advice)

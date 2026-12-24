@@ -4,6 +4,7 @@ import { useCallback, useRef, type PointerEvent } from 'react'
 import { corner, cue, cushion, halfLength as l, halfWidth as w,
   pocket, pockets, Point, radius, side, table } from '@/lib/after-hours/pool/table'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
+import { objectTip } from '@/lib/after-hours/pool/guide'
 import { sampleDrop } from '@/lib/after-hours/pool/drop'
 import { step } from '@/lib/after-hours/pool/physics'
 import { colorOf, PoolProps, usePoolDriver } from './driver'
@@ -53,7 +54,7 @@ function draw(canvas: HTMLCanvasElement, game: PoolGame) {
   for (const { x, z } of pockets) disc(x, z, pocket.dropRadius, '#110f0d')
   const b = game.balls[0]
   if (!game.busy && !game.cleared) {
-    const { end, object } = game.guide()
+    const { end, object, trail } = game.guide()
     const line = (a: Point, b: Point, color: string, ring: boolean) => {
       ctx.strokeStyle = color
       ctx.lineWidth = Math.max(1.5 * dpr / scale, 0.004)
@@ -68,7 +69,8 @@ function draw(canvas: HTMLCanvasElement, game: PoolGame) {
       }
     }
     line(b, end, '#fff3d5cc', true)
-    if (object) line(object.start, object.end, '#ffb24a', object.pocket)
+    if (object) line(object.start, objectTip(object), '#ffb24a', false)
+    for (const p of trail) disc(p.x, p.z, Math.max(1.25 * dpr / scale, 0.005), '#fff3d5cc')
   }
   const node = game.frame.nodes.pool_cue
   if (!game.cleared && node.visible && node.position) {

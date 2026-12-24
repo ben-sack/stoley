@@ -5,6 +5,7 @@ import { Point, radius } from './table'
 
 const initial: Shot = { angle: 0, power: 1, english: 0 }
 interface Result { left: number; potted: number; scratch: boolean }
+type Advice = 'line' | 'bank' | ''
 
 /** One instance per table, shared by the active renderer, hands and HTML controls. */
 export class PoolGame {
@@ -17,11 +18,12 @@ export class PoolGame {
   private reduced = false
   private remainder = 0
   private extra = 0
+  private breakTicks = 0
   private preview?: Guide
   private scratch = false
   private before = 0
   private last?: Result
-  private hint = ''
+  private hint: Advice = ''
   private listeners = new Set<() => void>()
   private contacts = new Set<Emit>()
 
@@ -54,14 +56,14 @@ export class PoolGame {
   }
   private notify() { this.listeners.forEach(fn => fn()) }
 
-  setAim(change: Partial<Shot>) {
+  setAim(change: Partial<Shot>, advice: Advice = '') {
     if (this.running || this.cleared) return
     const { angle, power, english } = { ...this.shot, ...change }
     if (![angle, power, english].every(Number.isFinite)) return
     this.shot = { angle: Math.atan2(Math.sin(angle), Math.cos(angle)),
       power: Math.min(1, Math.max(0.05, power)), english: Math.min(1, Math.max(-1, english)) }
     this.preview = undefined
-    this.hint = ''
+    this.hint = advice
     this.notify()
   }
   pointAt({ x, z }: Point) {
@@ -76,10 +78,10 @@ export class PoolGame {
     if (!this.last) return this.setAim({ angle: 0 })
     const angle = suggest(this.balls, this.shot)
     if (angle === undefined) {
-      this.hint = 'No easy pot found'
+      this.hint = 'bank'
       this.notify()
     } else {
-      this.setAim({ angle })
+      this.setAim({ angle }, 'line')
     }
   }
 
@@ -96,6 +98,7 @@ export class PoolGame {
     if (this.running || this.cleared || !this.visible) return
     this.running = true
     this.before = this.remaining()
+    this.breakTicks = !this.last && this.before === 15 ? Math.round(1 / step) : 0
     this.scratch = false
     this.hint = ''
     this.launched = false
@@ -162,9 +165,11 @@ export class PoolGame {
       if (!this.launched && frame.time >= impact) {
         this.launch(before < impact ? this.emit : undefined)
       }
-      if (this.launched && status === 'idle') {
-        if (!this.roll()) this.settle()
-      } else if (this.launched) tick(this.balls, this.emit)
+      if (!this.launched) continue
+      const natural = this.breakTicks > 0 || status !== 'idle'
+      if (this.breakTicks > 0) this.breakTicks--
+      const moving = natural ? tick(this.balls, this.emit) : this.roll()
+      if (!moving && status === 'idle') this.settle()
     }
   }
 }

@@ -76,9 +76,27 @@ test('the shorter roll keeps the full break outcome, including scratches and rot
     g.setAim({ angle: i * 0.02 / 50 })
     strike(reference, g.aim)
     let scratch = false
-    while (tick(reference)) if (reference[0].down) scratch = true
+    let launched = false
+    const off = g.onContact(e => { if (e.type === 'cue') launched = true })
     g.shoot()
     let ticks = 0
+    // The impact frame itself includes the first solver tick.
+    while (!launched && ticks < 1 / step) {
+      g.advance(step)
+      ticks++
+    }
+    off()
+    assert(launched && Math.abs(ticks * step - impact) <= step + 1e-9)
+    for (let n = 1; n <= 1 / step; n++) {
+      tick(reference)
+      if (reference[0].down) scratch = true
+      if (n > 1) {
+        g.advance(step)
+        ticks++
+      }
+      if (n % 60 === 0) assert.deepEqual(g.balls, reference)
+    }
+    while (tick(reference)) if (reference[0].down) scratch = true
     while (g.busy && ticks < 6 / step) {
       g.advance(step)
       ticks++
@@ -88,7 +106,7 @@ test('the shorter roll keeps the full break outcome, including scratches and rot
     assert.deepEqual(g.balls, reference)
     assert.equal(g.result?.scratch, scratch)
     g.lineUp()
-    if (!g.advice) {
+    if (g.advice === 'line') {
       assert(g.guide().object?.pocket)
       hints++
     }

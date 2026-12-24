@@ -31,11 +31,11 @@ node --test "$out"/pool/*.test.js
 
 ## Aiming and timing
 
-Tap or drag on the cloth. The buttons beside Aim change it by 0.1°, like the slider's arrow keys. Power moves the cue back. Shoot is still the only way to strike. Center resets the break angle. After the break, Hint tries up to eight short, relatively straight routes to pockets at the current power and spin. It leaves aim alone if none works.
+Tap or drag on the cloth. Fine gives the entire Aim slider to ±3° around the current angle. It adjusts in 0.02° steps and recentres on release without moving the cue. Toggle it off for the full 360°. Power moves the cue back. Shoot is the only way to strike. Center resets the break angle. After the break, Hint tries up to eight short, relatively straight routes to pockets at the current power and spin. It leaves aim alone if none works.
 
-Both views use `game.guide()`. Once per aim, `predict` plays a silent copy through the same fixed ticks. The white ring marks the cue ball's centre at its first contact or stop. Gold follows the first object ball to its next contact or stop. A gold ring marks a direct pot. A bank or combination can still go in beyond the line. A predicted pot doesn't rule out a later scratch.
+Both views use `game.guide()`. Once per aim, `predict` plays a silent copy through the same fixed ticks. The white ring marks the cue ball's centre at first contact or rest. Dots sample its ensuing path for about 25 cm, stopping earlier at the next contact or rest. A close second collision can leave no space for dots. Gold shows up to 35 cm of the struck ball's direction and ends by the next contact, rest or pocket lip. Pocket predictions stay internal to Hint and the tests.
 
-After the stroke, below 20 cm/s with no drops, the display clock gradually takes up to five solver steps per 1/600 s of playback. It returns to normal for pocket drops. Contact order, momentum and final positions stay the same. The game counts objects at rest and records a scratch before the solver returns the white. Reduced motion uses the same result with no sounds.
+After the stroke, below 20 cm/s with no drops, the display clock gradually takes up to five solver steps per 1/600 s of playback. It always plays the first second after break impact and every pocket drop at normal speed. Contact order, momentum and final positions stay the same. One live region announces the shot result, including a scratch or a cleared table. Reduced motion uses the same result with no sounds.
 
 Compared with 7f9d193, the 101 breaks below kept the same spread, contacts, pots and scratches. Time from impact to the next shot fell from 4.14 to 3.63 s on average (longest 4.89 to 4.35 s). Hint found a direct pot on 94 of 101 resulting tables.
 

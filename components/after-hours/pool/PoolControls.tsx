@@ -1,10 +1,43 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
 import { POOL_SOUNDS } from '@/lib/after-hours/pool/sounds'
 import type { SoundOwner } from '@/lib/after-hours/sound'
 import styles from './pool.module.css'
+
+const degree = Math.PI / 180
+
+/** Fine mode borrows the whole slider for six degrees around each new press.
+ * Releasing recentres the thumb without moving the cue, including across ±180°. */
+function Aim({ game, disabled }: { game: PoolGame; disabled: boolean }) {
+  const [fine, setFine] = useState(false)
+  const [anchor, setAnchor] = useState<number | null>(null)
+  const angle = game.aim.angle
+  const delta = angle - (anchor ?? angle)
+  const offset = Math.atan2(Math.sin(delta), Math.cos(delta)) / degree
+  const degrees = +((angle / degree).toFixed(fine ? 2 : 1))
+  const guide = disabled ? undefined : game.guide()
+  const target = guide?.scratch ? ', towards pocket' : guide?.object ? ', ball ' + guide.object.id : ''
+  const limit = fine ? 3 : 180
+  return <div className={styles.aim}>
+    <label>Aim <span>{degrees}°</span>
+      <input type="range" min={-limit} max={limit} step={fine ? 0.02 : 0.1}
+        value={fine ? +offset.toFixed(2) : degrees} disabled={disabled}
+        aria-valuetext={degrees + ' degrees' + target}
+        onPointerDown={e => {
+          if (fine && e.isPrimary) {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setAnchor(angle)
+          }
+        }}
+        onLostPointerCapture={() => setAnchor(null)}
+        onChange={e => game.setAim({ angle: (fine ? anchor ?? angle : 0) + +e.target.value * degree })} />
+    </label>
+    <button type="button" disabled={disabled} aria-pressed={fine} title="Fine aim within three degrees"
+      onClick={() => { setAnchor(null); setFine(!fine) }}>Fine</button>
+  </div>
+}
 
 /** `waiting`: no table is drawn yet, so nothing would carry a shot out. */
 export function PoolControls({ game, sound, waiting = false }: { game: PoolGame; sound: SoundOwner; waiting?: boolean }) {
@@ -15,34 +48,18 @@ export function PoolControls({ game, sound, waiting = false }: { game: PoolGame;
   const result = useSyncExternalStore(game.subscribe, () => game.result, () => game.result)
   const advice = useSyncExternalStore(game.subscribe, () => game.advice, () => game.advice)
   const disabled = busy || waiting || game.cleared
-  const guide = disabled ? undefined : game.guide()
-  const object = guide?.object
-  const target = guide?.scratch ? 'White headed for pocket' : object
-    ? `Ball ${object.id}${object.pocket ? ' to pocket' : ''}` : ''
-  const angle = Math.round(aim.angle * 1800 / Math.PI) / 10
-  const nudge = (sign: number) => game.setAim({ angle: aim.angle + sign * Math.PI / 1800 })
+  const message = result?.scratch ? 'White’s back.' : result?.potted ? 'Nice shot.' : 'Your shot.'
+  const hint = advice === 'bank' ? 'Tight spot. Try a bank.' : advice === 'line' ? 'Try this line.' : ''
   const power = Math.round(aim.power * 100)
   const spin = Math.round(aim.english * 100)
   return (
     <section className={styles.controls} aria-label="Free play">
-      <div className={styles.hint} role="status">
-        {waiting ? 'Setting up the balls' : busy ? 'Shot in play' : game.cleared ? 'Table cleared! Rack again to play.' : <>
-          <span>Tap the table to aim or drag to adjust.</span>
-          <span className={styles.score}>
-            {result && <span>{result.scratch && 'White returned · '}{result.potted} potted · {result.left} left</span>}
-            <strong>{advice || target}</strong>
-          </span>
-        </>}
+      <div className={styles.hint} role="status" aria-atomic="true">
+        {waiting ? 'Setting up the balls' : busy ? 'Shot in play' : game.cleared ? 'Table’s clear. Another round?'
+          : hint || (result ? message + ' Tap the table to aim.' : 'Tap the table to aim or drag to adjust.')}
       </div>
       <div className={styles.fields}>
-        <div className={styles.aim}>
-          <label>Aim <span>{angle}°</span>
-            <input type="range" min={-180} max={180} step={0.1} value={angle} disabled={disabled}
-              aria-valuetext={angle + ' degrees'} onChange={e => game.setAim({ angle: +e.target.value * Math.PI / 180 })} />
-          </label>
-          <button type="button" disabled={disabled} aria-label="Decrease aim by 0.1 degrees" onClick={() => nudge(-1)}>−</button>
-          <button type="button" disabled={disabled} aria-label="Increase aim by 0.1 degrees" onClick={() => nudge(1)}>+</button>
-        </div>
+        <Aim game={game} disabled={disabled} />
         <label>Power <span>{power}%</span>
           <input type="range" min={5} max={100} value={power} disabled={disabled}
             aria-valuetext={power + '%'} onChange={e => game.setAim({ power: +e.target.value / 100 })} />
@@ -55,7 +72,7 @@ export function PoolControls({ game, sound, waiting = false }: { game: PoolGame;
       <div className={styles.actions}>
         <button type="button" onClick={() => { if (!disabled) { sound.unlock(); game.shoot() } }} aria-disabled={disabled}>Shoot</button>
         <button type="button" onClick={game.lineUp} disabled={disabled}
-          title={result ? 'Line up an open pocket at this power and spin' : 'Aim straight at the rack'}>
+          title={result ? 'Suggest a shot at this power and spin' : 'Aim straight at the rack'}>
           {result ? 'Hint' : 'Center'}
         </button>
         <button type="button" onClick={game.rackAgain} disabled={waiting}>Rack again</button>

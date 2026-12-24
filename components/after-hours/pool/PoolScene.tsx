@@ -2,7 +2,8 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber'
-import { Group, Mesh, MathUtils, MeshStandardMaterial, Object3D, Plane, Vector3 } from 'three'
+import { Group, InstancedMesh, Matrix4, Mesh, MathUtils, MeshStandardMaterial, Object3D, Plane, Vector3 } from 'three'
+import { objectTip, trailSize } from '@/lib/after-hours/pool/guide'
 import { sampleDrop } from '@/lib/after-hours/pool/drop'
 import { step } from '@/lib/after-hours/pool/physics'
 import { ballHeight, Point, radius, table } from '@/lib/after-hours/pool/table'
@@ -36,7 +37,8 @@ export function PoolScene({ game, active, reduced, origin, balls, stick }: PoolP
   const guide = useRef<Mesh>(null)
   const ghost = useRef<Mesh>(null)
   const path = useRef<Mesh>(null)
-  const target = useRef<Mesh>(null)
+  const dots = useRef<InstancedMesh>(null)
+  const matrix = useMemo(() => new Matrix4(), [])
   const fade = useRef({ shown: 0, wanted: false }).current
   const wood = useMemo(() => {
     const found: MeshStandardMaterial[] = []
@@ -63,20 +65,23 @@ export function PoolScene({ game, active, reduced, origin, balls, stick }: PoolP
     if (pose.rotation) stick.quaternion.fromArray(pose.rotation)
     const line = guide.current
     line.visible = active && !game.busy && !game.cleared
-    ghost.current!.visible = path.current!.visible = target.current!.visible = false
+    ghost.current!.visible = path.current!.visible = dots.current!.visible = false
     if (line.visible) {
-      const { end, object } = game.guide()
+      const { end, object, trail } = game.guide()
       segment(line, game.balls[0], end)
       ghost.current!.visible = true
       ghost.current!.position.set(end.x, ballHeight, end.z)
       if (object) {
-        segment(path.current!, object.start, object.end)
+        segment(path.current!, object.start, objectTip(object))
         path.current!.visible = path.current!.scale.z > radius
-        target.current!.visible = object.pocket
-        target.current!.position.set(object.end.x, ballHeight, object.end.z)
       }
+      const dotsMesh = dots.current!
+      dotsMesh.count = trail.length
+      dotsMesh.visible = trail.length > 0
+      trail.forEach(({ x, z }, i) => dotsMesh.setMatrixAt(i, matrix.makeTranslation(x, ballHeight, z)))
+      dotsMesh.instanceMatrix.needsUpdate = true
     }
-  }, [game, active, origin, balls, stick, fade])
+  }, [game, active, origin, balls, stick, fade, matrix])
   useLayoutEffect(paint, [paint])
   usePoolDriver({ game, active: active || busy, reduced }, element, paint)
 
@@ -125,10 +130,10 @@ export function PoolScene({ game, active, reduced, origin, balls, stick }: PoolP
       <boxGeometry args={[0.006, 0.003, 1]} />
       <meshBasicMaterial color="#ffb24a" transparent opacity={0.9} depthWrite={false} />
     </mesh>
-    <mesh ref={target} visible={false} rotation-x={flat}>
-      <ringGeometry args={[radius - 0.006, radius, 40]} />
-      <meshBasicMaterial color="#ffb24a" transparent opacity={0.95} depthWrite={false} />
-    </mesh>
+    <instancedMesh ref={dots} args={[undefined, undefined, trailSize]} visible={false} frustumCulled={false}>
+      <sphereGeometry args={[0.0055, 8, 6]} />
+      <meshBasicMaterial color="#fff3d5" transparent opacity={0.8} depthWrite={false} />
+    </instancedMesh>
     {active && <mesh position-y={ballHeight} rotation-x={flat}
       onPointerDown={e => {
         if (e.button || !e.isPrimary || game.busy) return
