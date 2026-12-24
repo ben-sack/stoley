@@ -260,7 +260,7 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     for (const [id, name, at, leave, view] of [['annie', /^Annie/, 1.6, () => p.keyboard.press('Escape'), 'overview'], ['yesu', /^Yesu/, 4.2, () => btn(p, 'Back').click(), 'overview'], ['push-that', /^Push That/, 6.5, async () => { await p.mouse.move(500, 250); await wheel(p, Array(6).fill(100)) }, 'overview']]) {
       await deck(p); await pick(p, name); await reach(p, at); await leave(); await p.waitForSelector(`[data-view=${view}]`, { timeout: 3000 }); await clean(p, id); must(!(await btn(p, 'Skip change').isVisible()), 'Skip change is still offered')
     }
-    await deck(p); await pick(p, /^Annie/); await reach(p, 4.2); await btn(p, 'Simple view').click(); await p.getByRole('heading', { name: 'Records' }).waitFor(); await btn(p, 'Open the 3D room').click(); await ready(p); await clean(p, 'annie')
+    await deck(p); await pick(p, /^Annie/); await reach(p, 4.2); await btn(p, 'Simple view').click(); await p.getByRole('heading', { name: 'Records', exact: true }).waitFor(); await btn(p, 'Open the 3D room').click(); await ready(p); await clean(p, 'annie')
   })
   test('hands: other records in the middle, quickly and slowly: one change at a time, the last one wins', async (p) => {
     await deck(p); await pick(p, /^Annie/); await reach(p, 4.2); await pick(p, /^Yesu/); await p.waitForFunction(() => window.__afterHoursChange.kind === 'change' && window.__afterHoursChange.time < 1, null, { timeout: 1000 }); await reach(p, 1.8)

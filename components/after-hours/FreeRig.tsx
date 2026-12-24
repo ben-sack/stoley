@@ -131,7 +131,7 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
 
     let last = -Infinity
     const wheel = (e: WheelEvent) => {
-      if (e.target !== el) { if (e.ctrlKey) e.preventDefault(); return } // panels, lists and sliders scroll themselves; only the browser's zoom is off
+      if (e.target !== el && !(e.target instanceof Element && e.target.closest('[data-book]'))) { if (e.ctrlKey) e.preventDefault(); return } // panels, lists and sliders scroll themselves; only the browser's zoom is off
       e.preventDefault()
       walker.wheel(wheelPx(e), (e.timeStamp - last) / 1000); last = e.timeStamp; onMoved()
     }
@@ -141,6 +141,7 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
     const send = () => { const k: Keys = { ahead: 0, side: 0, turn: 0 }; held.forEach((c) => { const p = CODES[c]; k.ahead += p.ahead ?? 0; k.side += p.side ?? 0; k.turn += p.turn ?? 0 }); walker.setKeys(k) }
     const keydown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return
+      if (using() && walker.get().thing?.opens.kind === 'book' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return
       if (CODES[e.code]) { e.preventDefault(); if (!held.has(e.code)) { held.add(e.code); send(); onMoved() } return }
       if (e.key === 'Enter' && !e.repeat && !pressable(document.activeElement)) { const t = walker.near(); if (t) { e.preventDefault(); walker.use(t); onMoved() } }
     }

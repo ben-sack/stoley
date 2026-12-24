@@ -15,9 +15,11 @@ import { PosterList } from './posters/PosterList'
 import PosterPanel from './posters/PosterPanel'
 import { POSTER_IDS, type PosterId } from '@/lib/after-hours/posters/content'
 import type { FreeHooks, Walker, WalkerState } from '@/lib/after-hours/free/walker'
-import { thingOf } from '@/lib/after-hours/free/things'
+import { BOOKS, thingOf } from '@/lib/after-hours/free/things'
 import type { ZoneStatus } from './zones/ZoneLayer'
 
+const Reader = dynamic(() => import('./books/Book'), { ssr: false })
+const BookList = dynamic(() => import('./books/Book').then((m) => m.BookList), { ssr: false })
 const Scene = dynamic(() => import('./Scene'), { ssr: false })
 type Mode = 'pending' | '3d' | 'simple'
 
@@ -81,7 +83,10 @@ export default function Experience() {
   const moved = useRef(false)
   // ---- ?move=free. The walker decides where the visitor is; `view` follows it, so everything below works the same either way.
   const [walker, setWalker] = useState<Walker | null>(null)
+  useEffect(() => { walker?.setZones(zones) }, [walker, zones])
   const [person, setPerson] = useState<WalkerState | null>(null)
+  const opened = person?.mode === 'focus' ? person.thing?.opens : null
+  const book = opened?.kind === 'book' ? opened.book : null
   const [poster, setPoster] = useState<PosterId | null>(null)
   const [hint, setHint] = useState(true)
   const onMoved = useCallback(() => setHint(false), [])
@@ -158,6 +163,8 @@ export default function Experience() {
         <TvControls tv={tv} simple reduced={reduced} />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Posters</h2>
         <PosterList />
+        <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Books</h2>
+        <BookList />
       </div>
     </div>
   )
@@ -177,11 +184,11 @@ export default function Experience() {
       {!opts.bare && (
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
-            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
-            <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
+            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster && !book ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
+            <div className={`pointer-events-auto ml-auto flex flex-wrap justify-end gap-2 ${book ? '[&>button]:px-2 sm:[&>button]:px-4' : ''}`}>
               {walking && far && !back3d && view !== 'overview' && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={skipWalk}>Skip walk</button>}
               {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => go('deck')}>Turntable</button>}
-              {(view !== 'overview' || poster) && <button type="button" className={`${btn} bg-black/50`} onClick={back}>Back</button>}
+              {(view !== 'overview' || poster || book) && <button type="button" className={`${btn} bg-black/50`} onClick={back}>Back</button>}
               {effects}
               <button type="button" className={`${btn} bg-black/50`} onClick={() => setMode('simple')}>Simple view</button>
             </div>
@@ -197,12 +204,15 @@ export default function Experience() {
           <div ref={panel} tabIndex={-1} className="pointer-events-none absolute inset-x-0 bottom-0 outline-none bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
             {!ready && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the room</p>}
             {music && !walking && <div className="pointer-events-auto mb-2 flex justify-center sm:hidden">{music}</div>}
-            {poster ? null : view === 'overview' ? (
+            {poster || book ? null : view === 'overview' ? (
               <>
               {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">Drag to look. Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap the floor to walk, or a thing to use it.</span></p>}
               {person?.waiting && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the back room</p>}
               <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-end gap-4">
                 <ZoneMenu view={view} onView={quick} />
+                {walker && ready && !walking && <nav aria-label="Books" className="flex flex-wrap gap-2 min-[900px]:absolute min-[900px]:bottom-6 min-[900px]:right-6">
+                  {BOOKS.map((t) => <button key={t.id} type="button" aria-label={t.label} className={`${btn} bg-black/50`} onClick={() => walker.use(t, true)}>{t.shortcut}</button>)}
+                </nav>}
                 {walking && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={skipWalk}>Skip walk</button>}
                 {heard && <div className="w-full max-w-xl"><Player state={state} playback={playback} /></div>}
               </div>
@@ -222,6 +232,7 @@ export default function Experience() {
               <RecordPanel state={state} playback={playback} onSelect={select} changing={changing} />
             )}
           </div>
+          {book && <Reader book={book} key={book} reduced={reduced} />}
           {poster && <PosterPanel id={poster} onClose={back} />}
         </>
       )}

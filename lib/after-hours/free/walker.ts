@@ -1,7 +1,8 @@
 import type { V3 } from '../scene-manifest'
+import type { ZoneId, ZoneState } from '../zones/types'
 import { FEEL } from './config'
 import { dist, type P2, WalkMap } from './map'
-import { arrival, GATE, lookAt, middle, SOLIDS, standAt, standingFov, THINGS, WHOLE, type Frame, type Opens, type Pose, type Seen, type Thing } from './things'
+import { arrival, GATE, lookAt, middle, SOLIDS, solidsWithout, standAt, standingFov, THINGS, WHOLE, type Frame, type Opens, type Pose, type Seen, type Thing } from './things'
 
 /**
  * free     standing or walking about
@@ -43,7 +44,10 @@ const ahead = (yaw: number): P2 => [-Math.sin(yaw), -Math.cos(yaw)]
 const { body, lens, walk, look, use, scroll } = FEEL
 /** A person in the room. No scene, no browser and no clock of its own: inputs go in, step(dt) moves, pose() says where the eyes are. */
 export class Walker {
-  readonly map: WalkMap
+  private floor: WalkMap
+  get map() { return this.floor }
+  private solids = SOLIDS
+  private missing = new Set<ZoneId>()
   private p: Pose
   private v: P2 = [0, 0]
   private mode: Mode = 'free'
@@ -89,7 +93,7 @@ export class Walker {
     this.p = arrival(aspect)
     this.base = this.p
     this.want = { yaw: this.p.yaw, pitch: this.p.pitch }
-    this.map = new WalkMap(SOLIDS, body.radius, [this.p.x, this.p.z])
+    this.floor = new WalkMap(this.solids, body.radius, [this.p.x, this.p.z])
   }
 
   get = () => this.state
@@ -103,6 +107,23 @@ export class Walker {
   }
 
   // ------------------------------------------------------------------ inputs
+  /** Keep obstructions and pointing in sync. Rebuild only on a failure or a
+   * successful retry, never during a normal load or on each step. */
+  setZones(zones: Partial<Record<ZoneId, ZoneState['status']>>) {
+    let changed = false, restored = false
+    for (const id of Object.keys(zones) as ZoneId[]) {
+      if (zones[id] === 'error' && !this.missing.has(id)) { this.missing.add(id); changed = true }
+      if (zones[id] === 'ready' && this.missing.delete(id)) restored = true
+    }
+    if (!changed && !restored) return
+    const solids = solidsWithout(this.missing)
+    if (solids.length === this.solids.length && solids.every((s, i) => s === this.solids[i])) return
+    const gated = this.map.gated, start = arrival(this.aspect)
+    this.solids = solids
+    this.floor = new WalkMap(solids, body.radius, [start.x, start.z])
+    if (gated) this.floor.setGate(GATE)
+    if (restored) [this.p.x, this.p.z] = this.map.nearest([this.p.x, this.p.z])
+  }
   setReduced(on: boolean) { this.reduced = on; if (on && this.tween) this.cut(this.tween.to, this.tween.thing) }
   /** The window changed shape. `frame` is what a panel would leave free in it. */
   setAspect(aspect: number, frame: Frame = WHOLE) {
@@ -111,7 +132,7 @@ export class Walker {
     const before = this.entered
     this.aspect = aspect
     if (!before && this.mode === 'free') { this.p = arrival(aspect); this.want = { yaw: this.p.yaw, pitch: this.p.pitch } }
-    if (this.mode === 'focus' && this.thing && this.shut && this.behind(this.thing)) { this.base = { ...this.base, ...this.standing() }; this.p = { ...this.base } }
+    if (this.mode === 'focus' && this.thing && this.unavailable(this.thing)) { this.base = { ...this.base, ...this.standing() }; this.p = { ...this.base } }
     else if (this.mode === 'focus' && this.thing) { this.base = standAt(this.thing, this.map, aspect, frame); this.p = { ...this.base } }
     else if (this.goal?.exact && this.goal.thing) this.goal.pose = standAt(this.goal.thing, this.map, aspect, frame)
   }
@@ -127,13 +148,13 @@ export class Walker {
   shutGate() {
     if (this.shut) return
     this.shut = true; this.map.setGate(GATE)
-    const inside = this.p.z < GATE[0][1], lost = this.thing && this.behind(this.thing) ? this.thing : null
+    const inside = this.p.z < GATE[0][1], lost = this.thing?.backZone ? this.thing : null
     if (inside || lost || (this.goal && this.beyond())) this.stayHere(inside ? arrival(this.aspect) : this.here(), lost)
     else this.publish()
   }
-  private behind(t: Thing) { return middle(t)[2] < GATE[0][1] }
+  private unavailable(t: Thing) { return !!t.backZone && (this.shut || this.missing.has(t.backZone)) }
   /** What can be pointed at. Things behind a shut opening are not drawn. */
-  private get usable() { return this.shut ? this.things.filter((t) => !this.behind(t)) : this.things }
+  private get usable() { return this.shut || this.missing.size ? this.things.filter(t => !this.unavailable(t)) : this.things }
   /** Opens a thing without walking to it. The page then shows its flat version. */
   private stayHere(at: Pose, thing: Thing | null) { this.cut(at, thing); this.home = thing && at }
 
@@ -159,7 +180,6 @@ export class Walker {
     if (this.mode === 'focus') return
     this.enter()
     const goal = this.map.nearest(this.shut ? [at[0], Math.max(at[1], GATE[0][1] + body.radius)] : at)
-    if (this.reduced) { this.p.x = goal[0]; this.p.z = goal[1]; this.v = [0, 0]; this.goal = null; this.mode = 'free'; this.thing = null; return this.publish() }
     this.set({ at: goal, exact: false }, null, walk.pace)
   }
   /** Walks up to a thing and uses it. `quick` is for buttons: leaving then takes a step back instead of the whole way. */
@@ -170,7 +190,7 @@ export class Walker {
     else if (!this.thing) this.home = this.here()
     if (quick) this.home = null
     this.spent = true; this.sinceSpent = 0
-    if (this.shut && this.behind(thing)) return this.stayHere(this.here(), thing)
+    if (this.unavailable(thing)) return this.stayHere(this.here(), thing)
     this.set({ pose: standAt(thing, this.map, this.aspect, this.frame), thing, exact: true }, thing, quick ? walk.quickPace : walk.usePace)
   }
   /** Opens the room at a thing, for a link straight to it. */
@@ -238,7 +258,7 @@ export class Walker {
 
   // ------------------------------------------------------------------ looking
   /** What a ray from the eyes meets. */
-  see(dir: V3): Seen { return lookAt(this.eyes(), dir, this.usable) }
+  see(dir: V3): Seen { return lookAt(this.eyes(), dir, this.usable, this.solids) }
   private eyes(): V3 { return [this.p.x, this.p.eye, this.p.z] }
   /** The thing right in front, near enough to use. */
   near(): Thing | null {
@@ -257,7 +277,7 @@ export class Walker {
         // facing it is what counts; up and down there is more room, because close things are well below the eyes
         const facing = Math.abs(wrap(Math.atan2(-d[0], -d[2]) - this.p.yaw))
         if (facing > use.angle || angle > use.steep || angle + far * 0.08 >= score) continue
-        const seen = lookAt(o, [d[0] / far, d[1] / far, d[2] / far], things)
+        const seen = lookAt(o, [d[0] / far, d[1] / far, d[2] / far], things, this.solids)
         if (seen?.kind === 'thing' && seen.thing === t) { best = t; score = angle + far * 0.08 }
       }
     }
@@ -268,6 +288,7 @@ export class Walker {
   step(dt: number) {
     if (dt <= 0) return
     this.sinceSpent += dt
+    if (this.reduced && this.skipWanted && this.goal) return // hold still until the gate opens
     if (this.mode === 'settle') this.settle(dt)
     else if (this.mode === 'focus') this.rest(dt)
     else this.stroll(dt)
@@ -326,7 +347,7 @@ export class Walker {
     this.stuck = { at: [this.p.x, this.p.z], time: 0, tries: 0 }
     const here: P2 = [this.p.x, this.p.z], to: P2 = goal.exact ? [goal.pose.x, goal.pose.z] : goal.at
     this.way = this.map.route(here, to) ?? []
-    if (goal.exact && (this.reduced || !this.way.length)) { this.skip(); return this.publish() } // no way there on foot cannot happen on this map, but must not strand anybody
+    if (this.reduced || (goal.exact && !this.way.length)) { this.skip(); return this.publish() }
     if (!this.way.length) this.stop()
     this.publish()
   }

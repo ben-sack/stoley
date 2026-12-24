@@ -1,5 +1,7 @@
 import { viewFor, type V3, type ViewName } from '../scene-manifest'
 import { POSTERS, type PosterId } from '../posters/content'
+import type { Book } from '../books/content'
+import type { ZoneId } from '../zones/types'
 import { poseOf } from '../walk'
 import { FEEL } from './config'
 import { fromPlan, hit, WalkMap, type P2, type Prism, type Solid } from './map'
@@ -24,19 +26,17 @@ export function beside(w: number, h: number): Frame {
 }
 
 /** What using a thing opens. `view` hands over to the controls the room already has. Add a kind here for a new sort of panel. */
-export type Opens = { kind: 'view'; view: ViewName } | { kind: 'poster'; poster: string }
+export type Opens = { kind: 'view'; view: ViewName } | { kind: 'poster'; poster: string } | { kind: 'book'; book: Book }
 
 /**
  * Anything that can be walked up to and used. Data only: adding an entry to THINGS (or passing one to the Walker) is all it takes. Approach,
- * label, focus, scrolling out and leaving work the same for all of them. A book on the low table would be:
- *
- *   { id: 'book-green', label: 'The green book', own: ['low_table'],
- *     boxes: [{ poly: fromPlan([[-.35, -.2], [-.1, -.2], [-.1, .05], [-.35, .05]]), z0: .38, z1: .43 }],
- *     stand: { kind: 'face', centre: [-.22, .43, .08], from: [.2, .85, .5], size: [.21, .29] },
- *     opens: { kind: 'poster', poster: 'book-green' } }     // or a new kind
+ * label, focus, scrolling out and leaving work the same for all of them.
  */
 export interface Thing {
   id: string
+  /** If in the back room, which model draws the thing. The front sleeves
+   * sit past the gate's z but still belong to the listening room. */
+  backZone?: 'beyond' | 'lounge' | 'posters'
   /** Shown and read out when somebody comes near or points at it. Two or three words. */
   label: string
   /** What to point at. */
@@ -54,6 +54,23 @@ export interface Thing {
 export const SOLIDS: Solid[] = room.solids.map((s) => ({ ...s, poly: fromPlan(s.poly) }))
 export const GATE: P2[] = fromPlan(room.gate)
 
+// plan.py's furniture ids by exported zone. The room shells remain boundaries.
+// The pool table and lamp are part of beyond. Only the balls and cue are in pool.
+const furniture: Partial<Record<ZoneId, string[]>> = {
+  entrance: ['entrance_door', 'coats'],
+  shelf: ['far_shelf'],
+  bar: ['counter', 'back_bar', 'bar_bottles', 'stool_0', 'stool_1', 'stool_2'],
+  wall: ['wall_shelf', 'wall_crate', 'wall_records'],
+  games: ['cue_rack', 'ledge', 'crates', 'flight_case'],
+  tvcorner: ['tv_shelf'],
+  lounge: ['tv', 'tv_stand', 'sofa'],
+}
+
+export function solidsWithout(missing: ReadonlySet<ZoneId>) {
+  const omitted = new Set(Array.from(missing).flatMap(id => furniture[id] ?? []))
+  return SOLIDS.filter(s => !omitted.has(s.id))
+}
+
 /**
  * HOOK for hands: the eyes at the turntable while a record is changed. Give it its own pose here when the hands are ready; until then it is the
  * approved turntable view. FreeHooks.onTurntablePov says when somebody is there.
@@ -66,19 +83,40 @@ const PAPER = 0.03
 const poster = ({ id, wall, along, z, size: [w, h] }: (typeof room.posters)[number]): Thing => {
   const far = wall === 'far', at = far ? room.walls.far : room.walls.right, a = along - w / 2, b = along + w / 2
   return {
-    id: `poster-${id}`, label: POSTERS[id as PosterId]?.title ?? 'Poster', own: [far ? 'far_wall' : 'far_right'],
+    id: `poster-${id}`, backZone: 'posters', label: POSTERS[id as PosterId]?.title ?? 'Poster', own: [far ? 'far_wall' : 'far_right'],
     boxes: [{ poly: fromPlan(far ? [[a, at - PAPER], [b, at - PAPER], [b, at], [a, at]] : [[at - PAPER, a], [at, a], [at, b], [at - PAPER, b]]), z0: z - h / 2, z1: z + h / 2 }],
     stand: { kind: 'face', centre: far ? [along, z, -at] : [at, z, -along], from: far ? [0, 0, 1] : [-1, 0, 0], size: [w, h] },
     opens: { kind: 'poster', poster: id },
   }
 }
 
+// The two boards in foreground.py, in plan coordinates. Trace the full footprint so
+// the lower book can be picked from any exposed edge, never through the upper one.
+function board(x: number, y: number, w: number, d: number, angle: number, z0: number, z1: number): Prism {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const poly = fromPlan([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+    [x + (i * w * c - j * d * s) / 2, y + (i * w * s + j * d * c) / 2]))
+  return { poly, z0, z1 }
+}
+
+export const BOOKS: (Thing & { shortcut: string })[] = [
+  { id: 'book-green', shortcut: 'Green book', label: 'Green book · On the road', own: ['low_table'],
+    boxes: [board(-0.266, -0.078, 0.2, 0.272, -0.16, 0.41, 0.431)],
+    stand: { kind: 'face', centre: [-0.266, 0.431, 0.078], from: [0.25, 0.92, 0.67], size: [0.32, 0.73] },
+    opens: { kind: 'book', book: 'green' } },
+  { id: 'book-brown', shortcut: 'Brown book', label: 'Brown book · The records', own: ['low_table'],
+    boxes: [board(-0.26, -0.075, 0.214, 0.29, 0.13, 0.38, 0.41)],
+    stand: { kind: 'face', centre: [-0.26, 0.41, 0.075], from: [0.25, 0.92, 0.67], size: [0.32, 0.73] },
+    opens: { kind: 'book', book: 'brown' } },
+]
+
 export const THINGS: Thing[] = [
   { id: 'turntable', label: 'Turntable', ...part('turntable'), stand: TURNTABLE_POV, opens: { kind: 'view', view: 'deck' } },
   { id: 'records', label: 'Records', ...part('records'), stand: { kind: 'view', view: 'cabinet' }, opens: { kind: 'view', view: 'cabinet' } },
-  { id: 'pool', label: 'Pool table', ...part('pool'), stand: { kind: 'view', view: 'pool' }, opens: { kind: 'view', view: 'pool' } },
-  { id: 'tv', label: 'Television', ...part('tv'), stand: { kind: 'view', view: 'lounge' }, opens: { kind: 'view', view: 'lounge' } },
+  { id: 'pool', backZone: 'beyond', label: 'Pool table', ...part('pool'), stand: { kind: 'view', view: 'pool' }, opens: { kind: 'view', view: 'pool' } },
+  { id: 'tv', backZone: 'lounge', label: 'Television', ...part('tv'), stand: { kind: 'view', view: 'lounge' }, opens: { kind: 'view', view: 'lounge' } },
   ...room.posters.map(poster),
+  ...BOOKS,
 ]
 /** The buttons and `?view=` speak of views. */
 export const thingOf = (view: ViewName) => THINGS.find((t) => t.opens.kind === 'view' && t.opens.view === view)
@@ -111,19 +149,21 @@ export function standAt(thing: Thing, map: WalkMap, aspect: number, free: Frame 
 export type Seen = { kind: 'thing'; thing: Thing; at: V3; d: number } | { kind: 'floor'; at: V3 } | null
 
 /** What a ray meets first: something to use, the floor, or something in the way. */
-export function lookAt(o: V3, dir: V3, things: Thing[] = THINGS): Seen {
+export function lookAt(o: V3, dir: V3, things: Thing[] = THINGS, solids = SOLIDS): Seen {
   const point = (t: number): V3 => [o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t]
   let best = Infinity, thing: Thing | null = null
   for (const t of things) for (const b of t.boxes) { const d = hit(o, dir, b); if (d < best) { best = d; thing = t } }
-  const wall = SOLIDS.reduce((m, s) => (thing?.own.includes(s.id) ? m : Math.min(m, hit(o, dir, s))), Infinity)
+  const wall = solids.reduce((m, s) => (thing?.own.includes(s.id) ? m : Math.min(m, hit(o, dir, s))), Infinity)
   const floor = dir[1] < -1e-6 ? -o[1] / dir[1] : Infinity
   if (thing && best <= wall && best <= floor) return { kind: 'thing', thing, at: point(best), d: best }
-  const any = SOLIDS.reduce((m, s) => Math.min(m, hit(o, dir, s)), Infinity)
+  const any = solids.reduce((m, s) => Math.min(m, hit(o, dir, s)), Infinity)
   return floor < any ? { kind: 'floor', at: point(floor) } : null
 }
 
 /** Middle of what there is to point at, for the label. */
-export function middle({ boxes: [b] }: Thing): V3 {
+export function middle({ boxes: [b], opens }: Thing): V3 {
+  // The brown book's centre is underneath the green book. Aim at its near corner.
+  if (opens.kind === 'book' && opens.book === 'brown') return [-0.332, b.z1, 0.222]
   const n = b.poly.length
   return [b.poly.reduce((s, p) => s + p[0], 0) / n, (b.z0 + b.z1) / 2, b.poly.reduce((s, p) => s + p[1], 0) / n]
 }

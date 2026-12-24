@@ -72,7 +72,7 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
   const never = () => {} // a request nobody answers
   test('the corner fails while one of its pictures stalls: simple view with a message, at once', async (p) => {
     await p.route('**/zones/corner/lightmap-shell.webp', never); await p.route('**/zones/corner/model.glb', (r) => r.abort())
-    await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 15000 }); await p.getByRole('heading', { name: 'Records' }).waitFor()
+    await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 15000 }); await p.getByRole('heading', { name: 'Records', exact: true }).waitFor()
   })
   test('the corner stalls: simple view with a message, not endless loading', async (p) => {
     await p.route('**/zones/corner/model.glb', never); await p.goto(lab); await p.waitForSelector('p[role=alert]', { timeout: 60000 })
