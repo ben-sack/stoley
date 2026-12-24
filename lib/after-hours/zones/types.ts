@@ -32,7 +32,7 @@ export interface ZoneDef {
   next?: boolean
   /** A required zone that fails sends the visitor to the simple view. Any other zone is left out and the rest carries on. */
   required?: boolean
-  /** The zone whose walls and floor it stands in. If that one fails, this one is left out too. */
+  /** The zone whose walls, floor or furniture it stands on. It is only drawn with that one, and left out if that one fails. */
   within?: ZoneId
   /** Extra images that belong to this zone, loaded and disposed with it. */
   textures?: Record<string, string>

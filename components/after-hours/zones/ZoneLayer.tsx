@@ -1,10 +1,11 @@
 'use client'
-import { Component, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useLoader, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
 import { REFLECTION } from '@/lib/after-hours/scene-manifest'
 import type { ZoneId, ZoneState, ZoneViewProps } from '@/lib/after-hours/zones/types'
+import { CHECK_MS, Stalls } from '@/lib/after-hours/zones/stalls'
 import { ZoneManager } from './loader'
 import { QUEUE, ZONES } from './registry'
 
@@ -13,12 +14,10 @@ const LATER = IDS.filter((id) => ZONES[id].loadOn !== 'first-view'), NEXT = LATE
 const HEAD_START = 2500 // ms
 const FIRST = IDS.filter((id) => ZONES[id].loadOn === 'first-view')
 const wanted = (view: ZoneViewProps['view']) => IDS.filter((id) => ZONES[id].loadOn !== 'first-view' && ZONES[id].loadOn.includes(view))
-/** A slow line gets all the time it needs. Only when nothing at all has arrived for this long is a download taken for dead. */
-const STALL_MS = 20000, CHECK_MS = 1000
-/** Counted in checks, not on the clock, so that a frozen tab or a busy machine is not taken for a dead line. Returns its own end. */
-function whenQuiet(zones: ZoneManager, then: () => void) {
-  let quiet = 0, last = zones.arrived
-  const t = setInterval(() => { if (zones.arrived !== last) { last = zones.arrived; quiet = 0 } else if (++quiet * CHECK_MS >= STALL_MS) { quiet = 0; then() } }, CHECK_MS)
+/** Looks after the downloads among `ids` and hands over the dead ones. A slow line gets all the time it needs. Returns its own end. */
+function watch(zones: ZoneManager, ids: ZoneId[], dead: (ids: ZoneId[]) => void) {
+  const stalls = new Stalls<ZoneId>()
+  const t = setInterval(() => { const d = stalls.look(ids.filter((id) => zones.get()[id]?.status === 'loading'), zones.arrived, zones.total); if (d.length) dead(d) }, CHECK_MS)
   return () => clearInterval(t)
 }
 
@@ -46,9 +45,9 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
     let on = true
     // the queue goes ahead of the rest, but the rest opens the back room, so it holds nobody up for long on a slow line
     const queue = async () => { for (const id of QUEUE) if (on) await zones.load(id) }
-    if (everything) void Promise.race([queue(), new Promise((f) => setTimeout(f, HEAD_START))]).then(() => { if (on) ids.forEach((id) => void zones.load(id)) })
+    if (everything) void Promise.race([queue(), new Promise((f) => setTimeout(f, HEAD_START))]).then(() => { if (on) ids.forEach((id) => { if (zones.get()[id]?.status !== 'error') void zones.load(id) }) }) // once in a pass is enough for what is not there
     else ids.forEach((id) => void zones.load(id))
-    const end = whenQuiet(zones, () => ids.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }))
+    const end = watch(zones, ids, (dead) => dead.forEach((id) => zones.fail(id, new Error('timed out'))))
     return () => { on = false; end() }
   }, [zones, view.view, everything])
   useEffect(() => onZones(Object.fromEntries(Object.entries(states).map(([k, s]) => [k, s!.status]))), [states, onZones])
@@ -65,22 +64,34 @@ export default function ZoneLayer({ debug, everything, onReady, onZones, ...view
 
   const settled = (id: ZoneId) => states[id]?.status === 'ready' || states[id]?.status === 'error'
   const usable = lit && FIRST.filter((id) => ZONES[id].required).every(settled)
-  useEffect(() => { if (!usable) return whenQuiet(zones, () => setStalled(true)) }, [usable, zones])
+  const light = useRef(0) // what has arrived of the reflections, which the room needs as much as its required zones
+  useEffect(() => {
+    if (usable) return
+    const stalls = new Stalls<ZoneId | 'light'>(), need = FIRST.filter((id) => ZONES[id].required)
+    const t = setInterval(() => {
+      const open: (ZoneId | 'light')[] = need.filter((id) => zones.get()[id]?.status === 'loading'); if (!lit) open.push('light')
+      if (stalls.look(open, (id) => (id === 'light' ? light.current : zones.arrived(id)), zones.total + light.current).length) setStalled(true)
+    }, CHECK_MS)
+    return () => clearInterval(t)
+  }, [usable, lit, zones])
   if (stalled && !usable) throw new Error('The room stopped loading') // same way out as above
   // a link straight to the table or the television opens with it in place
   const complete = usable && FIRST.every(settled) && wanted(view.view).every(settled)
   useEffect(() => { if (complete) { onReady(); NEXT.forEach((id) => void zones.load(id)) } }, [complete, onReady, zones])
   useEffect(() => {
     if (!usable || complete) return
-    return whenQuiet(zones, () => FIRST.forEach((id) => { if (zones.get()[id]?.status === 'loading') zones.fail(id, new Error('timed out')) }))
+    return watch(zones, FIRST, (dead) => dead.forEach((id) => zones.fail(id, new Error('timed out'))))
   }, [usable, complete, zones])
+
+  const arrived = useCallback(() => { light.current++ }, [])
 
   return (
     <>
-      <Suspense fallback={null}><Reflection onLit={setLit} alive={zones.alive} /></Suspense>
+      <Suspense fallback={null}><Reflection onLit={setLit} alive={arrived} /></Suspense>
       {lit && IDS.map((id) => {
         const s = states[id]
-        if (s?.status !== 'ready') return null
+        const room = ZONES[id].within
+        if (s?.status !== 'ready' || (room && states[room]?.status !== 'ready')) return null // nothing without what it stands in
         const View = ZONES[id].View
         const el = View ? <View zone={s.zone} loaded={loaded} {...view} /> : <primitive object={s.zone.root} />
         return ZONES[id].required ? <group key={id}>{el}</group> : <ZoneBoundary key={id} onError={(e) => zones.fail(id, e)}>{el}</ZoneBoundary>

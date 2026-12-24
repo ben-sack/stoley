@@ -49,8 +49,9 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   wall: { id: 'wall', within: 'beyond', data: wallData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], material: inLounge, View: Bar },
   // The wall by the bar with the neon, and what lies about on the floor
   games: { id: 'games', within: 'beyond', data: gamesData as unknown as ZoneData, behindWall: true, pureGlow: ['games_props'], loadOn: ['lounge', 'pool'], blend: ['bar_clear'], View: Bar },
-  // Rugs and the brick behind the television. Nothing moves; Bar only fades it in if it arrives in sight
-  tvcorner: { id: 'tvcorner', within: 'beyond', data: tvcornerData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], View: Bar },
+  // Rugs and the brick behind the television. Its aerial, tapes and lava lamp stand on the television and its stand, so it comes and goes with them.
+  // Nothing moves; Bar only fades it in if it arrives in sight
+  tvcorner: { id: 'tvcorner', within: 'lounge', data: tvcornerData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], View: Bar },
   posters: { id: 'posters', within: 'beyond', data: postersData as unknown as ZoneData, behindWall: true, loadOn: 'first-view' },
   // Behind the brick wall. Also fetched while somebody plays pool, so the short walk across rarely has to wait.
   lounge: { id: 'lounge', within: 'beyond', data: loungeData as unknown as ZoneData, behindWall: true, loadOn: ['lounge', 'pool'], nodes: ['tv_screen', ...Object.values(TV_NODES)], material: inLounge, materialKey: (_, mesh) => (mesh.name.startsWith('static_') || mesh.parent?.name.startsWith('static_') ? 'still' : 'moves'), View: Lounge },

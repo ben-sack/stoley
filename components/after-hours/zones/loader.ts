@@ -41,12 +41,17 @@ class SharedTextures {
   }
 }
 
+/** What one load holds on the graphics card. It can be ended at any moment: what is there is freed at once, and what still arrives as it comes. */
+class Held {
+  private offs: (() => void)[] = []
+  ended = false
+  own = (f: () => void) => { if (this.ended) f(); else this.offs.push(f) }
+  end = () => { if (this.ended) return; this.ended = true; const o = this.offs; this.offs = []; o.forEach((f) => f()) }
+}
+
 /** `alive` is called whenever something of it arrives. */
-async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number, alive: () => void): Promise<LoadedZone> {
-  const offs: (() => void)[] = []
-  let disposed = false
-  const own = (f: () => void) => { if (disposed) f(); else offs.push(f) } // something may still arrive after a failure
-  const dispose = () => { if (!disposed) { disposed = true; offs.forEach((f) => f()) } }
+async function loadZone(def: ZoneDef, shared: SharedTextures, aniso: number, alive: () => void, held: Held): Promise<LoadedZone> {
+  const own = held.own, dispose = held.end
   const image = async (url: string) => {
     const t = await new THREE.TextureLoader().loadAsync(url)
     own(() => free(t)); alive()
@@ -115,9 +120,11 @@ export class ZoneManager implements ZoneStore {
   private listeners = new Set<() => void>()
   private shared: SharedTextures
   private aniso: number
-  /** Goes up whenever something arrives, so that a stalled download can be told from a slow one. */
-  arrived = 0
-  alive = () => { this.arrived++ }
+  private loads: Partial<Record<ZoneId, { held: Held; done: Promise<void> }>> = {}
+  private counts: Partial<Record<ZoneId, number>> = {}
+  /** Go up whenever something arrives, for one zone and for all, so that a dead download can be told from a slow one. */
+  arrived = (id: ZoneId) => this.counts[id] ?? 0
+  total = 0
 
   constructor(gl: THREE.WebGLRenderer, private defs: Record<ZoneId, ZoneDef>) {
     this.aniso = Math.min(8, gl.capabilities.getMaxAnisotropy())
@@ -132,17 +139,29 @@ export class ZoneManager implements ZoneStore {
     this.states = next; this.listeners.forEach((l) => l())
   }
 
-  load = async (id: ZoneId) => {
+  /** The zone it stands in, and what that one stands in, that has failed. */
+  private lost(id: ZoneId): ZoneId | null {
+    for (let room = this.defs[id].within; room; room = this.defs[room].within) if (this.states[room]?.status === 'error') return room
+    return null
+  }
+
+  /** Resolves when the zone is there or has failed, for everybody who asks while it is under way. */
+  load = (id: ZoneId): Promise<void> => {
     const now = this.states[id]?.status
-    if (now === 'loading' || now === 'ready') return
-    const room = this.defs[id].within
-    if (room && this.states[room]?.status === 'error') return this.fail(id, new Error(`${room} is missing`))
-    const token = (this.tokens[id] = (this.tokens[id] ?? 0) + 1)
+    if (now === 'ready') return Promise.resolve()
+    if (now === 'loading') return this.loads[id]!.done
+    const lost = this.lost(id)
+    if (lost) { this.fail(id, new Error(`${lost} is missing`)); return Promise.resolve() }
+    const token = (this.tokens[id] = (this.tokens[id] ?? 0) + 1), held = new Held()
+    this.counts[id] = 0
+    const alive = () => { this.total++; if (!held.ended) this.counts[id]!++ }
+    let settle = () => {}
+    this.loads[id] = { held, done: new Promise((f) => { settle = f }) }
+    held.own(settle) // ended early counts as settled
     this.set(id, { status: 'loading' })
-    try {
-      const zone = await loadZone(this.defs[id], this.shared, this.aniso, this.alive)
-      if (token === this.tokens[id]) this.set(id, { status: 'ready', zone }); else zone.dispose()
-    } catch (e) { if (token === this.tokens[id]) this.fail(id, e instanceof Error ? e : new Error(String(e))) }
+    void loadZone(this.defs[id], this.shared, this.aniso, alive, held).then((zone) => { if (token === this.tokens[id]) this.set(id, { status: 'ready', zone }) },
+      (e) => { if (token === this.tokens[id]) this.fail(id, e instanceof Error ? e : new Error(String(e))) }).then(settle)
+    return this.loads[id]!.done
   }
 
   dispose = (id: ZoneId) => this.end(id, undefined)
@@ -150,14 +169,14 @@ export class ZoneManager implements ZoneStore {
     console.warn(`Zone ${id} left out:`, error.message)
     this.end(id, { status: 'error', error })
     // what stands in it would hang in the air
-    for (const o of Object.keys(this.states) as ZoneId[]) if (this.defs[o].within === id && this.states[o]?.status !== 'error') this.fail(o, new Error(`${id} is missing`))
+    for (const o of Object.keys(this.states) as ZoneId[]) if (this.states[o]?.status !== 'error' && this.lost(o)) this.fail(o, new Error(`${id} is missing`))
   }
   disposeAll = () => (Object.keys(this.states) as ZoneId[]).forEach(this.dispose)
 
   private end(id: ZoneId, s: ZoneState | undefined) {
-    const old = this.states[id]
-    this.tokens[id] = (this.tokens[id] ?? 0) + 1 // a load still under way frees itself when it arrives
+    this.tokens[id] = (this.tokens[id] ?? 0) + 1
     this.set(id, s)
-    if (old?.status === 'ready') old.zone.dispose()
+    this.loads[id]?.held.end() // the finished zone, or whatever a load under way has brought so far
+    delete this.loads[id]
   }
 }

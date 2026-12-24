@@ -65,8 +65,9 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
   test('walking freely: the bar is asked for first, and one that comes late fades in without stopping anybody', async (p) => {
     const order = []; let arrive; const held = new Promise((f) => { arrive = f }); p.on('request', (r) => { const m = r.url().match(/zones\/(bar|lounge|pool)\/model/); if (m) order.push(m[1]) }); await p.route('**/zones/bar/model.glb', async (r) => { await held; await r.continue() })
     await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 45000 }); must(order[0] === 'bar', `asked for ${order}`)
-    await p.evaluate(() => window.__afterHoursFree.place(0.2, -4.6, 0.6, -0.1)); const op = () => p.evaluate(() => window.__afterHoursOpacity('static_bar')); must((await op()) === null, 'the bar is there already'); arrive()
-    const seen = []; const t = Date.now(); while (Date.now() - t < 20000) { const o = await op(); if (o !== null) seen.push(o); if (o === 1) break; await p.waitForTimeout(25) } must(seen.at(-1) === 1 && seen.some((v) => v > 0 && v < 1), `opacity went ${seen.slice(0, 12)}`)
+    await p.evaluate(() => window.__afterHoursFree.place(0.2, -4.6, 0.6, -0.1)); const op = () => p.evaluate(() => window.__afterHoursOpacity('static_bar')); must((await op()) === null, 'the bar is there already')
+    const seeing = p.evaluate(() => new Promise((done) => { const seen = [], t = performance.now(), look = () => { const o = window.__afterHoursOpacity('static_bar'); if (o !== null) seen.push(o); if (o === 1 || performance.now() - t > 20000) done(seen); else requestAnimationFrame(look) }; look() })) // frame by frame, inside the page
+    arrive(); const seen = await seeing; must(seen.at(-1) === 1 && seen.some((v) => v > 0 && v < 1), `opacity went ${seen.slice(0, 12)}`)
   })
   const never = () => {} // a request nobody answers
   test('the corner fails while one of its pictures stalls: simple view with a message, at once', async (p) => {
@@ -97,6 +98,26 @@ const act = (p, how, id) => p.evaluate(([h, i]) => window.__afterHoursZones[h](i
     const order = []; await p.route(/zones\/(bar|wall|games|tvcorner|lounge|pool)\/model.glb/, async (r) => { order.push(r.request().url().match(/zones\/(\w+)\//)[1]); await r.continue() })
     await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => { const s = window.__afterHoursZones.states(); return ['bar', 'wall', 'games', 'tvcorner', 'lounge', 'pool'].every((z) => s[z] === 'ready') }, null, { timeout: 45000 })
     must(order.slice(0, 4).join() === 'bar,wall,games,tvcorner' && order.length === 6, `asked for ${order}`)
+  })
+  test('walking freely: the television corner is never answered: it is given up, and the back room opens', async (p) => {
+    await p.route('**/zones/lounge/model.glb', never); await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => window.__afterHoursZones.states().lounge === 'loading', null, { timeout: 15000 }); must(await p.evaluate(() => window.__afterHoursFree.map.gated), 'open too early')
+    await p.waitForFunction(() => !window.__afterHoursFree.map.gated, null, { timeout: 45000 }); const s = await states(p); must(s.lounge === 'error' && s.bar === 'ready' && s.pool === 'ready', JSON.stringify(s))
+  })
+  test('the television corner fails: what stands on it is gone too, the rest of the back room is there', async (p) => {
+    await p.route('**/zones/lounge/model.glb', (r) => r.abort()); await p.goto(lab + '?stats=1&view=pool'); await ready(p); await p.waitForFunction(() => Object.values(window.__afterHoursZones.states()).every((s) => s !== 'loading'), null, { timeout: 30000 })
+    const s = await states(p); must(s.lounge === 'error' && s.tvcorner === 'error', JSON.stringify(s)); for (const z of ['beyond', 'bar', 'wall', 'games', 'posters', 'pool']) must(s[z] === 'ready', `${z}: ${s[z]}`)
+  })
+  test('walking freely: the queue waits for the bar, and what is not there is asked for once', async (p) => {
+    const at = {}, n = {}; p.on('request', (r) => { const z = r.url().match(/zones\/(\w+)\/model/)?.[1]; if (z) { n[z] = (n[z] ?? 0) + 1; at[z] ??= Date.now() } }); let bar = 0
+    await p.route('**/zones/bar/model.glb', async (r) => { await new Promise((f) => setTimeout(f, 1200)); bar = Date.now(); await r.continue() }); await p.route('**/zones/wall/model.glb', (r) => r.fulfill({ status: 404, body: '' }))
+    await p.goto(lab + '?stats=1&move=free'); await ready(p); await p.waitForFunction(() => window.__afterHoursZones.states().pool === 'ready', null, { timeout: 45000 }); await p.waitForTimeout(500)
+    must(at.wall >= bar, `the wall was asked for ${bar - at.wall} ms before the bar came`); must(n.wall === 1, `the wall was asked for ${n.wall} times`); const s = await states(p); must(s.wall === 'error' && s.games === 'ready', JSON.stringify(s))
+  })
+  test('a zone ended while one of its pictures is still on the way: what has been decoded is freed at once', async (p) => {
+    await p.addInitScript(() => { window.__open = new Set(); const make = window.createImageBitmap, close = ImageBitmap.prototype.close; window.createImageBitmap = async (...a) => { const b = await make(...a); window.__open.add(b); return b }; ImageBitmap.prototype.close = function () { window.__open.delete(this); return close.call(this) } })
+    await p.goto(lab + '?stats=1'); await ready(p); await p.waitForFunction(() => window.__afterHoursZones.states().bar === 'ready'); await p.waitForTimeout(500); const open = () => p.evaluate(() => window.__open.size), before = await open()
+    await p.route('**/zones/games/lightmap-games.webp', never); await p.evaluate(() => { void window.__afterHoursZones.load('games') }); await p.waitForFunction((n) => window.__open.size > n, before, { timeout: 15000 }); await p.waitForTimeout(800); const during = await open()
+    await p.evaluate(() => window.__afterHoursZones.dispose('games')); const after = await open(); must(during > before && after === before, `${before} before, ${during} while loading, ${after} after`)
   })
   test('the balls are slow: Shoot says so and waits, then works', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }); await p.route('**/zones/pool/model.glb', async (r) => { await held; await r.continue() })
