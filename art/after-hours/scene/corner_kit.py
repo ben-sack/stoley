@@ -34,7 +34,7 @@ class Kit(Geo):
         if 'l' not in skip: side([(-w, -y, 0), (-w, y, 0), (-w, y, z1), (-w, -y, z1)], (-1, 0, 0))
         if 'r' not in skip: side([(w, -y, 0), (w, y, 0), (w, y, z1), (w, -y, z1)], (1, 0, 0))
         if 't' not in skip: side([(-x, -y, h), (x, -y, h), (x, y, h), (-x, y, h)], (0, 0, 1), top)
-        if 'b' not in skip: side([(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0)], (0, 0, -1))
+        if 'b' not in skip: side([(-x, -d, 0), (x, -d, 0), (w, -y, 0), (w, y, 0), (x, d, 0), (-x, d, 0), (-w, y, 0), (-w, -y, 0)] if b else [(-w, -d, 0), (w, -d, 0), (w, d, 0), (-w, d, 0)], (0, 0, -1))
         if not b: return
         for i, j, k in ((-1, -1, 'fl'), (1, -1, 'fr'), (1, 1, 'kr'), (-1, 1, 'kl')):                       # upright edges, then the ones round the top
             if not any(c in skip for c in k): side([(i * w, j * y, 0), (i * x, j * d, 0), (i * x, j * d, z1), (i * w, j * y, z1)], (i * .71, j * .7, 0))

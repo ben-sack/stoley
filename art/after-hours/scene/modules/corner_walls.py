@@ -30,14 +30,17 @@ def props(): return mat('cw_props', col=A + 'props.png', rough=.62, emit=(1, 1, 
 # ------------------------------------------------------------------ records
 def upright(g, M, x, end, h=.313, d=.313, thick=(.0042, .0055, .0075, .011), jut=.012):
     """Records from x to end, spines to the room. M is the board's front edge."""
-    i = 0
+    i = 0; last = None
     while x < end:
-        w = rng.choice(thick); c = rng.randrange(64); hh = h * rng.uniform(.985, 1); y = rng.uniform(0, jut); T = M @ at(x + w / 2, y + d / 2); u0, u1 = (c + .12) / 64, (c + .88) / 64; e = w * .46
+        w = rng.choice(thick); c = rng.randrange(64); hh = h * rng.uniform(.985, 1); y = rng.uniform(0, jut); T = M @ at(x + w / 2, y + d / 2); u0, u1 = (c + .12) / 64, (c + .88) / 64; e = w * .5
         P = lambda *p: T @ Vector(p); R = T.to_3x3()
         g.face([P(-e, -d / 2, 0), P(e, -d / 2, 0), P(e, -d / 2, hh), P(-e, -d / 2, hh)], [cell('spines', u0, 0), cell('spines', u1, 0), cell('spines', u1, 1), cell('spines', u0, 1)], lambda c, n=R @ Vector((0, -1, 0)): n)
         g.face([P(-e, -d / 2, hh), P(e, -d / 2, hh), P(e, d / 2, hh), P(-e, d / 2, hh)], [cell(rng.choice(('carton', 'paper', 'bark', 'leather')))] * 4, lambda c: (0, 0, 1))
         if i == 0: g.face([P(-e, -d / 2, 0), P(-e, d / 2, 0), P(-e, d / 2, hh), P(-e, -d / 2, hh)], [cell('teal')] * 4, lambda c, n=R @ Vector((-1, 0, 0)): n)
-        x += w; i += 1
+        else:                                                                                      # where one stands out past its neighbour, its side shows: without it one looks right through the row
+            y0, h0, c0 = last; S = lambda a, b, lo, hi, k, col: g.face([M @ Vector(q) for q in ((x, a, lo), (x, b, lo), (x, b, hi), (x, a, hi))], [cell('spines', (col + .5) / 64, .5)] * 4, lambda c, n=R @ Vector((k, 0, 0)): n)
+            S(min(y0, y), max(y0, y) + .001, 0, h0 if y0 < y else hh, 1 if y0 < y else -1, c0 if y0 < y else c); S(max(y0, y), min(y0, y) + d, min(h0, hh) - .001, max(h0, hh), 1 if h0 > hh else -1, c0 if h0 > hh else c)
+        last = (y, hh, c); x += w; i += 1
     g.face([T @ Vector(p) for p in ((e, -d / 2, 0), (e, d / 2, 0), (e, d / 2, hh), (e, -d / 2, hh))], [cell('bark')] * 4, lambda c, n=R @ Vector((1, 0, 0)): n); return x
 def pile(g, M, n, top, size=.313, spread=.10, z=0):
     """Records lying flat."""
@@ -79,7 +82,7 @@ def bench(g):
     g.block(M @ at(0, .0, .110), (w - .15, d - .08, .020), None); T = M @ at(.215, .005, h, -.05)
     g.block(T, (.43, .335, .085), None, bevel=.005, skip='b'); g.block(T @ at(0, 0, .085), (.405, .312, .004), 'steel', skip='b'); g.turn(T @ at(-.045, 0, .089), [(.142, 0), (.146, .006), (.146, .020), (.140, .024), (0, .024)], 'chrome', 26, cap='disc')
     g.turn(T @ at(.158, .100, .089), [(.028, 0), (.026, .020), (.012, .024), (.012, .046), (0, .046)], 'steel', 12); g.rod([(.158, .100, .131), (.160, -.02, .130), (.135, -.085, .122)], .0045, 'chrome', 6, True, T); g.block(T @ at(.128, -.098, .112, -.35), (.018, .030, .010), 'black'); knob(g, T @ at(.17, -.1675, .042), .013, .012); knob(g, T @ at(.13, -.1675, .042), .009, .012)
-    P = M @ at(-.275, .01, h, .10); z = pile(g, P, 13, 'sleeve_1'); g.turn(P @ at(.06, .02, z), [(.030, 0), (.046, .010), (.070, .042), (.073, .044), (.045, .014), (0, .010)], 'brass', 16)
+    P = M @ at(-.275, .01, h, .10); z = pile(g, P, 13, 'sleeve_1'); g.turn(P @ at(.06, .02, z), [(.030, 0), (.046, .010), (.070, .042), (.072, .045), (.067, .045), (.042, .014), (0, .010)], 'brass', 16)
     g.block(M @ at(-.225, .0, .130, .05), (.35, .25, .19), 'carton', bevel=0); upright(g, M @ at(.045, -.135, .130), 0, .165, .178, .178); pile(g, M @ at(.300, .02, .130, .2), 8, 'sleeve_0', .18)
     # an old lead, coiled on the floor in front of one foot
     g.rod([(x - .36 + (.075 + .004 * math.sin(i)) * math.cos(i * .62), FRONT + .46 + .068 * math.sin(i * .62), .007 + .0011 * i) for i in range(31)], .0045, 'black', 4)
@@ -109,11 +112,11 @@ def leaning_shelf(g):
         for back in (0,): g.rod([(SX + s * SW / 2, FRONT + foot - .018, 0), (SX + s * SW / 2, FRONT + .085 - .018, z1)], .0185, None, 4)
     for i, (z, d) in enumerate(BOARDS):
         g.block(M(i) @ at(0, d / 2, -.022), (SW - .02, d, .022), None, bevel=.002)
-        for s in (-1, 1): g.block(M(i) @ at(s * (SW / 2 - .012), d / 2, -.040), (.018, d, .046 + .02), None, skip='b')
+        for s in (-1, 1): g.block(M(i) @ at(s * (SW / 2 - .012), d / 2, -.040), (.018, d, .046 + .02), None)
     L = -SW / 2 + .030
     # on the floor: two cartons and a box with cables
-    F = front(SX, 0, .27); g.block(F @ at(-.225, .03, 0, .06), (.37, .33, .225), 'carton', bevel=0, skip='b'); g.block(F @ at(.205, .04, 0, -.05), (.40, .32, .20), 'basket', skip='bt'); g.block(F @ at(.205, .04, .14, -.05), (.39, .31, .01), 'black', skip='b')
-    for k in range(3): g.rod([F @ at(.205, .04, 0) @ Vector(((.12 - .02 * k) * math.cos(t * .7 + k), (.09 - .01 * k) * math.sin(t * .7 + k), .175 + .018 * k + .02 * math.sin(t * 1.3 + k))) for t in range(10)], .005, ('black', 'cream', 'red')[k], 4)
+    F = front(SX, 0, .27); g.block(F @ at(-.225, .03, 0, .06), (.37, .33, .225), 'carton', bevel=0, skip='b'); g.block(F @ at(.205, .04, 0, -.05), (.40, .32, .20), 'basket', skip='bt'); g.block(F @ at(.205, .04, .175, -.05), (.39, .31, .01), 'black', skip='b')
+    for k in range(3): g.rod([F @ at(.205, .04, 0) @ Vector(((.12 - .02 * k) * math.cos(t * .7 + k), (.09 - .01 * k) * math.sin(t * .7 + k), .205 + .018 * k + .02 * math.sin(t * 1.3 + k))) for t in range(10)], .005, ('black', 'cream', 'red')[k], 4)
     # records, with a gap where one is out
     x = upright(g, M(0), L, L + .47); upright(g, M(0), x + .012, L + .70); q = M(0) @ at(L + .735, .10, 0, 0, 0, .20); sleeve(g, q @ at(.0, .05), 'sleeve_0'); sleeve(g, q @ at(.012, .10), 'sleeve_1')
     x = upright(g, M(1), L, L + .30); T = M(1) @ at(.215, .10, .001, -.10, -.17); sleeve(g, T, 'cover_0'); sleeve(g, T @ at(.05, .03, 0, .06), 'sleeve_1'); pile(g, M(1) @ at(.215, .27, 0), 5, 'sleeve_0', .18)
@@ -128,7 +131,7 @@ def leaning_shelf(g):
     T = M(3) @ at(.345, .125, .067, .4, 0, 0); g.turn(T @ at(0, 0, 0, 0, math.pi / 2), [(0, -.028), (.060, -.028), (.066, -.022), (.066, .022), (.060, .028), (0, .028)], 'steel', 20, cap='grille_2')
     # top: a trailing plant, rolled posters, a small box
     T = M(4) @ at(-.27, .105); g.turn(T, [(.052, 0), (.068, .095), (.074, .097), (.074, .115), (.065, .115), (.063, .100), (0, .100)], 'terracotta', 16); trailing(g, T @ at(0, 0, .11))
-    for k, (r, l, tex, y, z) in enumerate(((.026, .56, 'paper', .06, 0), (.030, .50, 'cream', .125, 0), (.022, .53, 'white', .09, .046))): Q = M(4) @ at(.13 + .01 * k, y, z + r, (.05, -.04, .02)[k], 0, math.pi / 2); g.turn(Q, [(r * .8, -l / 2 + .02), (r * .8, -l / 2), (r, -l / 2), (r, l / 2), (r * .8, l / 2), (r * .8, l / 2 - .02)], tex, 12)
+    for k, (r, l, tex, y, z) in enumerate(((.026, .56, 'paper', .06, 0), (.030, .50, 'cream', .125, 0), (.022, .53, 'white', .09, .046))): Q = M(4) @ at(.13 + .01 * k, y, z + r, (.05, -.04, .02)[k], 0, math.pi / 2); g.turn(Q, [(0, -l / 2 + .02), (r * .8, -l / 2 + .02), (r * .8, -l / 2), (r, -l / 2), (r, l / 2), (r * .8, l / 2), (r * .8, l / 2 - .02), (0, l / 2 - .02)], tex, 12)
 
 def trailing(g, M):
     out = M.to_3x3() @ Vector((0, -1, 0)); side = M.to_3x3() @ Vector((1, 0, 0)); o = M.translation
@@ -174,7 +177,7 @@ def speaker_boxes(g):
 def piano(g):
     """An electric piano on splayed legs. The lid is off to one side of its years: rubbed edges, a coffee ring, papers."""
     y, w, d, z = -1.930, 1.140, .520, .635; M = logo(y, z, .040 + d / 2); f = -d / 2
-    g.block(M @ at(0, .0, 0), (w, d, .070), 'black', skip='t', bevel=.006); g.block(M @ at(0, .120, .070), (w, d - .240, .105), 'tolex', bevel=.022, skip='bf'); g.block(M @ at(0, -.0205 + .001, .072), (w - .05, .004, .062), 'steel', front='rail', skip='kbt')
+    g.block(M @ at(0, .0, 0), (w, d, .070), 'black', bevel=.006); g.block(M @ at(0, .120, .070), (w, d - .240, .105), 'tolex', bevel=.022, skip='b'); g.block(M @ at(0, -.0205 + .001, .072), (w - .05, .004, .062), 'steel', front='rail', skip='kbt')
     for s in (-1, 1): g.block(M @ at(s * (w / 2 - .020), f + .125, .069), (.040, .238, .052), 'black', bevel=.006, skip='bk')
     K = M @ at(0, f + .115, .070); k = w / 2 - .042; g.sheet(lambda u, v: K @ Vector(((u * 2 - 1) * k, -.098 + .200 * v, .026)), 'keys', 1, 1, (0, 0, 1)); g.block(K @ at(0, -.0995, 0), (2 * k, .004, .026), 'cream', skip='tbk')
     n = 43; kw = 2 * k / n                                                                      # the black keys stand up
