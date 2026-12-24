@@ -20,7 +20,7 @@ if (what === 'scroll') {
 } else {
   await go('.music', off, 0.8); await wait(3.6)
   let [x, y] = await at('.music-stage', desk ? 0.26 : 0.55, desk ? 0.42 : 0.28); await hand(x, y, 0.5); await p.mouse.down(); await hand(x - 170, y, 1.5); await p.mouse.up(); await wait(0.4)
-  ;[x, y] = await at('.music-stage', desk ? 0.24 : 0.5, desk ? 0.36 : 0.26); await hand(x, y, 0.4); await p.mouse.down(); await p.mouse.up(); await wait(3.2)
+  ;[x, y] = await at('.music-stage', desk ? 0.23 : 0.48, 0.17); await hand(x, y, 0.4); await p.mouse.down(); await p.mouse.up(); await wait(3.2)
   if (desk) { [x, y] = await at('.list li:nth-child(11) button', 0.2); await hand(x, y, 0.7); await p.mouse.click(x, y); await wait(3.4) }
   await go('.shows', off, 1.2); await wait(0.8)
   if (desk) for (const id of ['bridge', 'daytrip']) { [x, y] = await at(`[data-id=${id}]`, 0.55, 0.45); await hand(x, y, 0.6); await wait(0.5) }

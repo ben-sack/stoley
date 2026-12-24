@@ -49,7 +49,7 @@ export default function Music() {
           <a className="act line" href={r.href} target="_blank" rel="noreferrer">Open in {r.site}</a>
           {r.video && <a className="more" href={r.video} target="_blank" rel="noreferrer">Watch the video</a>}
         </p>
-        <div className="now-player">{player >= 0 && player === deck ? <Player release={releases[player]} onState={state} /> : <p>Drag through the crate or pick from the list. Play it here brings in {r.site}’s own player.</p>}</div>
+        <div className="now-player">{player >= 0 && player === deck ? <Player release={releases[player]} onState={state} /> : <p>Drag through the crate and tap a cover, or pick from the list. Play it here brings in {r.site}’s own player.</p>}</div>
         <p className="quiet" role="status">{moving ? '' : deck >= 0 ? `${releases[deck].title} is on the turntable` : ''}</p>
       </div>
       <ol className="list" aria-label="All 15 releases, newest first">

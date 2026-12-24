@@ -178,7 +178,7 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
   listen('pointerup', (e) => {
     const d = drag; drag = null; if (!d || d.moved) return
     const h = hit(e); if (!h) return
-    if ('deck' in h) on.deck(); else if (h.sleeve === at) on.choose(at); else on.browse(h.sleeve!)
+    if ('deck' in h) on.deck(); else on.choose(h.sleeve!)
   })
 
   const api = {
