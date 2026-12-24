@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Ball, rack, step, strike, tick } from './physics'
+import { PoolGame } from './game'
+import { impact } from './stroke'
 import { ball, halfWidth, radius } from './table'
 
 const distance = (a: Ball, b: Ball) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -65,6 +67,34 @@ test('straight and near-straight breaks open the rack across the table', () => {
   assert(mean('rails') > 15 && shots.every(s => s.sides >= 3))
   assert(shots.filter(s => s.pocketed === 1 || s.pocketed === 2).length >= 50)
   assert(shots.filter(s => s.scratch).length <= 20)
+})
+
+test('the shorter roll keeps the full break outcome, including scratches and rotations', () => {
+  let total = 0, hints = 0
+  for (let i = -50; i <= 50; i++) {
+    const g = new PoolGame(), reference = rack()
+    g.setAim({ angle: i * 0.02 / 50 })
+    strike(reference, g.aim)
+    let scratch = false
+    while (tick(reference)) if (reference[0].down) scratch = true
+    g.shoot()
+    let ticks = 0
+    while (g.busy && ticks < 6 / step) {
+      g.advance(step)
+      ticks++
+    }
+    assert(!g.busy)
+    total += ticks * step - impact
+    assert.deepEqual(g.balls, reference)
+    assert.equal(g.result?.scratch, scratch)
+    g.lineUp()
+    if (!g.advice) {
+      assert(g.guide().object?.pocket)
+      hints++
+    }
+  }
+  assert(total / 101 < 3.8)
+  assert(hints >= 90)
 })
 
 test('a split hit shares momentum and leaves a separate soft collision unchanged', () => {

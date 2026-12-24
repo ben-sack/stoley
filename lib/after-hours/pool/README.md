@@ -15,7 +15,7 @@ This is an engineering comparison, with no Rapier benchmark. Friction, restituti
 ## Integration
 
 - Allocate one `PoolGame` per table. Keep it while changing views. Mount **one** driver, either `PoolScene` inside Canvas or `FlatPool` in a sized container, plus `PoolControls` in HTML. All take `game`. Pass the driver `active` from the room camera/view state and optionally `reduced` to override the system preference. For touch gestures set touch-action to none on the 3D interaction surface. The flat view imports no Three modules.
-- The scene group is at floor level centred on the table, long axis Z. Transform its parent into the chosen room. Pass `plainTable` only for review with host lighting. The scene supplies no lights. Replace the preview ball and stick meshes with F's art at integration. Use `pool_ball_0` through `pool_ball_15` (0 is white) and `pool_cue` (pivot at tip, +Z to butt). The shared dimensions file documents nose endpoints and pocket centres.
+- The scene group is at floor level centred on the table, long axis Z. The scene supplies no lights. Pass the loaded nodes `pool_ball_0` through `pool_ball_15` in rack order (0 is white) and `pool_cue` (pivot at tip, +Z to butt). The shared dimensions file documents nose endpoints and pocket centres.
 - `game.onContact(fn)` returns an unsubscribe function. Convert table-local positions to world coordinates in the parent. Contact types are cue, ball, cushion and pocket. Strength is 0..1. Ignore or coalesce quiet contacts for sound. No music state is read or written.
 - The cue player is `game.player`. Attach it to the existing stats timeline slot only during pool review. Seek holds the cue and freezes play. It does not rewind ball physics. `game.frame` exposes the current cue node and grips including the ready position. Beat names are cue-back, cue-strike and cue-away. No hand layer is needed.
 - Cue clearance uses the cushion profile and collar rise from task F. The shaft pivots around the contact line, and follow-through shortens near cloth or a rail. This does not model obstacles above the table or other balls behind the cue.
@@ -29,7 +29,19 @@ node_modules/.bin/tsc --target es2020 --strict --module commonjs --resolveJsonMo
 node --test "$out"/pool/*.test.js
 ```
 
-## Break comparison
+## Aiming and timing
+
+Tap or drag on the cloth. The buttons beside Aim change it by 0.1°, like the slider's arrow keys. Power moves the cue back. Shoot is still the only way to strike. Center resets the break angle. After the break, Hint tries up to eight short, relatively straight routes to pockets at the current power and spin. It leaves aim alone if none works.
+
+Both views use `game.guide()`. Once per aim, `predict` plays a silent copy through the same fixed ticks. The white ring marks the cue ball's centre at its first contact or stop. Gold follows the first object ball to its next contact or stop. A gold ring marks a direct pot. A bank or combination can still go in beyond the line. A predicted pot doesn't rule out a later scratch.
+
+After the stroke, below 20 cm/s with no drops, the display clock gradually takes up to five solver steps per 1/600 s of playback. It returns to normal for pocket drops. Contact order, momentum and final positions stay the same. The game counts objects at rest and records a scratch before the solver returns the white. Reduced motion uses the same result with no sounds.
+
+Compared with 7f9d193, the 101 breaks below kept the same spread, contacts, pots and scratches. Time from impact to the next shot fell from 4.14 to 3.63 s on average (longest 4.89 to 4.35 s). Hint found a direct pot on 94 of 101 resulting tables.
+
+`guide.test.ts` plays 12 shots each at 0°, 15°, 30° and 45°, with 35% power towards both side pockets. All 48 potted before and after. The old geometric white line missed the actual centre at contact by up to 4.05 mm and had no object line. All 48 new contact and pocket entry points matched the solver exactly on Studio. Mean time after impact fell from 2.69 to 2.17 s.
+
+## Earlier break comparison
 
 The old solver applied each pair's impulse immediately. In a tight triangle the first neighbour took most of the momentum before the second got a turn. On the straight shot, 125 ms after the cue struck, the fastest object ball was moving at 6.66 m/s and six were below 0.30 m/s. The new peak is 3.38 m/s, with three below 0.30 m/s.
 

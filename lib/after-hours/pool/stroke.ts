@@ -67,8 +67,10 @@ function stance(goal: Stroke) {
 type CueFrame = Frame<Phase> & { stroke?: Stroke; gap?: number }
 
 export function ready(goal: Stroke): CueFrame {
-  return { time: 0, nodes: { pool_cue: stance(goal).pose(cue.readyGap) }, active: [], grips: [],
-    stroke: { ...goal }, gap: cue.readyGap }
+  // Preview power with the first part of the draw, leaving room for the backswing.
+  const gap = cue.readyGap + cue.backswing * 0.55 * goal.power
+  return { time: 0, nodes: { pool_cue: stance(goal).pose(gap) }, active: [], grips: [],
+    stroke: { ...goal }, gap }
 }
 
 function grips(gap: number): GripTarget[] {
