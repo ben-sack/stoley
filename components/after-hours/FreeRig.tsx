@@ -48,7 +48,7 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
   const walker = useMemo(() => { const w = new Walker(aspect, hooks); w.setGate(true); return w }, []) // eslint-disable-line react-hooks/exhaustive-deps -- one person per visit
   const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, [])
-  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shift: [0, 0] as [number, number], shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3(),
+  const r = useRef({ pointer: { x: 0, y: 0, over: false }, dragging: false, warm: -1, shown: null as Thing | null, tick: 0, sound: 0, ray: new THREE.Vector3(),
     run: null as number | null, k: 1, from: { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 40 }, own: new THREE.Vector3() }).current
 
   useEffect(() => { walker.setAspect(aspect, beside(width, height)) }, [walker, aspect, width, height])
@@ -170,8 +170,10 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
       p.fov = r.from.fov + ((lent ? lent.fov : p.fov) - r.from.fov) * k
       camera.position.lerpVectors(r.from.p, r.own.copy(camera.position), k); camera.quaternion.slerpQuaternions(r.from.q, camera.quaternion.clone(), k)
     }
-    if (Math.abs(camera.fov - p.fov) > 1e-3 || r.shift[0] !== p.shift[0] || r.shift[1] !== p.shift[1]) {
-      camera.fov = p.fov; camera.updateProjectionMatrix(); r.shift = p.shift
+    // asked of the camera itself: a new window size or picture quality makes the canvas work it out afresh, without the shift
+    const lens = camera.projectionMatrix.elements
+    if (Math.abs(camera.fov - p.fov) > 1e-3 || Math.abs(lens[8] + p.shift[0]) > 1e-6 || Math.abs(lens[9] + p.shift[1]) > 1e-6) {
+      camera.fov = p.fov; camera.updateProjectionMatrix()
       // a shifted lens: the picture moves aside for a panel without anything in it leaning
       camera.projectionMatrix.elements[8] = -p.shift[0]; camera.projectionMatrix.elements[9] = -p.shift[1]
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
