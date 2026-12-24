@@ -3,14 +3,14 @@
   Blender -b --factory-startup --python art/after-hours/make_cornerwalls_textures.py
 
 Reads  AH_ASSETS/tex/cornerwalls/cma_164666.jpg (Cleveland Museum of Art 2006.152, CC0), two of Stoley's covers and two of his photos in public/
-Writes AH_ASSETS/gen/cornerwalls/props.png, glow.png and atlas.json (cells as x0, y0, x1, y1, rows downwards)
+Writes AH_ASSETS/gen/cornerwalls-r2/props.png, glow.png and atlas.json (cells as x0, y0, x1, y1, rows downwards)
 
 Everything else is drawn here. Marks on papers, spines and dials are strokes and ticks: no words, names, numbers or dates."""
 import bpy, json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import ASSETS
-SRC, OUT = ASSETS + '/tex/cornerwalls/', os.environ.get('AH_CORNERWALLS', ASSETS + '/gen/cornerwalls') + '/'
+SRC, OUT = ASSETS + '/tex/cornerwalls/', os.environ.get('AH_CORNERWALLS', ASSETS + '/gen/cornerwalls-r2') + '/'
 PUBLIC = os.path.normpath(os.path.dirname(os.path.abspath(__file__)) + '/../../public') + '/'
 os.makedirs(OUT, exist_ok=True)
 SIZE = 1408
@@ -130,10 +130,11 @@ for x in (40, 92, 466, 518):
 put('rail', A)
 
 # ================================================================== amplifiers and speakers
-def tolex(w, h, c): A = flat(h, w, c, (.16, 1.0), (.07, 30)); return A
+# A pixel is 5 mm wide on the big cabinet: real pebbles are finer. So the grain is only hinted at. At three times this strength it looked like camouflage
+def tolex(w, h, c): A = flat(h, w, c, (.045, 1.0), (.035, 30)); return A
 A = tolex(144, 144, rgb(46, 43, 41)); P = Pen(A)
 for _ in range(16): a, b = rng.uniform(0, 144, 2); q = rng.uniform(0, 6.3); l = rng.uniform(4, 16); P.line([(a, b), (a + l * np.cos(q), b + l * np.sin(q))], .8, rgb(112, 104, 94), .4)
-put('tolex', A); put('tolex_red', flat(96, 96, rgb(112, 42, 33), (.07, .8), (.04, 30)))
+put('tolex', A); put('tolex_red', flat(96, 96, rgb(112, 42, 33), (.03, .8), (.03, 30)))
 A = flat(340, 128, rgb(48, 44, 41), (.13, .9), (.06, 30)); P = Pen(A)                       # the guitar case: pebbled, scuffed where it stands and at the shoulders
 for _ in range(46): a, b = rng.uniform(0, 128), rng.choice((rng.uniform(270, 340), rng.uniform(0, 340))); q = rng.normal(.4, .5); l = rng.uniform(3, 14); P.line([(a, b), (a + l * np.cos(q), b + l * np.sin(q))], .9, rgb(120, 110, 98), rng.uniform(.15, .45))
 put('case', A)

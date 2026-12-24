@@ -4,7 +4,7 @@ import json
 from .kit import *
 from .modules.pool import Geo
 
-A = (os.environ.get('AH_CORNERWALLS') or C + 'gen/cornerwalls') + '/'
+A = (os.environ.get('AH_CORNERWALLS') or C + 'gen/cornerwalls-r2') + '/'
 CELL = json.load(open(A + 'atlas.json')) if os.path.exists(A + 'atlas.json') else {}
 GRAIN = 1.8                                             # metres of walnut in one repeat
 

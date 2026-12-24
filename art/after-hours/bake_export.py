@@ -125,7 +125,7 @@ if 'pano' in ARGS:
     bpy.ops.render.render(write_still=True); bpy.data.objects.remove(po); log('pano')
 
 yup = lambda v: [round(v[0], 4), round(v[2], 4), round(-v[1], 4)]
-data = {'id': ZONE, 'white': Z['white'], 'cameras': {n: {'position': yup(p), 'target': yup(t), 'fov': f} for n, (p, t, f) in cameras.CAMS.items()} if Z['cameras'] else {}, 'lights': []}
+data = {'id': ZONE, 'white': Z['white'], 'hue': Z.get('hue', {}), 'cameras': {n: {'position': yup(p), 'target': yup(t), 'fov': f} for n, (p, t, f) in cameras.CAMS.items()} if Z['cameras'] else {}, 'lights': []}
 for o in bpy.data.objects:
     if o.type == 'LIGHT' and o.data.type != 'AREA' and zones.zone_of(o) == ZONE:
         l = o.data; d = o.matrix_world.to_quaternion() @ Vector((0, 0, -1)); p = o.matrix_world.translation

@@ -49,7 +49,7 @@ Static objects are joined into `static_<group>`. The group picks the lightmap: `
 
 Keep thin layers at least 0.4 mm apart (stickers, papers): publishing rounds positions to 1/16384 of a zone's longest side, 0.36 mm in the back room.
 
-After adding a lamp, check that no lightmap is cut off: a surface brighter than its `white` in `zones.py` loses its colour. Neon is listed in `pureGlow` in `registry.ts`. Its red is `NEON` in `materials.ts`; the emissive picture only says where the tubes are.
+After adding a lamp, check that no lightmap is cut off: a surface brighter than its `white` in `zones.py` loses its colour. Raise `white`, or, where a lamp stands right at a wall, list the group in `hue`, for all of it or past a runtime z: then only the brightness is cut. Neon is listed in `pureGlow` in `registry.ts`. Its red is `NEON` in `materials.ts`; the emissive picture only says where the tubes are.
 
 Moving parts keep a named node whose origin is the pivot. World positions, runtime axes:
 

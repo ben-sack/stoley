@@ -13,6 +13,9 @@ ZONES = {
         # brightest light each lightmap can hold, brighter is clipped. Fixed at v0.2's values so highlights do not shift when
         # objects change; a group left out gets its own 99.6th percentile
         white={'shell': 1.923, 'hifi': 4.4467, 'props': 1.8506},
+        # light above the white value keeps its colour past this runtime z, behind the arrival camera, where a lamp stands close to the plaster.
+        # In front of it the wall lamp's glow stays as it was approved
+        hue={'shell': 1.0},
         cameras=True),
     # One back room. The shell is all in `beyond`, so nothing has to match across the furniture zones that stand in it
     'beyond': dict(modules=['beyond', 'pool'], context=['corner', 'lounge', 'bar', 'shelf', 'posters', 'wall', 'tvcorner', 'games'], lightmap=1.0,
@@ -34,7 +37,7 @@ ZONES = {
     # in the front wall, behind the arrival camera. Its wall light also lights the corner
     'entrance': dict(modules=['entrance'], context=['corner', 'cornerwalls'], lightmap=.5, texels={}, white={}, cameras=False),
     # What was collected along the walls behind the arrival camera. Its two lamps light `corner` and `entrance`
-    'cornerwalls': dict(modules=['corner_walls'], context=['corner', 'entrance'], lightmap=.75, texels={}, white={'cornerwalls': 3.0}, cameras=False),
+    'cornerwalls': dict(modules=['corner_walls'], context=['corner', 'entrance'], lightmap=.75, texels={}, white={'cornerwalls': 3.0}, hue={'cornerwalls': None}, cameras=False),
     'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
 }
 
