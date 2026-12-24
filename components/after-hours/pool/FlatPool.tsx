@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useRef, type PointerEvent } from 'react'
-import { corner, cue, cushion, direction, halfLength as l, halfWidth as w,
-  pocket, pockets, radius, side, table } from '@/lib/after-hours/pool/table'
+import { corner, cue, cushion, halfLength as l, halfWidth as w,
+  pocket, pockets, Point, radius, side, table } from '@/lib/after-hours/pool/table'
 import type { PoolGame } from '@/lib/after-hours/pool/game'
+import { objectTip } from '@/lib/after-hours/pool/guide'
 import { sampleDrop } from '@/lib/after-hours/pool/drop'
 import { step } from '@/lib/after-hours/pool/physics'
 import { colorOf, PoolProps, usePoolDriver } from './driver'
@@ -52,19 +53,27 @@ function draw(canvas: HTMLCanvasElement, game: PoolGame) {
   }
   for (const { x, z } of pockets) disc(x, z, pocket.dropRadius, '#110f0d')
   const b = game.balls[0]
-  if (!game.busy) {
-    const d = direction(game.aim.angle), distance = game.guideLength()
-    ctx.strokeStyle = '#fff4caac'
-    ctx.lineWidth = radius / 12
-    ctx.setLineDash([radius, radius / 2])
-    ctx.beginPath()
-    ctx.moveTo(b.x, b.z)
-    ctx.lineTo(b.x + d.x * distance, b.z + d.z * distance)
-    ctx.stroke()
-    ctx.setLineDash([])
+  if (!game.busy && !game.cleared) {
+    const { end, object, trail } = game.guide()
+    const line = (a: Point, b: Point, color: string, ring: boolean) => {
+      ctx.strokeStyle = color
+      ctx.lineWidth = Math.max(1.5 * dpr / scale, 0.004)
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.z)
+      ctx.lineTo(b.x, b.z)
+      ctx.stroke()
+      if (ring) {
+        ctx.beginPath()
+        ctx.arc(b.x, b.z, radius, 0, 2 * Math.PI)
+        ctx.stroke()
+      }
+    }
+    line(b, end, '#fff3d5cc', true)
+    if (object) line(object.start, objectTip(object), '#ffb24a', false)
+    for (const p of trail) disc(p.x, p.z, Math.max(1.25 * dpr / scale, 0.005), '#fff3d5cc')
   }
   const node = game.frame.nodes.pool_cue
-  if (node.visible && node.position) {
+  if (!game.cleared && node.visible && node.position) {
     ctx.save()
     ctx.translate(node.position[0], node.position[2])
     ctx.rotate(game.aim.angle)
@@ -124,7 +133,13 @@ export function FlatPool(props: PoolProps) {
     const z = (event.clientY - rect.top - rect.height / 2) / scale
     game.pointAt(wide ? { x: z, z: -x } : { x, z })
   }
-  return <canvas ref={canvas} className={styles.table} aria-label="Pool table from above"
-    onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); aim(e) }}
-    onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) aim(e) }} />
+  return <div className={styles.frame}>
+    <canvas ref={canvas} className={styles.table} aria-label="Pool table from above"
+      onPointerDown={e => {
+        if (e.button || !e.isPrimary || game.busy) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        aim(e)
+      }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) aim(e) }} />
+  </div>
 }

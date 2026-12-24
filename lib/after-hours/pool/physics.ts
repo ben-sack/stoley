@@ -20,6 +20,8 @@ export interface Ball extends Point {
 export interface Shot { angle: number; power: number; english: number }
 export interface Contact {
   type: 'cue' | 'ball' | 'cushion' | 'pocket'
+  id: number
+  other?: number // second ball in a pair
   strength: number // 0..1
   position: V3 // table local
 }
@@ -76,8 +78,8 @@ export function rack() {
   return balls
 }
 
-function contact(emit: Emit | undefined, type: Contact['type'], speed: number, x: number, z: number) {
-  emit?.({ type, strength: Math.min(1, speed / breakSpeed), position: [x, ballHeight, z] })
+function contact(emit: Emit | undefined, type: Contact['type'], speed: number, x: number, z: number, id: number, other?: number) {
+  emit?.({ type, id, other, strength: Math.min(1, speed / breakSpeed), position: [x, ballHeight, z] })
 }
 
 export function strike(balls: Ball[], shot: Shot, emit?: Emit) {
@@ -87,7 +89,7 @@ export function strike(balls: Ball[], shot: Shot, emit?: Emit) {
   b.vx = d.x * speed
   b.vz = d.z * speed
   b.spin = speed * Math.max(-1, Math.min(1, shot.english))
-  contact(emit, 'cue', speed, b.x - d.x * radius, b.z - d.z * radius)
+  contact(emit, 'cue', speed, b.x - d.x * radius, b.z - d.z * radius, b.id)
 }
 
 function cloth(b: Ball, dt: number) {
@@ -142,7 +144,7 @@ function pair(a: Ball, b: Ball, impacts: Impact[], emit?: Emit) {
     const tangent = friction(vz * nx - vx * nz + a.spin + b.spin, normal * 0.045, 2)
     const jx = nx * normal - nz * tangent, jz = nz * normal + nx * tangent
     impacts.push({ a, b, jx, jz, spin: tangent / inertia })
-    contact(emit, 'ball', closing, (a.x + b.x) / 2, (a.z + b.z) / 2)
+    contact(emit, 'ball', closing, (a.x + b.x) / 2, (a.z + b.z) / 2, a.id, b.id)
   }
   return depth > tolerance || closing > tolerance
 }
@@ -208,7 +210,7 @@ function rail(b: Ball, x: number, z: number, emit?: Emit) {
     b.vx += normal * nx - tangent * nz
     b.vz += normal * nz + tangent * nx
     b.spin += tangent / inertia
-    contact(emit, 'cushion', closing, x, z)
+    contact(emit, 'cushion', closing, x, z, b.id)
   }
   return radius - distance > tolerance
 }
@@ -219,7 +221,7 @@ function boundary(b: Ball, emit?: Emit) {
   if (dx >= pocket.dropRadius && dz >= radius) return false
   const nearest = Math.min(z, dz)
   if (dx <= 0 || dz <= 0 || dx * dx + nearest * nearest <= pocket.dropRadius ** 2) {
-    contact(emit, 'pocket', Math.hypot(b.vx, b.vz), b.x, b.z)
+    contact(emit, 'pocket', Math.hypot(b.vx, b.vz), b.x, b.z, b.id)
     b.drop = enterCup(b)
     b.down = true
     b.vx = b.vz = b.rollX = b.rollZ = b.spin = 0

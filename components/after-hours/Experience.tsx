@@ -157,7 +157,8 @@ export default function Experience() {
         <h2 className="mb-4 text-lg text-[#F6ECDA]">Records</h2>
         <RecordSelector state={state} onSelect={select} large />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Pool table</h2>
-        <div className="mx-auto mb-4 aspect-[137/236] max-h-[75vh] w-full sm:aspect-[236/137] sm:max-h-none"><FlatPool game={pool} active reduced={reduced} /></div>
+        {/* Fit the table between the sticky player and the shot controls. */}
+        <div className="mx-auto mb-4 aspect-[137/236] max-h-[max(14rem,100svh-24rem)] w-full sm:aspect-[236/137] sm:max-h-[max(15rem,100svh-19rem)]"><FlatPool game={pool} active reduced={reduced} /></div>
         <PoolControls game={pool} sound={sound} />
         <h2 className="mb-4 mt-14 text-lg text-[#F6ECDA]">Television</h2>
         <TvControls tv={tv} simple reduced={reduced} />

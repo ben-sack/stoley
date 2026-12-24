@@ -112,6 +112,30 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     await btn(p, 'Go to the records').click(); await p.waitForTimeout(350)
     const a = await p.screenshot(); await p.waitForTimeout(500); const c = await p.screenshot(); must(a.equals(c), 'view still moving 350 ms after the cut')
   }, { reducedMotion: 'reduce' })
+  test('pool: touch drag, fine aim, hint and second shot', async (p) => {
+    await p.goto(lab + '?view=pool'); await ready(p)
+    await p.getByText('Tap the table to aim').waitFor()
+    const cdp = await p.context().newCDPSession(p)
+    const drag = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 380, id: 0 }] : [] })
+    await drag('touchStart', 160)
+    for (let i = 1; i <= 8; i++) await drag('touchMove', 160 + i * 9)
+    await drag('touchEnd')
+    const angle = async () => +(await p.getByRole('slider', { name: /^Aim/ }).inputValue())
+    await soon('touch drag stopped early', async () => await angle() > 0)
+    const start = await angle()
+    await btn(p, 'Fine').tap()
+    const aim = p.getByRole('slider', { name: /^Aim/ }), rect = await aim.boundingBox()
+    await p.touchscreen.tap(rect.x + rect.width * 0.8, rect.y + rect.height / 2)
+    const change = async () => parseFloat(await aim.getAttribute('aria-valuetext')) - start
+    await soon('fine aim failed to adjust and recenter', async () => {
+      const delta = await change()
+      return delta > 1.5 && delta < 2.5 && await angle() === 0
+    })
+    await btn(p, 'Center').tap(); await btn(p, 'Shoot').tap()
+    await p.getByText(/Nice shot/).waitFor({ timeout: 40000 })
+    await btn(p, 'Hint').tap(); await p.getByText('Try this line.').waitFor()
+    await btn(p, 'Shoot').tap(); await p.getByText(/Nice shot/).waitFor({ timeout: 40000 })
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   test('pool: walk over, aim by click and slider, shoot, rack again', async (p) => {
     await p.goto(lab + '?stats=1'); await ready(p); const t0 = Date.now(); await btn(p, 'Pool table').click(); await p.waitForSelector('[data-walking=true]')
     await p.waitForSelector('[data-walking=false]', { timeout: 15000 }); const s = (Date.now() - t0) / 1000; must(s > 2.3, `arrived after ${s} s`)
