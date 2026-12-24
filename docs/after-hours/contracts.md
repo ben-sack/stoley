@@ -282,10 +282,11 @@ Used by the record ritual, the TV and the pool cue. Types in `lib/after-hours/ti
 
 **State of the music.** Choosing a record never starts sound. `playback.select()` runs at once, so the interface and the audio never wait for the animation. The arm goes to the groove only when the audio element reports `playing`, and not before `record-down` has ended (in first person it is the other way round, see below). If Play is pressed earlier, the timeline skips to its end. A release without approved audio gets the whole ritual, and the arm stays at rest.
 
-**The change in first person** (Ben, 2026-12-23). With `?move=free`, a record chosen at the turntable is changed by the visitor's own two hands. Everywhere else, and always without `?move=free`, the ritual above plays.
+**The change in first person** (Ben, 2026-12-23). With `?move=free`, a record chosen at the records or at the turntable is changed by the visitor's own two hands. Without `?move=free` the ritual above plays, as always.
 
 - `ritual/pov/player.ts` is the only clock. `PACE` there is the one number for how fast it plays: 1 is the approved 12 s, needle included.
-- The movement is data and pure functions in `art/after-hours/hands/pov/` (`change.mjs`, the `*-pov.json` tracks), shared by the site and the tools that make it. The site fetches it, and the hands (`public/after-hours/hands/`, 277 KB), when somebody comes to the turntable.
+- The movement is data and pure functions in `art/after-hours/hands/pov/` (`change.mjs`, the `*-pov.json` tracks), shared by the site and the tools that make it. The site fetches it, and the hands (`public/after-hours/hands/`, 277 KB), when somebody comes to the records or the turntable.
+- On a narrow screen (`NARROW` in `Controls.tsx`) the controls fold to one line meanwhile: title, Skip change, Mute. They stay in the page, and focus goes to Skip and back.
 - **Beats** are called `pov-` and the step's name: `pov-tonearm-off`, `pov-old-record-off`, `pov-sleeve-and-record-out`, `pov-record-down`, `pov-sleeve-home`, `pov-tonearm-on`. Sounds are in `ritual/pov/sounds.ts`.
 - The ritual's player already stands at the end when a change begins, and the change is shown over it. So whatever ends one early shows the resting state: Skip, Escape, Back, walking off, the simple view, less motion. Another record ends the change first; if nothing but the needle has been touched, the old record simply stays the old record.
 - **The needle comes first.** Here Play waits (`playback.beforeSound`) until the needle is on the record, then the music starts, and the platter turns when the audio element says so. Going on after a pause lowers the lifted needle first, without a hand.

@@ -31,15 +31,21 @@ export default function ListeningCorner(p: ZoneViewProps) {
 }
 
 /** The clock of the first-person change, and what of it is not a record, a sleeve or the arm: the eyes and the hands. */
-function FirstPerson({ zone, playback, view, reduced, eyes, change }: ZoneViewProps & { change: ChangePlayer }) {
+function FirstPerson({ zone, playback, view, reduced, eyes, onChanging, change }: ZoneViewProps & { change: ChangePlayer }) {
   const platter = useMemo(() => zone.node('tt_platter'), [zone]), aspect = useThree((s) => s.size.width / s.size.height), last = useRef(platter.rotation.y)
   useEffect(() => { change.setAspect(aspect) }, [change, aspect])
   useEffect(() => () => { eyes.current = null }, [eyes])
+  useEffect(() => {
+    let was = false
+    const tell = () => { const now = change.active && change.kind !== 'lower'; if (now !== was) { was = now; onChanging(now ? { skip: change.skip } : null) } }
+    const off = change.subscribe(tell)
+    return () => { off(); if (was) onChanging(null) }
+  }, [change, onChanging])
   // before the turntable, the ritual and the camera, so that arm, record, hands and eyes always show the same moment
   useFrame((_, dt) => {
     const turned = platter.rotation.y - last.current
     last.current = platter.rotation.y
     change.advance(Math.min(dt, 0.1), turned); change.settle(playback.get().status, dt); eyes.current = change.eyes
   }, -3)
-  return <Hands change={change} near={view === 'deck' && !reduced} />
+  return <Hands change={change} near={(view === 'deck' || view === 'cabinet') && !reduced} />
 }

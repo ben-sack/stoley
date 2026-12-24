@@ -7,7 +7,7 @@ import { PoolGame } from '@/lib/after-hours/pool/game'
 import { poolSounds } from '@/lib/after-hours/pool/sounds'
 import { TV_NODES } from '@/lib/after-hours/tv/nodes'
 import { Television } from '@/lib/after-hours/tv/player'
-import { EffectsMute, MusicSwitch, Player, RecordSelector, ZoneMenu, btn } from './Controls'
+import { EffectsMute, MusicSwitch, Player, RecordPanel, RecordSelector, ZoneMenu, btn, type Changing } from './Controls'
 import { FlatPool } from './pool/FlatPool'
 import { PoolControls } from './pool/PoolControls'
 import { TvControls } from './tv/TvControls'
@@ -55,6 +55,8 @@ export default function Experience() {
   /** On the long way out of the back room. */
   const [far, setFar] = useState(false)
   const [zones, setZones] = useState<ZoneStatus>({})
+  /** A record is being changed in first person. */
+  const [changing, setChanging] = useState<Changing | null>(null)
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -167,7 +169,7 @@ export default function Experience() {
           <Boundary onError={fail}>
             <Scene view={view} state={state} playback={playback} reduced={reduced} stats={opts.stats} quality={opts.quality}
               onView={go} onSelect={select} onReady={onReady} onLost={fail}
-              sound={sound} tv={tv} pool={pool} skips={skips} onWalking={setWalking} onZones={setZones}
+              sound={sound} tv={tv} pool={pool} skips={skips} onWalking={setWalking} onZones={setZones} onChanging={setChanging}
               free={opts.free} hooks={hooks} onWalker={setWalker} onMoved={onMoved} />
           </Boundary>
         </div>
@@ -217,10 +219,7 @@ export default function Experience() {
                 <TvControls key={String(zones.lounge === 'error')} tv={tv} simple={zones.lounge === 'error'} reduced={reduced} />
               </div>
             ) : (
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                <div className="pointer-events-auto min-w-0"><RecordSelector state={state} onSelect={select} /></div>
-                <div className="pointer-events-auto w-full lg:max-w-xl"><Player state={state} playback={playback} /></div>
-              </div>
+              <RecordPanel state={state} playback={playback} onSelect={select} changing={changing} />
             )}
           </div>
           {poster && <PosterPanel id={poster} onClose={back} />}

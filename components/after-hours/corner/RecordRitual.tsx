@@ -7,7 +7,7 @@ import { RitualPlayer } from '@/lib/after-hours/ritual/player'
 import type { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
 import { POV_SOUNDS } from '@/lib/after-hours/ritual/pov/sounds'
 import type { ZoneViewProps } from '@/lib/after-hours/zones/types'
-import { btn } from '../Controls'
+import { btn, NARROW } from '../Controls'
 import { Target } from './Target'
 
 function testLabel(side: string) {
@@ -64,15 +64,17 @@ function skipControl(root: HTMLElement, players: { idle: () => boolean; skip: ()
   const key = (e: KeyboardEvent) => {
     if (shortcut && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 's') all()
   }
+  const small = window.matchMedia(NARROW)
   const update = () => {
-    const hidden = players.every((p) => p.idle())
+    const hidden = players.every((p) => p.idle()) || (small.matches && players.slice(1).some((p) => !p.idle())) // a narrow screen has it in the controls' own line
     if (hidden !== skip.hidden) skip.hidden = hidden
   }
   update()
   const offs = players.map((p) => p.subscribe(update))
+  small.addEventListener('change', update)
   root.appendChild(skip)
   window.addEventListener('keydown', key)
-  return () => { offs.forEach((off) => off()); skip.remove(); window.removeEventListener('keydown', key) }
+  return () => { offs.forEach((off) => off()); small.removeEventListener('change', update); skip.remove(); window.removeEventListener('keydown', key) }
 }
 
 /** Loading change.mjs takes a moment on a slow line. Nobody waits longer than this for it: then the record changes as it does elsewhere. */
@@ -127,15 +129,15 @@ export default function RecordRitual({ zone, state, playback, sound, view, free,
     }
   }, [canvas, player, zone, targets, sound, free, change])
 
-  // At the turntable a record is changed in first person. Everywhere else, and outside ?move=free, the ritual below does it as it always has.
-  const own = !!change && view === 'deck', close = !!change && (view === 'deck' || view === 'cabinet')
+  // Walking about, a record chosen at the records or at the turntable is changed in first person. Outside ?move=free the ritual below does it, as it always has.
+  const own = !!change && (view === 'deck' || view === 'cabinet')
   useEffect(() => {
-    if (!change || !close || change.ready) return
+    if (!change || !own || change.ready) return
     let on = true
     const late = setTimeout(() => { if (on && !change.ready) setMoves('failed') }, PATIENCE)
     import('@/art/after-hours/hands/pov/change.mjs').then((m) => { if (on) { change.setBuilders(m); setMoves('ready') } }, () => { if (on) setMoves('failed') })
     return () => { on = false; clearTimeout(late) }
-  }, [change, close])
+  }, [change, own])
   useEffect(() => { if (own) sound.effects.prepare(POV_SOUNDS) }, [own, sound])
   // The music waits for the needle. Set before anybody can press Play here, and taken away with the visitor.
   useLayoutEffect(() => {

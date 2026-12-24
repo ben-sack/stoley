@@ -1,4 +1,5 @@
 'use client'
+import { useLayoutEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { ITEMS, getItem } from '@/lib/after-hours/content'
 import type { ViewName } from '@/lib/after-hours/scene-manifest'
@@ -72,5 +73,50 @@ export function EffectsMute({ muted, onMute }: { muted: boolean; onMute: (muted:
 /** For places where the player itself is not shown. */
 export function MusicSwitch({ state, playback }: { state: PlaybackState; playback: Playback }) {
   return <button type="button" className={`${btn} bg-black/50`} onClick={playback.toggle}>{state.status === 'playing' ? 'Pause music' : 'Play music'}</button>
+}
+
+/** Where the controls would cover the turntable. */
+export const NARROW = '(max-width: 640px), (max-height: 500px)'
+/** A change of record that is being shown: its own way to end it. */
+export interface Changing { skip: () => void }
+
+/**
+ * Records and player. On a narrow screen they fold to one line while a record is changed, because they would hide the platter just when records
+ * come off and go on. Nothing is taken out of the page, so what was chosen, scrolled or focused is still there afterwards.
+ */
+export function RecordPanel({ state, playback, onSelect, changing }: { state: PlaybackState; playback: Playback; onSelect: (id: string) => void; changing: Changing | null }) {
+  const [narrow, setNarrow] = useState(false), full = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), skip = useRef<HTMLButtonElement>(null), before = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const q = window.matchMedia(NARROW), read = () => setNarrow(q.matches)
+    read(); q.addEventListener('change', read)
+    return () => q.removeEventListener('change', read)
+  }, [])
+  const folded = narrow && !!changing, title = getItem(state.id)!.title
+  // The button that was pressed is about to disappear: its focus waits on Skip and goes back to it. Focus that is elsewhere stays there.
+  useLayoutEffect(() => {
+    const at = document.activeElement as HTMLElement | null
+    if (folded) { if (full.current?.contains(at)) { before.current = at; skip.current?.focus({ preventScroll: true }) } return }
+    const back = before.current
+    before.current = null
+    if (back && (!at || at === document.body || line.current?.contains(at))) { back.focus({ preventScroll: true }); if (document.activeElement !== back) full.current?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true }) }
+  }, [folded])
+  return (
+    <>
+      <p role="status" className="sr-only">{folded ? `Changing the record to ${title}` : ''}</p>
+      <div ref={line} hidden={!folded} role="group" aria-label="Changing the record" className="pointer-events-auto">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm text-[#F6ECDA]">{title}</p>
+          <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={changing?.skip}>Skip change</button>
+          <button type="button" className={`${btn} bg-black/50`} aria-pressed={state.muted} onClick={() => playback.setMuted(!state.muted)}>{state.muted ? 'Unmute' : 'Mute'}</button>
+        </div>
+      </div>
+      <div ref={full} hidden={folded}>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="pointer-events-auto min-w-0"><RecordSelector state={state} onSelect={onSelect} /></div>
+          <div className="pointer-events-auto w-full lg:max-w-xl"><Player state={state} playback={playback} /></div>
+        </div>
+      </div>
+    </>
+  )
 }
 export { btn }

@@ -20,6 +20,7 @@ interface Props {
   sound: SoundOwner; tv: Television; pool: PoolGame; skips: number
   onView: (v: ViewName) => void; onSelect: (id: string) => void; onReady: () => void; onLost: () => void
   free: boolean; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void
+  onChanging: (c: { skip: () => void } | null) => void
   onWalking: (walking: boolean) => void; onZones: (s: ZoneStatus) => void
 }
 

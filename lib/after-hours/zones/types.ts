@@ -100,6 +100,8 @@ export interface ZoneViewProps {
   tv: Television
   pool: PoolGame
   eyes: EyesRef
+  /** A first-person change of record has begun (with a way to skip it) or ended. */
+  onChanging: (c: { skip: () => void } | null) => void
   onView: (v: ViewName) => void
   onSelect: (id: string) => void
 }
