@@ -26,7 +26,8 @@ class Kit(Geo):
                 uv = [(p[u] / GRAIN + o[0], p[v] / GRAIN + o[1]) for p in pts]; slot = 1
             else:
                 lo = [min(p[k] for p in pts) for k in range(3)]; hi = [max(p[k] for p in pts) for k in range(3)]; f = lambda p, k: (p[k] - lo[k]) / ((hi[k] - lo[k]) or 1); m = .06 if not pic else 0
-                flip = n.y > .5 or n.x < -.5; uv = [cell(pic or tex, m + (1 - 2 * m) * (1 - f(p, u) if flip else f(p, u)), m + (1 - 2 * m) * f(p, v)) for p in pts]; slot = 0
+                flip = n.y > .5 or n.x < -.5; su, sv = (1, 1) if pic or tex != 'tolex' else [(hi[k] - lo[k]) / max(hi[u] - lo[u], hi[v] - lo[v]) for k in (u, v)]      # its grain must not be drawn out on a long side
+                uv = [cell(pic or tex, m + (1 - 2 * m) * su * (1 - f(p, u) if flip else f(p, u)), m + (1 - 2 * m) * sv * f(p, v)) for p in pts]; slot = 0
             W = R @ n; s.face([q(*p) for p in pts], uv, lambda c: W, slot)
         z1 = h - b; x, y = w - b, d - b
         if 'f' not in skip: side([(-x, -d, 0), (x, -d, 0), (x, -d, z1), (-x, -d, z1)], (0, -1, 0), front)
