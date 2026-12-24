@@ -58,6 +58,7 @@ export const GATE: P2[] = fromPlan(room.gate)
 // The pool table and lamp are part of beyond. Only the balls and cue are in pool.
 const furniture: Partial<Record<ZoneId, string[]>> = {
   entrance: ['entrance_door', 'coats'],
+  cornerwalls: ['umbrellas', 'bench', 'guitar_case', 'leaning_shelf', 'paper_lamp', 'corner_plant', 'speaker_boxes', 'piano', 'piano_stool'],
   shelf: ['far_shelf'],
   bar: ['counter', 'back_bar', 'bar_bottles', 'stool_0', 'stool_1', 'stool_2'],
   wall: ['wall_shelf', 'wall_crate', 'wall_records'],

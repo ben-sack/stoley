@@ -10,12 +10,14 @@ import postersData from '@/lib/after-hours/zones/posters.json'
 import wallData from '@/lib/after-hours/zones/wall.json'
 import gamesData from '@/lib/after-hours/zones/games.json'
 import tvcornerData from '@/lib/after-hours/zones/tvcorner.json'
+import cornerwallsData from '@/lib/after-hours/zones/cornerwalls.json'
 import poolData from '@/lib/after-hours/zones/pool.json'
 import { TV_NODES } from '@/lib/after-hours/tv/nodes'
 import BackRoom from '../back/BackRoom'
 import Bar from '../back/Bar'
 import Lounge from '../back/Lounge'
 import PoolTable from '../back/PoolTable'
+import CornerWalls from '../corner/CornerWalls'
 import { corner } from '../corner/zone'
 import { withBounce } from './materials'
 
@@ -40,6 +42,8 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   corner: { ...corner, id: 'corner', data: cornerData as unknown as ZoneData, loadOn: 'first-view', required: true },
   // In the front wall, behind the arrival camera: whoever turns round sees it at once
   entrance: { id: 'entrance', data: entranceData as unknown as ZoneData, loadOn: 'first-view' },
+  // Along the walls behind the arrival camera. Not in the first view, but next after the bar: somebody may turn round at once
+  cornerwalls: { id: 'cornerwalls', data: cornerwallsData as unknown as ZoneData, loadOn: ['lounge', 'pool'], View: CornerWalls },
   // Seen through the opening from the overview, so they are part of the first view even though the corner works without them.
   beyond: { id: 'beyond', data: beyondData as unknown as ZoneData, behindWall: true, loadOn: 'first-view', nodes: ['pool_balls_far'], material: onTable, View: BackRoom },
   // The bottles over the posters: all that the arrival camera sees of the bar
@@ -58,6 +62,6 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   pool: { id: 'pool', within: 'beyond', data: poolData as unknown as ZoneData, behindWall: true, loadOn: ['pool'], nodes: [...Array.from({ length: 16 }, (_, i) => `pool_ball_${i}`), 'pool_cue'], material: onTable, View: PoolTable },
 }
 /** Walking freely, these come one after the other as soon as the first view is there, and then all the rest. */
-export const QUEUE: ZoneId[] = ['bar', 'wall', 'games', 'tvcorner']
+export const QUEUE: ZoneId[] = ['bar', 'cornerwalls', 'wall', 'games', 'tvcorner']
 /** The zone a view cannot do without. The camera waits in the opening until it is there. */
 export const NEEDS: Partial<Record<string, ZoneId>> = { lounge: 'lounge' }

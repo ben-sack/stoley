@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { V3 } from '../scene-manifest'
 import { FEEL } from './config'
 import { dist, hit, WalkMap, type P2 } from './map'
-import { beside, BOOKS, GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose } from './things'
+import { beside, BOOKS, GATE, lookAt, middle, SOLIDS, standAt, THINGS, type Pose, solidsWithout } from './things'
 import { Walker, wheelPx } from './walker'
 
 const WIDE = 1.6, PHONE = 390 / 844, R = FEEL.body.radius, frame = 1 / 60
@@ -266,4 +266,11 @@ test('failed furniture stops blocking both walks and floor clicks, only for this
   w.setZones({ wall: 'ready', lounge: 'ready', posters: 'ready' })
   assert.ok(!w.map.reachable(floor))
   assert.match(w.near()!.id, /^poster/)
+})
+test('every solid that belongs to a zone is taken away with it, and only those', () => {
+  const all = ['entrance', 'cornerwalls', 'shelf', 'bar', 'wall', 'games', 'tvcorner', 'lounge'] as const, ids = (s: { id: string }[]) => s.map((x) => x.id)
+  const gone = all.flatMap((z) => { const rest = ids(solidsWithout(new Set([z]))); return ids(SOLIDS).filter((id) => !rest.includes(id)) })
+  // plan.py: what is left without them is the shell, the listening corner itself and the pool table, which is part of the back room
+  assert.deepEqual(ids(SOLIDS).filter((id) => !gone.includes(id)).sort(), ['back_wall', 'brick_ext', 'cabinet', 'chair', 'far_left', 'far_right', 'far_wall', 'front_wall', 'header', 'lamp_base', 'lamp_pole', 'lamp_shade', 'left_wall', 'low_table', 'plant', 'pool_lamp', 'pool_table', 'right_wall', 'side_table', 'speaker_l', 'speaker_r'])
+  assert.equal(new Set(gone).size, gone.length, 'a solid belongs to two zones')
 })

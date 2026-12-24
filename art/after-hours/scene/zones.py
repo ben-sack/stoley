@@ -6,7 +6,7 @@ from .kit import *
 ZONES = {
     'corner': dict(
         modules=['room_shell', 'cabinet', 'turntable', 'records', 'speakers', 'lamps', 'lounge_chair', 'props', 'foreground'],
-        context=['beyond', 'lounge', 'bar', 'shelf', 'posters', 'entrance', 'tvcorner', 'games'],  # zones whose light and surfaces must be there while this one bakes
+        context=['beyond', 'lounge', 'bar', 'shelf', 'posters', 'entrance', 'tvcorner', 'games', 'cornerwalls'],  # zones whose light and surfaces must be there while this one bakes
         lightmap=1.0,                # lightmap size relative to the px argument
         # spend texels where the camera looks: ceiling, side wall and floor edge get about a tenth
         texels={'shell': lambda c: .32 if c.z > 2.6 or c.x > 4 else 1},
@@ -32,7 +32,9 @@ ZONES = {
     'games': dict(modules=['wall_games', 'floor_clutter'], context=['corner', 'beyond', 'lounge', 'bar', 'shelf', 'posters', 'wall', 'tvcorner'], lightmap=1.25,
         texels={'games': lambda c: .3 if c.z < .06 else .55 if c.y > 8.5 or c.y < 6.03 else 1}, white={'games': 4.0}, cameras=False),
     # in the front wall, behind the arrival camera. Its wall light also lights the corner
-    'entrance': dict(modules=['entrance'], context=['corner'], lightmap=.5, texels={}, white={}, cameras=False),
+    'entrance': dict(modules=['entrance'], context=['corner', 'cornerwalls'], lightmap=.5, texels={}, white={}, cameras=False),
+    # What was collected along the walls behind the arrival camera. Its two lamps light `corner` and `entrance`
+    'cornerwalls': dict(modules=['corner_walls'], context=['corner', 'entrance'], lightmap=.75, texels={}, white={'cornerwalls': 3.0}, cameras=False),
     'pool': dict(modules=['pool_play'], context=[], lightmap=1.0, texels={}, white={}, cameras=False),       # nothing here is baked
 }
 

@@ -50,6 +50,9 @@ AWAITED = {
     'wall_games': [solid('cue_rack', rect(-3.2, 6.056, -3.105, 6.514), 1.8, 'bar'), solid('ledge', rect(-3.2, 6.53, -3.05, 7.06), 1.4, 'bar')],
     'floor_clutter': [solid('crates', rect(-3.2, 5.69, -2.86, 6.04), .83, 'bar'), solid('flight_case', rect(-.62, 8.565, -.04, 8.9), .81, 'bar')],
     'tv_corner': [solid('tv_shelf', rect(-1.66, 2.22, -.64, 2.43), 1.56, 'lounge', z0=1.17)],      # SHELF in tv_corner.py. The rugs are flat; the rest hangs over the stand or above head height
+    # SOLIDS in corner_walls.py
+    'corner_walls': [solid('umbrellas', rect(1.20, -4.0, 1.44, -3.72), .92, 'built'), solid('bench', rect(1.50, -4.0, 2.46, -3.58), .62, 'built'), solid('guitar_case', rect(2.46, -4.0, 2.94, -3.56), 1.12, 'built'), solid('leaning_shelf', rect(2.96, -4.0, 3.92, -3.46), 2.12, 'built'),
+        solid('paper_lamp', rect(4.02, -3.25, 4.36, -2.91), 1.52, 'built'), solid('corner_plant', rect(-2.40, -4.0, -1.72, -3.36), 1.62, 'built'), solid('speaker_boxes', rect(-2.40, -3.30, -1.90, -2.66), 1.42, 'built'), solid('piano', rect(-2.40, -2.52, -1.78, -1.34), .98, 'built'), solid('piano_stool', rect(-1.94, -2.12, -1.56, -1.76), .50, 'built')],
     'sofa': [solid('sofa', rect(-2.95, 4.728, -.95, 5.672), .934, 'lounge', 'sofa')],
 }
 def modelled(name): return os.path.exists(f'{HERE}/../../../art/after-hours/scene/modules/{name}.py')

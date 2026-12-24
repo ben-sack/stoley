@@ -16,6 +16,7 @@ What parallel workers may rely on. Only the integrator edits this file; ask for 
 |---|---|---|---|
 | `corner` | −2.40 to 4.50 | 4.00 to −2.30 | Listening corner, with its front wall behind the arrival camera. Required, first view |
 | `entrance` | −1.46 to 1.14 | 4.15 to 3.36 | Door, mat, coats and wall light in the front wall. Optional, first view, at most 250 KB. Its lamp is baked only and lights the corner |
+| `cornerwalls` | −2.40 to 4.50 | 4.00 to 1.30 | What stands and hangs along the front wall and the left wall, behind the arrival camera. On demand, second in `QUEUE`, right behind `bar`; if it arrives in sight it fades in. No moving nodes. Its two lamps are baked only, without bounce, and faded by direction so that nothing of them reaches the arrival view; their light on plaster and floor is in `corner` |
 | `beyond` | −3.20 to 4.50 | −2.30 to −8.90 | The back room of floor plan A: shell, beams, lounge pendant, pool table and lamp, coarse balls. Optional, first view |
 | `shelf` | inside `beyond` | | The bottles over the posters: all the arrival camera sees of the bar. Optional, first view |
 | `bar` | inside `beyond` | | Counter, back bar, stools, pendants. Optional, fetched right after the first view (`next`), before every other on-demand zone. If it arrives in sight it fades in. Plan x −1.24 to −0.90, y 7.22 to 7.48 on the counter stays free for the booking cards |
@@ -44,7 +45,7 @@ An object belongs to one zone. It must not stick out into another, because each 
 
 ## Node names and pivots
 
-Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `rugwall` (in `tvcorner`), `games`, `bar`, `shelf`, `posters`, `wall` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
+Static objects are joined into `static_<group>`. The group picks the lightmap: `shell`, `hifi` and `props` in `corner`, and `beyond` in `beyond`. The new zones add `pool` (in `beyond`), `rugwall` (in `tvcorner`), `cornerwalls`, `games`, `bar`, `shelf`, `posters`, `wall` and `tv` (in `lounge`). Group names are unique within a zone, and none may be the start of another.
 
 Keep thin layers at least 0.4 mm apart (stickers, papers): publishing rounds positions to 1/16384 of a zone's longest side, 0.36 mm in the back room.
 
@@ -141,7 +142,7 @@ Two lightmap traps:
 
 Every lightmap is denoised after the bake (`scene/denoise.py`), because Cycles' own switch does nothing for bakes. Tested on the corner's three whole atlases at 512 px and 96 samples against 1024 samples: less error than the old median filter in every group, near the edges of islands as well as inside them, and brightness within about 1%.
 
-Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `wall` and `games`, then `tvcorner`, then the rest. That order is `QUEUE` in `registry.ts`, and holds when walking freely; the rest joins after 2.5 s at the latest, because it opens the back room. The fixed views fetch `bar`, and the others when they are opened.
+Budget: 6 MB for each further zone, counting shared textures it is the first to use. The first view stays at or under 12 MB. It stood at 10.84 MB on 2026-12-23 with trial lightmaps. Of what is left, `entrance` may use 250 KB; the clutter zones `cornerwalls`, `wall`, `games` and `tvcorner` get nothing in the first view. They load after it: `bar` first, then `cornerwalls`, which is behind whoever has just arrived, then `wall` and `games`, then `tvcorner`, then the rest. That order is `QUEUE` in `registry.ts`, and holds when walking freely; the rest joins after 2.5 s at the latest, because it opens the back room. The fixed views fetch `bar`, and the others when they are opened.
 
 ## Commands
 

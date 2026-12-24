@@ -11,7 +11,7 @@ import type { Eyes } from '@/art/after-hours/hands/pov/change.mjs'
 export type EyesRef = { current: (Eyes & { run: number }) | null }
 
 /** Every zone the site knows. Add the id here, then its entry in components/after-hours/zones/registry.ts. */
-export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'games' | 'tvcorner'
+export type ZoneId = 'corner' | 'entrance' | 'beyond' | 'bar' | 'shelf' | 'lounge' | 'pool' | 'posters' | 'wall' | 'games' | 'tvcorner' | 'cornerwalls'
 
 /** lib/after-hours/zones/<id>.json, written by art/after-hours/postprocess.sh. Never edit it by hand. */
 export interface ZoneData {

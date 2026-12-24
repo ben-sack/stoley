@@ -1,0 +1,73 @@
+{
+  "id": "cornerwalls",
+  "cameras": {},
+  "lights": [
+    {
+      "name": "L_dome",
+      "type": "point",
+      "position": [
+        -2.155,
+        0.975,
+        2.335
+      ],
+      "color": [
+        1.0,
+        0.56,
+        0.26
+      ],
+      "intensity": 1.035
+    },
+    {
+      "name": "L_dome_up",
+      "type": "point",
+      "position": [
+        -2.145,
+        1.15,
+        2.335
+      ],
+      "color": [
+        1.0,
+        0.56,
+        0.26
+      ],
+      "intensity": 0.31
+    },
+    {
+      "name": "L_paper_0",
+      "type": "point",
+      "position": [
+        4.19,
+        0.62,
+        3.08
+      ],
+      "color": [
+        1.0,
+        0.66,
+        0.38
+      ],
+      "intensity": 2.005
+    },
+    {
+      "name": "L_paper_1",
+      "type": "point",
+      "position": [
+        4.19,
+        1.12,
+        3.08
+      ],
+      "color": [
+        1.0,
+        0.66,
+        0.38
+      ],
+      "intensity": 2.451
+    }
+  ],
+  "lightmaps": {
+    "cornerwalls": {
+      "path": "/after-hours/zones/cornerwalls/lightmap-cornerwalls.webp",
+      "scale": 3.0
+    }
+  },
+  "model": "/after-hours/zones/cornerwalls/model.glb"
+}
