@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { credit, photos, print, releases, titles, type Book, type Release } from '@/lib/after-hours/books/content'
+import { credit, releases, titles, type Book, type Release } from '@/lib/after-hours/books/content'
+import { photos } from '@/lib/after-hours/books/photos'
 import { spread, swipe, turn, type Direction, type Width } from '@/lib/after-hours/books/pages'
 import s from './book.module.css'
 
@@ -28,8 +29,8 @@ function Page({ book, index, copy = false }: { book: Book; index: number; copy?:
     <article className={s.page} data-page={index + 1}>
       <div className={s.head} aria-hidden><span>Stoley</span><i>{titles[book]}</i></div>
       {photo && <figure className={s.photo}>
-        <div><img src={print(photo.id)} alt={photo.alt} draggable={false} /></div>
-        <figcaption>{photo.caption}</figcaption>
+        <div><img src={photo.src} alt={photo.alt} draggable={false} /></div>
+        <figcaption>{photo.venue && <span>{photo.venue}</span>}{photo.caption}</figcaption>
         {index === photos.length - 1 && <Credit />}
       </figure>}
       {record && <div className={s.record}>
@@ -145,9 +146,10 @@ export function BookList() {
           {titles[id]} <span aria-hidden>{open === id ? '−' : '+'}</span>
         </button></h3>
         {open === id && (id === 'green' ? <>
-          <ol>{photos.map((p) => <li key={p.id}>
-            <a href={print(p.id)} target="_blank" rel="noopener noreferrer">
-              <img src={print(p.id, true)} loading="lazy" alt={p.alt} />{p.caption}
+          <ol>{photos.map((p) => <li key={p.src}>
+            <a href={p.src} target="_blank" rel="noopener noreferrer">
+              <img src={p.thumb} loading="lazy" alt={p.alt} />
+              <span>{p.venue && <>{p.venue}<br /></>}{p.caption}</span>
             </a>
           </li>)}</ol>
           <Credit />

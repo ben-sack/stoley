@@ -10,7 +10,7 @@ export const credit: Line = toCome('Photo credits to come')
 
 const boston = 'Roadrunner, Boston, FISHER Tour'
 const daytrip = 'DayTrip In the Park with SIDEPIECE & LOVRA, Los Angeles'
-export const photos = [
+export const road = [
   { id: 'boston-1', caption: boston, alt: 'Amber spotlights fan out above the decks and the crowd.' },
   { id: 'boston-2', caption: boston, alt: 'From behind the DJ, two white beams fall on the audience.' },
   { id: 'daytrip-1', caption: daytrip, alt: 'The DJ faces the camera with arms raised under a green canopy.' },
@@ -32,7 +32,7 @@ export interface Release {
 
 // docs/after-hours/roadmap.md, Releases. Annie follows Ben's label correction.
 export const releases: Release[] = [
-  { title: 'Twilight Zone', year: 2026, type: 'Single', label: 'ClubView Records', site: 'Spotify', href: 'https://open.spotify.com/track/4inrAwk18FsTHlnRdOZ44w' },
+  { title: 'Twilight Zone', year: 2026, type: 'Single', label: 'ClubView Records', site: 'Spotify', href: 'https://open.spotify.com/track/4inrAwk18FsTHlnRdOZ44w', cover: '/after-hours/books/twilight-zone.webp' },
   { title: 'Seeking Pleasure', year: 2025, type: 'Single', label: 'Insomniac\'s In / Rotation', site: 'Spotify', href: 'https://open.spotify.com/track/03eCZwVZ6nWfeXqDqiqwZF', cover: '/covers/seeking-pleasure.jpg' },
   { title: 'Annie', year: 2024, type: 'Single', label: 'ClubView Records', site: 'Spotify', href: 'https://open.spotify.com/track/1Sc2fUIyWVFJ8OCYytsdHu', cover: '/covers/annie.jpg' },
   { title: 'Push That', year: 2024, type: 'Single', label: 'Fisher\'s Catch & Release', site: 'Spotify', href: 'https://open.spotify.com/track/1xOYdelTPr55KdHr3iiojn', cover: '/covers/push-that.jpg' },

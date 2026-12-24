@@ -1,20 +1,35 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
-import { photos, print, releases } from './content'
+import { POSTERS } from '../posters/content'
+import { releases, road } from './content'
+import { photos } from './photos'
 import { spread, swipe, turn } from './pages'
 
 test('each photograph has the supplied caption, a description, a web copy and a thumbnail', () => {
   const boston = 'Roadrunner, Boston, FISHER Tour'
   const daytrip = 'DayTrip In the Park with SIDEPIECE & LOVRA, Los Angeles'
-  assert.deepEqual(photos.map(p => [p.id, p.caption]), [
+  assert.deepEqual(road.map(p => [p.id, p.caption]), [
     ['boston-1', boston], ['boston-2', boston], ['daytrip-1', daytrip], ['daytrip-2', daytrip],
     ['exchange-1', 'Night Trip, Exchange LA'], ['cruise-1', 'Friendship Cruise Festival, Miami to Belize'],
   ])
   for (const p of photos) {
     assert.ok(p.alt.length && p.alt !== p.caption)
-    const size = (small: boolean) => statSync('public' + print(p.id, small)).size
-    assert.ok(size(true) > 0 && size(true) < size(false))
+    const size = statSync('public' + p.thumb).size
+    assert.ok(size > 0 && size < statSync('public' + p.src).size)
+  }
+})
+
+test('all eight poster photos appear once, grouped by venue and retaining their original captions', () => {
+  const prints = Object.values(POSTERS).flatMap(p => p.media).filter(m => m.kind === 'photo')
+  assert.equal(photos.length, 14)
+  assert.equal(new Set(photos.map(p => p.src)).size, 14)
+  assert.deepEqual(photos.map(p => p.src.split('/').pop()!.split('-')[0]),
+    ['boston', 'boston', 'daytrip', 'daytrip', 'sound', 'sound', 'sound', 'exchange',
+      'brooklyn', 'brooklyn', 'pinnacle', 'pinnacle', 'london', 'cruise'])
+  for (const m of prints) {
+    const p = photos.find(p => p.src === m.src)!
+    assert.deepEqual([p.caption, p.alt, p.thumb], [m.caption, m.alt, m.thumb])
   }
 })
 
@@ -29,11 +44,10 @@ test('releases follow the roadmap in order, with individual links and only suppl
     const r = releases[i]
     assert.deepEqual([r.title, String(r.year), r.type, r.label, `[${r.site}](${r.href})`],
       [title, year, type, label.split(' (Ben')[0], link])
-    assert.equal(Boolean(r.cover), !local.startsWith('**No**'))
-    if (r.cover) {
-      assert.equal(r.cover, '/covers/' + title.toLowerCase().replace(/!/g, '').replace(/ /g, '-') + '.jpg')
-      assert.ok(statSync('public' + r.cover).size)
-    }
+    if (title === 'Twilight Zone') assert.equal(r.cover, '/after-hours/books/twilight-zone.webp')
+    else if (local.startsWith('**No**')) assert.equal(r.cover, undefined)
+    else assert.equal(r.cover, '/covers/' + title.toLowerCase().replace(/!/g, '').replace(/ /g, '-') + '.jpg')
+    if (r.cover) assert.ok(statSync('public' + r.cover).size)
   })
 })
 

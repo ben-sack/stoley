@@ -69,7 +69,7 @@ async function room(phone) {
   const initial = await status()
   // The five sleeves already on the record shelf load independently of the books.
   const shelf = ['kilimanjaro', 'annie', 'seeking-pleasure', 'push-that', 'yesu'].map(id => '/covers/' + id + '.jpg')
-  const early = () => requests.filter(u => u.startsWith('/after-hours/books/') || (u.startsWith('/covers/') && !shelf.includes(u)))
+  const early = () => requests.filter(u => /^\/after-hours\/(books|posters)\//.test(u) || (u.startsWith('/covers/') && !shelf.includes(u)))
   assert.deepEqual(early(), [])
   await capture(p, 'arrival-' + size)
   for (const book of ['green', 'brown']) {
@@ -81,6 +81,7 @@ async function room(phone) {
     await capture(p, book + '-' + size)
     assert.equal(await p.locator('[data-book] article').count(), phone ? 1 : 2)
     if (book === 'green') assert.equal(early().length, phone ? 1 : 2)
+    else assert.equal(await p.locator('article img').first().getAttribute('src'), '/after-hours/books/twilight-zone.webp')
     if (phone) await swipe(p, 310, 75)
     else await p.keyboard.press('ArrowRight')
     await settled(p)
@@ -100,8 +101,19 @@ async function room(phone) {
       await settled(p)
       assert.equal(await first(p), '3')
     }
-    if (book === 'green') await p.keyboard.press('Escape')
-    else await button(p, 'Back').click()
+    if (book === 'green') {
+      if (!phone) {
+        for (let n = 5; n <= 13; n += 2) {
+          await p.keyboard.press('ArrowRight')
+          await settled(p)
+          assert.equal(await first(p), String(n))
+          assert.equal(new Set(early()).size, n + 1)
+          if (n === 5 || n === 13) await capture(p, 'green-' + n)
+        }
+        await p.locator('article[data-page="14"]').getByText('[Photo credits to come]', { exact: true }).waitFor()
+      }
+      await p.keyboard.press('Escape')
+    } else await button(p, 'Back').click()
     await p.waitForSelector('[data-mode=free]')
     assert.equal(await p.locator('[data-book]').count(), 0)
     assert.equal(await status(), initial)
@@ -154,10 +166,12 @@ async function simple() {
   await green.focus()
   await p.keyboard.press('Enter')
   assert.equal(await p.locator('ol a[href^="/after-hours/books/"]').count(), 6)
+  assert.equal(await p.locator('ol a[href^="/after-hours/posters/"]').count(), 8)
   await p.getByText('[Photo credits to come]', { exact: true }).waitFor()
   await button(p, 'The records').click()
   assert.equal(await p.locator('ol li a[href^="https://"]').count(), 15)
   assert.equal(await p.locator('ol img[src^="/covers/"]').count(), 13)
+  assert.equal(await p.locator('ol img[src$="/twilight-zone.webp"]').count(), 1)
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await p.close()
   console.log('simple lists passed')
