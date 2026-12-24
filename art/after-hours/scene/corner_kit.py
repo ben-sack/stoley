@@ -83,12 +83,14 @@ def curve(pts, steps=5):
     for a, b, c, d in zip(P, P[1:], P[2:], P[3:]):
         for i in range(steps): t = i / steps; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     return out + [P[-2]]
-def near(o, side, full=.12, none=.50):
+def near(o, side, none):
     """Keep a baked lamp's direct light in this end of the room. Ben approved the arrival view without these lamps, and everything it shows lies
-    further towards +Y. Light fades out by the direction it leaves in: whole up to `full`, nothing from `none` on, as shares of +Y. What soon meets the
+    further towards +Y. Light fades out by the direction it leaves in: nothing from `none` on, as a share of +Y, and whole a little below that. `none`
+    is measured: the least share of any lightmap texel that the widest arrival picture can show. What soon meets the
     wall beside the lamp (`side`: -1 or 1, along x) or the floor may lean further that way, or the wall would show the cut."""
     l = o.data; l.use_nodes = True; nt = l.node_tree; e = next(n for n in nt.nodes if n.type == 'EMISSION'); g, v, r = (nt.nodes.new(n) for n in ('ShaderNodeNewGeometry', 'ShaderNodeSeparateXYZ', 'ShaderNodeMapRange')); r.interpolation_type = 'SMOOTHSTEP'
     def math_(op, a, b): m = nt.nodes.new('ShaderNodeMath'); m.operation = op; [nt.links.new(q, m.inputs[k]) if hasattr(q, 'node') else setattr(m.inputs[k], 'default_value', q) for k, q in enumerate((a, b))]; return m.outputs[0]
-    for k, x in (('From Min', full), ('From Max', none), ('To Min', 1), ('To Max', 0)): r.inputs[k].default_value = x
-    nt.links.new(g.outputs['Incoming'], v.inputs[0]); wall = math_('MAXIMUM', math_('MULTIPLY', v.outputs['X'], 2.2 * side), 0); floor = math_('MAXIMUM', math_('MULTIPLY', v.outputs['Z'], -1), 0)
-    nt.links.new(math_('SUBTRACT', math_('SUBTRACT', v.outputs['Y'], wall), floor), r.inputs['Value']); nt.links.new(r.outputs['Result'], e.inputs['Strength']); return o
+    for k, x in (('From Min', none - .35), ('From Max', none), ('To Min', 1), ('To Max', 0)): r.inputs[k].default_value = x
+    nt.links.new(g.outputs['Incoming'], v.inputs[0]); wall = math_('MAXIMUM', math_('MULTIPLY', v.outputs['X'], 1.5 * side), 0); floor = math_('MAXIMUM', math_('MULTIPLY', v.outputs['Z'], -.25), 0)
+    nt.links.new(math_('SUBTRACT', math_('SUBTRACT', v.outputs['Y'], wall), floor), r.inputs['Value']); nt.links.new(r.outputs['Result'], e.inputs['Strength'])
+    l.cycles.max_bounces = 0; return o                                                                 # direct light only: what bounced off the walls here lifted the whole arrival view by 0.6 of 255 levels

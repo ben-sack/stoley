@@ -63,7 +63,7 @@ class Pen:
 # ================================================================== the hanging: silk ikat, bleached by a window for years
 T = load(SRC + 'cma_164666.jpg'); k = T.shape[1] / 400                       # corners were read off a picture 400 px wide
 W, H = 496, 660; A = warp(T, [(16 * k, 19 * k), (384 * k, 25 * k), (383 * k, 514 * k), (22 * k, 508 * k)], W, H)
-g = grey(A); A = g + (A - g) * .80; A = A * .60 + rgb(150, 108, 74) * .17; y, x = np.mgrid[0:H, 0:W] / np.array([H, W]).reshape(2, 1, 1)
+g = grey(A); A = g + (A - g) * .80; A = A * .80 + rgb(160, 116, 80) * .18; y, x = np.mgrid[0:H, 0:W] / np.array([H, W]).reshape(2, 1, 1)
 A = mix(A, grey(A) * rgb(255, 226, 190) * 1.02 + .02, .26 * step(.35, 1, 1 - y + .20 * noise(H, W, 90))); A *= (1 - .10 * np.clip(np.cos(x * 6.283 * 5.5), 0, 1) ** 8 + .03 * noise(H, W, 1, 30))[..., None]     # folds it was stored in
 A[:5] *= .55; A[-5:] *= .55; A[:, :4] *= .6; A[:, -4:] *= .6; put('textile', A)
 
@@ -83,7 +83,7 @@ A = np.zeros((150, 512, 3), np.float32); P = Pen(A)
 for i in range(64):
     c = INKS[rng.integers(len(INKS))] * rng.uniform(.65, 1.1); A[:, i * 8:i * 8 + 8] = c; A[:, i * 8] *= .5; A[:, i * 8 + 7] *= .62; t = INKS[4] if c.mean() < .45 else INKS[8]; y0 = rng.uniform(12, 40)
     if rng.random() < .8: P.box(i * 8 + 3.1, y0, i * 8 + 4.9, y0 + rng.uniform(20, 66), t, 0, .55)
-    if rng.random() < .3: A[116:122, i * 8 + 1:i * 8 + 7] = INKS[rng.integers(5)]
+    if rng.random() < .3: A[116:122, i * 8 + 1:i * 8 + 7] = INKS[rng.integers(5)] * .7
 A *= (1 + .10 * noise(150, 512, 24, 2))[..., None]; A[:4] = mix(A[:4], rgb(176, 160, 132), .5); A[-4:] = mix(A[-4:], rgb(176, 160, 132), .5); put('spines', A)
 for n, (bg, a, b) in enumerate(((rgb(188, 134, 66), rgb(98, 44, 32), rgb(222, 204, 166)), (rgb(54, 74, 76), rgb(196, 176, 134), rgb(162, 82, 48)))):
     A = flat(152, 152, bg, (.03, 1.2), (.05, 40)); P = Pen(A)
@@ -93,7 +93,7 @@ for n, (bg, a, b) in enumerate(((rgb(188, 134, 66), rgb(98, 44, 32), rgb(222, 20
     put(f'sleeve_{n}', used(A))
 
 # ================================================================== paper on the noticeboard
-A = flat(128, 176, rgb(156, 112, 68), (.10, 1.3), (.07, 5), (.05, 40)); A *= (1 - .35 * (noise(128, 176, 1.6) > 1.7))[..., None]; put('cork', A)
+A = flat(224, 344, rgb(150, 112, 74), (.07, .8), (.05, 1.8), (.035, 50)); A = mix(A, rgb(92, 62, 40), .5 * step(1.5, 2.1, noise(224, 344, 1.1))); A = mix(A, rgb(190, 152, 106), .4 * step(1.6, 2.2, noise(224, 344, 1.0))); put('cork', A)
 def sheet(w, h, c): return flat(h, w, rgb(*c), (.012, 1), (.03, 30))
 A = sheet(104, 140, (208, 198, 174)); P = Pen(A); PEN = rgb(44, 46, 62)
 for i in range(9): P.scrawl(12, 18 + i * 12.5, rng.uniform(56, 94), 4.2, PEN)
@@ -133,7 +133,11 @@ put('rail', A)
 def tolex(w, h, c): A = flat(h, w, c, (.16, 1.0), (.07, 30)); return A
 A = tolex(144, 144, rgb(46, 43, 41)); P = Pen(A)
 for _ in range(16): a, b = rng.uniform(0, 144, 2); q = rng.uniform(0, 6.3); l = rng.uniform(4, 16); P.line([(a, b), (a + l * np.cos(q), b + l * np.sin(q))], .8, rgb(112, 104, 94), .4)
-put('tolex', A); put('tolex_red', tolex(96, 96, rgb(108, 40, 32)))
+put('tolex', A); put('tolex_red', flat(96, 96, rgb(112, 42, 33), (.07, .8), (.04, 30)))
+A = flat(340, 128, rgb(48, 44, 41), (.13, .9), (.06, 30)); P = Pen(A)                       # the guitar case: pebbled, scuffed where it stands and at the shoulders
+for _ in range(46): a, b = rng.uniform(0, 128), rng.choice((rng.uniform(270, 340), rng.uniform(0, 340))); q = rng.normal(.4, .5); l = rng.uniform(3, 14); P.line([(a, b), (a + l * np.cos(q), b + l * np.sin(q))], .9, rgb(120, 110, 98), rng.uniform(.15, .45))
+put('case', A)
+y = np.linspace(1, 0, 48)[:, None]; x = np.linspace(0, 1, 32)[None]; k = step(.72, .80, y); A = (rgb(34, 28, 24) * (1 - k[..., None]) + rgb(120, 116, 108) * k[..., None]) * (.6 + .9 * np.exp(-((x - .3) / .08) ** 2))[..., None]; put('valve', A, (np.exp(-((y - .28) / .16) ** 2) * np.ones_like(x))[..., None] * rgb(255, 104, 26) * .5)
 def grille(w, h, a, b, cones):
     y, x = np.mgrid[0:h, 0:w]; m = ((x + y) // 2 % 4 < 2).astype(np.float32) * .6 + ((x - y) // 2 % 4 < 2) * .4; A = mix(np.broadcast_to(a, (h, w, 3)).copy(), b, m); d = np.ones((h, w), np.float32)
     for cx, cy, r in cones: q = np.hypot(x - cx, y - cy) / r; d *= 1 - .34 * step(1.03, .95, q) + .16 * step(.36, .30, q)
@@ -154,7 +158,7 @@ P.disc(75, 75, 24, rgb(170, 92, 46)); P.ring(75, 75, 20, 1, rgb(70, 36, 22), .7)
 
 # ================================================================== surfaces
 def turned(w, h, c, lo=.35, hi=1.5): x = np.linspace(0, 1, w); k = lo + (hi - lo) * (.55 * np.exp(-((x - .32) / .10) ** 2) + .30 * np.exp(-((x - .74) / .16) ** 2) + .18); return np.clip(flat(h, w, c, (.03, 20, 2)) * k[None, :, None], 0, 1)
-put('chrome', turned(64, 32, rgb(176, 170, 160))); put('brass', turned(64, 32, rgb(176, 124, 58))); put('steel', turned(64, 32, rgb(84, 80, 76)))
+put('chrome', turned(64, 32, rgb(176, 170, 160))); put('brass', turned(64, 32, rgb(148, 112, 66), .45, 1.3)); put('steel', turned(64, 32, rgb(84, 80, 76)))
 for n, c, s in (('black', (20, 19, 19), .05), ('paper', (206, 196, 172), .02), ('cream', (206, 184, 146), .02), ('soil', (40, 29, 22), .25), ('red', (150, 48, 34), .05), ('teal', (40, 78, 80), .06), ('ochre', (178, 122, 48), .06), ('stem', (74, 84, 44), .10), ('bark', (84, 66, 48), .16), ('white', (222, 212, 190), .02), ('leather', (96, 56, 34), .10)): put(n, flat(32, 32, rgb(*c), (s, 1.4)))
 A = flat(128, 128, rgb(150, 112, 72), (.05, 1), (.06, 30)); P = Pen(A); P.box(0, 58, 128, 70, rgb(176, 146, 100), 0, .75); put('carton', A)
 A = flat(96, 96, rgb(170, 96, 62), (.05, 2), (.06, 14)); A = mix(A, rgb(196, 160, 130), .32 * step(.7, 2, noise(96, 96, 9))); put('terracotta', A)

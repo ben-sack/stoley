@@ -17,8 +17,8 @@ FRONT, LOGO = -4.0, -2.40                               # the faces of the two w
 NORTH = -1.32                                           # nothing on the logo wall reaches further than this towards the logo
 SOLIDS = {                                              # x0, y0, x1, y1, height, for AWAITED in plan.py
     'umbrellas': (1.20, -4.0, 1.44, -3.72, .92), 'bench': (1.50, -4.0, 2.46, -3.58, .62), 'guitar_case': (2.46, -4.0, 2.94, -3.56, 1.12), 'leaning_shelf': (2.96, -4.0, 3.92, -3.46, 2.12),
-    'paper_lamp': (4.02, -3.44, 4.36, -3.10, 1.52), 'corner_plant': (-2.40, -4.0, -1.72, -3.36, 1.62), 'speaker_boxes': (-2.40, -3.30, -1.90, -2.66, 1.42), 'piano': (-2.40, -2.52, -1.78, -1.34, .98), 'piano_stool': (-1.94, -2.12, -1.56, -1.76, .50)}
-LAMP, LAMP_W = (4.190, -3.270), 46
+    'paper_lamp': (4.02, -3.25, 4.36, -2.91, 1.52), 'corner_plant': (-2.40, -4.0, -1.72, -3.36, 1.62), 'speaker_boxes': (-2.40, -3.30, -1.90, -2.66, 1.42), 'piano': (-2.40, -2.52, -1.78, -1.34, .98), 'piano_stool': (-1.94, -2.12, -1.56, -1.76, .50)}
+LAMP, LAMP_W = (4.190, -3.080), 56
 DOME, DOME_W = (-2.155, -2.335), 13
 WARM_PAPER, WARM_DOME = (1, .66, .38), (1, .56, .26)
 
@@ -88,7 +88,7 @@ def guitar_case(g):
     """Stands on its wide end and leans back on the wall. Outline in halves: height, half width."""
     H = 1.06; out = [(0, .115), (.018, .160), (.075, .196), (.165, .204), (.255, .180), (.330, .146), (.400, .140), (.470, .154), (.535, .150), (.590, .108), (.640, .070), (.760, .062), (.880, .066), (.980, .080), (1.035, .078), (H, .050)]
     M = front(2.700, .006, .335, .06) @ at(0, 0, 0, 0, -.235); t = .060; L = [(-w, z) for z, w in out] + [(w, z) for z, w in out[::-1]]; R = M.to_3x3(); n = len(L)
-    P = lambda i, y, k=1: M @ Vector((L[i % n][0] * k, y, (L[i % n][1] - H / 2) * (1 - (1 - k) * .4) + H / 2)); uv = lambda i: cell('tolex', .5 + L[i % n][0] * 2.2, .04 + .92 * L[i % n][1] / H)
+    P = lambda i, y, k=1: M @ Vector((L[i % n][0] * k, y, (L[i % n][1] - H / 2) * (1 - (1 - k) * .4) + H / 2)); uv = lambda i: cell('case', .5 + L[i % n][0] * 2.3, .02 + .96 * L[i % n][1] / H)
     for y0, k0, y1, k1 in ((-t, .93, -t + .012, 1), (-t + .012, 1, -.004, 1), (.004, 1, t - .012, 1), (t - .012, 1, t, .93)):
         for i in range(n): a, b = L[i], L[(i + 1) % n]; q = Vector((b[1] - a[1], 0, a[0] - b[0])) * -1; g.face([P(i, y0, k0), P(i + 1, y0, k0), P(i + 1, y1, k1), P(i, y1, k1)], [uv(i), uv(i + 1), uv(i + 1), uv(i)], lambda c, v=R @ (q.normalized() + Vector((0, (y0 + y1) * 4 * (k0 != k1), 0))): v)
     for i in range(n): a, b = L[i], L[(i + 1) % n]; q = Vector((b[1] - a[1], 0, a[0] - b[0])) * -1; g.face([P(i, -.004, 1.012), P(i + 1, -.004, 1.012), P(i + 1, .004, 1.012), P(i, .004, 1.012)], [cell('chrome', .3)] * 4, lambda c, v=R @ q: v)
@@ -120,7 +120,7 @@ def leaning_shelf(g):
     # hi-fi leftovers: a tuner with its dial still lit, an amplifier without its case, a loudspeaker cone
     T = M(2) @ at(-.205, .150, 0, .04); g.block(T @ at(0, 0, .012), (.43, .255, .145), None, front='tuner', bevel=0); [g.block(T @ at(s * .17, -.09, 0), (.03, .03, .012), 'black', skip='tb') for s in (-1, 1)]; pile(g, T @ at(.05, .02, .157, .15), 4, 'sleeve_1', .18)
     T = M(2) @ at(.245, .150, 0, -.06); g.block(T, (.31, .20, .055), 'steel'); [g.block(T @ at(x, .035, .055), (.075, .085, .085), 'black', bevel=.006, skip='b') for x in (-.105, .105)]
-    for x in (-.110, -.055, 0, .055, .110): g.turn(T @ at(x, -.055, .055), [(.012, 0), (.012, .010), (.0165, .014), (.0165, .052), (.008, .066), (0, .068)], 'chrome', 10)
+    for x in (-.110, -.055, 0, .055, .110): g.turn(T @ at(x, -.055, .055), [(.012, 0), (.012, .010), (.0165, .014), (.0165, .052), (.008, .066), (0, .068)], 'valve', 10)
     # headphones on the board's end, small things
     T = M(3) @ at(-.255, .13, 0, .12); g.block(T, (.27, .16, .175), None, front='grille_2', bevel=.006); g.rod([(-.09, .02, .175), (-.085, .02, .215), (.085, .02, .215), (.09, .02, .175)], .007, 'leather', 5, False, T)
     T = M(3) @ at(.045, .13); pile(g, T, 9, 'disc', .185, .2); g.turn(M(3) @ at(.215, .12), [(.036, 0), (.038, .09), (.033, .09), (.032, .02), (0, .02)], 'teal', 14)
@@ -145,8 +145,8 @@ def paper_lamp(g):
     for k in range(3): a = k * 2.094; g.rod([(.125 * math.cos(a), .125 * math.sin(a), .02), (.125 * math.cos(a), .125 * math.sin(a), .20)], .006, None, 5, False, M)
     r = lambda t: .150 + .010 * math.sin(t * math.pi) + (.0035 if round(t * 20) % 2 else 0); g.turn(M, [(r(i / 20), .19 + 1.30 * i / 20) for i in range(21)], 'lantern', 24); g.turn(M, [(.150, 1.49), (.128, 1.492), (.128, 1.47)], 'cream', 24)
     g.turn(M, [(.128, 1.46), (0, 1.46)], 'bulb', 12)
-    g.rod(curve([(x + .08, y - .12, .012), (x + .16, y - .26, .006), (x + .06, y - .46, .006), (x + .05, FRONT + .03, .05), (x + .04, FRONT + .014, .26)], 4), .0032, 'black', 4); g.block(front(x + .04, .24, .012), (.07, .02, .07), 'cream', skip='k')
-    for i, (z, k) in enumerate(((.62, .45), (1.12, .55))): near(light(f'L_paper_{i}', 'POINT', (x, y, z), LAMP_W * k, .13, WARM_PAPER), 1)
+    g.rod(curve([(x + .08, y - .12, .012), (x + .16, y - .26, .006), (x + .10, y - .62, .006), (x + .05, FRONT + .03, .05), (x + .04, FRONT + .014, .26)], 4), .0032, 'black', 4); g.block(front(x + .04, .24, .012), (.07, .02, .07), 'cream', skip='k')
+    for i, (z, k) in enumerate(((.62, .45), (1.12, .55))): near(light(f'L_paper_{i}', 'POINT', (x, y, z), LAMP_W * k, .13, WARM_PAPER), 1, .25)
 
 # ------------------------------------------------------------------ past the coats
 def corner_plant(g):
@@ -192,10 +192,10 @@ def piano(g):
 def dome_lamp(g):
     x, y = DOME; z = .635 + .175; M = at(x, y, z); g.turn(M, [(.062, 0), (.062, .010), (.020, .022), (.013, .05), (.012, .20), (.020, .215)], 'brass', 16)
     a = [i * math.pi / 2 / 7 for i in range(8)]; g.turn(M, [(.118 * math.cos(t), .185 + .098 * math.sin(t)) for t in a[:-1]] + [(0, .283)], 'dome', 22); g.turn(M, [(0, .275), *[(.112 * math.cos(t), .185 + .090 * math.sin(t)) for t in a[-2::-2]], (.118, .185)], 'bulb', 14)
-    near(light('L_dome', 'POINT', (x, y, z + .165), DOME_W, .035, WARM_DOME), -1); near(light('L_dome_up', 'POINT', (x + .01, y, z + .34), DOME_W * .30, .06, WARM_DOME), -1)          # through the shade: the little that a thin one lets out upwards
+    near(light('L_dome', 'POINT', (x, y, z + .165), DOME_W, .035, WARM_DOME), -1, .33); near(light('L_dome_up', 'POINT', (x + .01, y, z + .34), DOME_W * .30, .06, WARM_DOME), -1, .33)          # through the shade: the little that a thin one lets out upwards
     g.rod(curve([(x - .05, y - .03, z + .006), (x - .16, y - .05, z + .003), (LOGO + .020, y - .06, z - .06), (LOGO + .014, y - .04, .42), (LOGO + .016, y - .05, .30)], 4), .0026, 'black', 4)
 def stool(g):
-    M = at(-1.750, -1.945, 0); g.turn(M, [(.150, .455), (.165, .465), (.168, .485), (.158, .500), (0, .506)], 'leather', 20); g.turn(M, [(0, .452), (.150, .455)][::-1][::-1], 'black', 20)
+    M = at(-1.750, -1.945, 0); g.turn(M, [(.150, .455), (.165, .465), (.168, .485), (.158, .500), (0, .506)], 'leather', 20, cap='leather'); g.turn(M, [(0, .452), (.150, .455)][::-1][::-1], 'black', 20)
     for k in range(3): a = k * 2.094 + .5; g.rod([(.08 * math.cos(a), .08 * math.sin(a), .455), (.165 * math.cos(a), .165 * math.sin(a), 0)], [.013, .010], None, 6, True, M)
     g.rod([(.128 * math.cos(t), .128 * math.sin(t), .20) for t in [k * 2 * math.pi / 14 for k in range(15)]], .005, 'steel', 5, False, M)
 
