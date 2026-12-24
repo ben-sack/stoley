@@ -216,3 +216,54 @@ test('the back room failed: its opening stays closed, and its things open flat w
   const v = new Walker(WIDE); v.setGate(true); v.use(thing('tv'), true); run(v, 2); v.shutGate(); assert.equal(v.get().mode, 'focus'); clearOf(v.pose(true)); assert.ok(!v.get().waiting)
   const l = new Walker(WIDE); l.setGate(true); l.startAt(thing('pool')); l.shutGate(); assert.equal(l.get().thing?.id, 'pool'); clearOf(l.pose(true)); l.leave(); until(l, () => l.get().mode === 'free', 10, clearOf)
 })
+
+test('losing the back room keeps the front sleeves clickable and the cabinet walk intact', () => {
+  const w = new Walker(WIDE)
+  w.shutGate()
+  const seen = w.see([-0.92, 1.37 - w.pose().eye, -1.95 - w.pose().z])
+  assert.equal(seen?.kind === 'thing' && seen.thing.id, 'records')
+  w.use(thing('records'), true)
+  until(w, () => w.get().mode === 'focus', 10, clear)
+  same(w.pose(true), standAt(thing('records'), map, WIDE), 'cabinet with closed gate')
+})
+
+test('a reduced-motion floor click waits for the gate, then cuts or stays put on failure', () => {
+  for (const fail of [false, true]) {
+    const w = new Walker(WIDE), home = at(w)
+    w.setReduced(true)
+    w.setGate(true)
+    w.walkTo([2.3, -3])
+    run(w, 3, () => assert.deepEqual(at(w), home))
+    assert.ok(w.get().waiting)
+    if (fail) w.shutGate()
+    w.setGate(false)
+    assert.deepEqual(at(w), fail ? home : [2.3, -3])
+    assert.equal(w.get().mode, 'free')
+    assert.ok(!w.get().waiting)
+  }
+})
+
+test('failed furniture stops blocking both walks and floor clicks, only for this visit', () => {
+  const w = new Walker(WIDE), floor: P2 = [-2.9, -3.34]
+  w.place(-2.5, -3.34, 0)
+  const ray: V3 = [-0.4, -FEEL.body.eye, 0]
+  assert.equal(w.see(ray), null)
+  assert.ok(!w.map.reachable(floor))
+  w.setGate(true)
+  w.setZones({ wall: 'error' })
+  assert.ok(w.map.gated)
+  assert.equal(w.see(ray)?.kind, 'floor')
+  assert.ok(w.map.reachable(floor))
+  assert.ok(!map.reachable(floor))
+  w.setGate(false)
+  w.place(-2.08, -4.2, Math.PI, -0.4)
+  assert.equal(w.near()?.id, 'tv')
+  w.setZones({ wall: 'error', lounge: 'error', posters: 'error' })
+  assert.equal(w.near(), null)
+  assert.equal(w.see([0, -FEEL.body.eye, 1.65])?.kind, 'floor')
+  w.place(2.1, -7.9, 0, -0.3)
+  assert.equal(w.near(), null)
+  w.setZones({ wall: 'ready', lounge: 'ready', posters: 'ready' })
+  assert.ok(!w.map.reachable(floor))
+  assert.match(w.near()!.id, /^poster/)
+})
