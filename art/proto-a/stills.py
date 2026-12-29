@@ -4,7 +4,7 @@
 
 single  the newest record half out of its sleeve, seen from above, with its shadow, on nothing
 book    the press kit as a cloth book with two of his photographs, on nothing
-lamp    the table lamp against a wall in the page's colour: off and on, wide and tall
+lamp    the table lamp against a wall in the green of the room's door: off and on, wide and tall
 door    the room's own door from outside, ajar, with After Hours behind it"""
 import os, sys
 HERE_A = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE_A)); sys.path.insert(0, ROOT + '/art/after-hours')
@@ -67,12 +67,12 @@ if what == 'book':
 if what == 'lamp':
     from scene.modules import lamps
     with stream('lamps'): lamps.table_lamp(0, 0, 0)
-    wall = mat('page_wall', color=lin('#A8452C'), rough=.95); box('wall', (8, .02, 5), (0, .27, 2.4), wall, 0, scale=None, offs=(0, 0)) if False else None
+    wall = mat('page_wall', color=lin('#29675A'), rough=.95); box('wall', (8, .02, 5), (0, .27, 2.4), wall, 0, scale=None, offs=(0, 0)) if False else None
     with stream('w'): box('wall', (8, .02, 5), (0, .27, 2.4), wall, 0); box('top', (8, 3, .02), (0, -1.2, -.01), wall, 0)
     ready('AgX'); bulb = [n for m in bpy.data.materials if m.node_tree for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED' and n.inputs['Emission Strength'].default_value > 0]; keep = [n.inputs['Emission Strength'].default_value for n in bulb]
     L = bpy.data.objects['L_table'].data
     for on in (1, 0):
-        world(.05 if on else .10, (1, .62, .48) if on else (.95, .62, .60)); L.energy = 30 if on else 0
+        world(.05 if on else .10, (.62, .86, .74) if on else (.62, .86, .76)); L.energy = 30 if on else 0
         for n, v in zip(bulb, keep): n.inputs['Emission Strength'].default_value = v * .55 if on else 0
         for name, w, h, x, z, dist in (('wide', 1600, 1000, -.40, .34, 3.1), ('tall', 800, 1300, 0, .02, 3.1)):
             camera((x, -dist, z + .34), (x, 0, z), 20 if name == 'wide' else 25, w, h); shot(f'lamp-{name}-{"on" if on else "off"}')
