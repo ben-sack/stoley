@@ -73,14 +73,13 @@ export default function Page() {
         </section>
 
         <Booking />
-        <Door />
       </main>
 
       <footer className="foot">
         <ul>{socials.map((s) => <li key={s.name}><a href={s.href} target="_blank" rel="noreferrer">{s.name}</a></li>)}</ul>
-        <p><a href="#book">Book Stoley</a></p>
         <p>© 2026 Stoley</p>
       </footer>
+      <Door />
     </>
   )
 }
