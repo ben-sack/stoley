@@ -6,11 +6,17 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { HandData, HandPose } from '@/art/after-hours/hands/pov/change.mjs'
 import { reshape } from '@/art/after-hours/hands/pov/shape.mjs'
+import { drape, knit, sewing, things, unpack, weave, type Cut, type Sleeve, type Thing } from '@/art/after-hours/hands/sleeve/cloth.mjs'
+import { SLEEVE_IDS } from '@/lib/after-hours/content'
 import type { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
 
 const FILES = '/after-hours/hands/'
 /** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
 const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 0.5 }
+/** Black cotton: a charcoal, which the lamp makes warm, just light enough that folds show over a black deck. `fuzz` is how much more light its fibres catch where the cloth turns away. */
+const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55 }
+/** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
+const COVERED = 0.075
 /** Below the floor, where things are drawn a few times so that their first real picture does not stall. */
 const HIDDEN = -5
 const swap = (src: string, from: string, to: string) => { if (!src.includes(from)) throw new Error(`three.js shader changed: ${from.slice(0, 40)}`); return src.replace(from, to) }
@@ -29,9 +35,35 @@ function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THRE
   mat.customProgramCacheKey = () => 'after-hours-skin'
 }
 
+/** The sleeve's cotton: knit, a stitched hem, fibres that catch light along the edges, and folds that are darker in their depths. */
+function cotton() {
+  const t = new THREE.DataTexture(knit(), 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 1 / 0.024); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true
+  const mat = new THREE.MeshStandardMaterial({ name: 'sleeve_cotton', normalMap: t, roughness: CLOTH.roughness, metalness: 0 }); mat.color.setRGB(...CLOTH.color); mat.normalScale.set(CLOTH.knit, CLOTH.knit)
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = 'attribute float shade; varying vec3 vCloth;\n' + swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vCloth = vec3( uv, shade );')
+    // two rows of stitches along the hem, 3 mm apart. Too far away to be seen singly they fade into one even line
+    const hem = `#include <color_fragment>
+      float hemV = vCloth.y * 1000.0, hemPx = max( fwidth( hemV ), 0.001 ), rowAt = min( abs( hemV - 15.5 ), abs( hemV - 18.5 ) );
+      float dash = smoothstep( 0.25, 0.4, abs( fract( vCloth.x * 76.0 ) - 0.5 ) * 2.0 ), line = ( 1.0 - smoothstep( 0.25, 0.25 + max( hemPx, 0.25 ), rowAt ) ) * min( 1.0, 0.8 / hemPx );
+      float step_ = ( 1.0 - smoothstep( 0.0, 1.2, abs( hemV - 21.0 ) ) ) * min( 1.0, 1.5 / hemPx );
+      diffuseColor.rgb *= vCloth.z * ( 1.0 + line * mix( -0.45, 0.7, dash ) ) * ( 1.0 - 0.4 * step_ );`
+    const lights = swap(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+      `float turned = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); float soft = clamp( ( dot( geometryNormal, directLight.direction ) + 0.15 ) / 1.3225, 0.0, 1.0 );
+      reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor * ( 1.0 + ${CLOTH.fuzz.toFixed(2)} * turned * turned * turned ) );\n reflectedLight.directSpecular *= ${CLOTH.shine.toFixed(2)};`)
+    // What the room gives back, stronger from where the visitor stands: at both ends of the shelf an arm is outside every lamp, and without this it is a flat black shape
+    const bounce = `#include <emissivemap_fragment>
+      vec3 roomN = inverseTransformDirection( normal, viewMatrix ); float room = 0.5 + 0.5 * dot( roomN, normalize( vec3( -0.35, 0.55, 0.75 ) ) );
+      totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.5, 0.43, 0.38 ) * ( 0.12 + room * room * room ) * ( 1.0 + 2.0 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) );`
+    s.fragmentShader = 'varying vec3 vCloth;\n' + swap(swap(swap(s.fragmentShader, '#include <color_fragment>', hem), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
+  }
+  mat.customProgramCacheKey = () => 'after-hours-cotton'
+  return mat
+}
+
 /**
  * The finished skin on one triangle under the floor, drawn while the room is still loading. It costs no download. Building the shader when the hands
  * arrive stopped the running room for a second or more. The real pictures and arms replace the stand-ins later, on this same material.
+ * The sleeve's cotton lies beside it for the same reason.
  */
 function primer() {
   const dot = (rgb: number[], srgb = false) => { const t = new THREE.DataTexture(new Uint8Array([...rgb, 255]), 1, 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t as THREE.Texture }
@@ -42,12 +74,15 @@ function primer() {
   geo.setAttribute('position', F([0, 0, 0, 0.01, 0, 0, 0, 0, 0.01], 3)); geo.setAttribute('normal', F([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', F([0, 0, 1, 0, 0, 1], 2))
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(12), 4)); geo.setAttribute('skinWeight', F([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4)); geo.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 2, 1]), 1))
   const root = new THREE.Group(), bone = new THREE.Bone(), mesh = new THREE.SkinnedMesh(geo, mat), skeleton = new THREE.Skeleton([bone])
+  const cloth = cotton(), patch = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) patch.setAttribute(n, geo.getAttribute(n))
+  patch.setAttribute('shade', F([1, 1, 1], 1)); patch.setIndex(geo.index)
+  const swatch = new THREE.Mesh(patch, cloth); swatch.castShadow = swatch.receiveShadow = true; swatch.frustumCulled = false; root.add(swatch)
   root.add(bone, mesh); mesh.bind(skeleton); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.position.y = HIDDEN
-  return { root, mat, fine, tile, geo, skeleton, frames: 0 }
+  return { root, mat, fine, tile, geo, skeleton, cloth, patch, frames: 0 }
 }
 
 /** One arm in metres from the packed model. The left one is the mirror image of the same mesh; its poses and movement are its own. */
-function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean, material: THREE.Material) {
+function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean, material: THREE.Material, sleeve: Sleeve | null, cotton: THREE.Material) {
   let found: THREE.SkinnedMesh | undefined
   gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found = o as THREE.SkinnedMesh })
   const src = found!
@@ -62,7 +97,11 @@ function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean
   // plain number types, the same as the primer's: the graphics card builds a pipeline for each combination
   const plain = (x: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number, T: typeof Float32Array | typeof Uint16Array) => { const o = new T(n * size); for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) o[i * size + c] = x.getComponent(i, c); return new THREE.BufferAttribute(o, size) }
   geo.setAttribute('uv', plain(a.uv, 2, Float32Array)); geo.setAttribute('skinIndex', plain(a.skinIndex, 4, Uint16Array)); geo.setAttribute('skinWeight', plain(a.skinWeight, 4, Float32Array))
-  const index = Array.from(src.geometry.index!.array)
+  let index = Array.from(src.geometry.index!.array)
+  if (sleeve) {
+    const axis = data.axis as number[], bare = (i: number) => pos[i * 3] * k * axis[0] + pos[i * 3 + 1] * axis[1] + pos[i * 3 + 2] * axis[2] < COVERED
+    index = index.filter((_, i) => { const t = i - (i % 3); return bare(index[t]) || bare(index[t + 1]) || bare(index[t + 2]) })
+  }
   if (mirrored) for (let i = 0; i < index.length; i += 3) { const t = index[i]; index[i] = index[i + 1]; index[i + 1] = t }
   const root = new THREE.Group(), bones: Record<string, THREE.Bone> = {}
   for (const b of data.bones) bones[b.name] = Object.assign(new THREE.Bone(), { name: b.name })
@@ -78,26 +117,38 @@ function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean
   const rest = geo.clone(); geo.setIndex(low); rest.setIndex(high)
   const skeleton = new THREE.Skeleton(src.skeleton.bones.map((b) => bones[b.name]))
   for (const [g, shadow] of [[geo, true], [rest, false]] as const) { const m = new THREE.SkinnedMesh(g, material); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; root.add(m); m.bind(skeleton, new THREE.Matrix4()) }
-  return { root, bones, dispose: () => { geo.dispose(); rest.dispose(); skeleton.dispose() } }
+  // The sleeve is laid on the arm anew for every pose: see cloth.mjs. Two meshes share its points, because the upper arm throws no shadow here either.
+  const side = mirrored ? 'left' : 'right', woven = sleeve && weave(sleeve, side), cloths: THREE.BufferGeometry[] = []
+  if (woven) {
+    const parts = { position: new THREE.BufferAttribute(woven.position, 3), normal: new THREE.BufferAttribute(woven.normal, 3), shade: new THREE.BufferAttribute(woven.shade, 1), uv: new THREE.BufferAttribute(woven.uv, 2) }
+    for (const n of ['position', 'normal', 'shade'] as const) parts[n].setUsage(THREE.DynamicDrawUsage)
+    for (const [from, to, shadow] of [[0, woven.split, true], [woven.split, woven.index.length, false]] as const) {
+      const g = new THREE.BufferGeometry(); for (const [n, x] of Object.entries(parts)) g.setAttribute(n, x)
+      g.setIndex(woven.index.slice(from, to)); const m = new THREE.Mesh(g, cotton); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; root.add(m); cloths.push(g)
+    }
+  }
+  const dress = (cut: Cut, pose: HandPose, around: Thing[]) => { if (!sleeve || !woven) return; drape(cut, sleeve, side, pose.bones, around, woven); for (const n of ['position', 'normal', 'shade']) cloths[0].getAttribute(n).needsUpdate = true }
+  return { root, bones, dress, dispose: () => { geo.dispose(); rest.dispose(); skeleton.dispose(); cloths.forEach((g) => g.dispose()) } }
 }
 type Arm = ReturnType<typeof build>
 
 /** Two hands on the record change, drawn from what the change says. It works the same if they are late or never come: nothing reads this component. */
 export default function Hands({ change, near }: { change: ChangePlayer; /** Somebody is at the turntable. */ near: boolean }) {
   const gl = useThree((s) => s.gl), prime = useMemo(primer, [])
-  const [rig, setRig] = useState<{ root: THREE.Group; left: Arm; right: Arm } | null>(null), warm = useRef(0), asked = useRef(false), alive = useRef(false), made = useRef<(() => void)[]>([])
+  const [rig, setRig] = useState<{ root: THREE.Group; left: Arm; right: Arm; cut: Cut } | null>(null), warm = useRef(0), dressed = useRef<unknown>(null), asked = useRef(false), alive = useRef(false), made = useRef<(() => void)[]>([])
 
   useEffect(() => {
     alive.current = true
-    const { mat, fine, geo, skeleton } = prime, off = made.current
-    return () => { alive.current = false; change.setHands(null); off.forEach((f) => f()); geo.dispose(); skeleton.dispose(); for (const t of [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]) t?.dispose(); mat.dispose() }
+    const { mat, fine, geo, skeleton, cloth, patch } = prime, off = made.current
+    return () => { alive.current = false; change.setHands(null); off.forEach((f) => f()); geo.dispose(); skeleton.dispose(); for (const t of [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]) t?.dispose(); mat.dispose(); patch.dispose(); cloth.normalMap?.dispose(); cloth.dispose() }
   }, [prime, change])
 
   useEffect(() => {
     if (!near || asked.current) return
     asked.current = true
     const get = async (f: string) => { const r = await fetch(FILES + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r }
-    void Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(FILES + 'arm.glb'), get('pov.json').then((r) => r.json() as Promise<HandData>), new THREE.TextureLoader().loadAsync(FILES + 'skin_detail.webp'), get('shape.bin').then((r) => r.arrayBuffer())]).then(([gltf, data, detail, shape]) => {
+    void Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(FILES + 'arm.glb'), get('pov.json').then((r) => r.json() as Promise<HandData>), new THREE.TextureLoader().loadAsync(FILES + 'skin_detail.webp'), get('shape.bin').then((r) => r.arrayBuffer()),
+      get('sleeve.bin').then((r) => r.arrayBuffer()).then(unpack).catch((e: Error) => { console.warn('The arms stay bare:', e.message); return null })]).then(([gltf, data, detail, shape, sleeve]) => {
       let src: THREE.MeshStandardMaterial | undefined
       gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).material as THREE.MeshStandardMaterial })
       if (!alive.current || !src) { for (const t of [src?.map, src?.normalMap, src?.roughnessMap, detail]) t?.dispose(); return }
@@ -106,10 +157,10 @@ export default function Hands({ change, near }: { change: ChangePlayer; /** Some
       detail.wrapS = detail.wrapT = THREE.RepeatWrapping
       for (const t of [mat.map, mat.normalMap, mat.roughnessMap, detail]) if (t) { t.anisotropy = 8; gl.initTexture(t) }
       old.forEach((t) => t?.dispose())
-      const root = new THREE.Group(), left = build(gltf, data, shape, true, mat), right = build(gltf, data, shape, false, mat)
+      const root = new THREE.Group(), left = build(gltf, data, shape, true, mat, sleeve, prime.cloth), right = build(gltf, data, shape, false, mat, sleeve, prime.cloth)
       root.add(left.root, right.root); root.position.y = HIDDEN; made.current.push(left.dispose, right.dispose)
       gltf.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-      setRig({ root, left, right }); change.setHands(data)
+      setRig({ root, left, right, cut: sewing(data) }); change.setHands(data)
     }).catch((e: Error) => console.warn('The record is changed without hands:', e.message))
   }, [near, prime, gl, change])
 
@@ -119,10 +170,12 @@ export default function Hands({ change, near }: { change: ChangePlayer; /** Some
     if (warm.current < 4) { warm.current++; return }
     const f = change.now
     rig.root.position.y = 0; rig.root.visible = !!(f?.left || f?.right)
+    const fresh = !!f && dressed.current !== f, around = fresh && (f.left || f.right) ? things(f.nodes, SLEEVE_IDS) : []; dressed.current = f
     for (const s of ['left', 'right'] as const) {
       const pose: HandPose | null = f?.[s] ?? null
       rig[s].root.visible = !!pose
       if (pose) for (const [n, b] of Object.entries(pose.bones)) { const bone = rig[s].bones[n]; if (b.p) bone.position.set(b.p.x, b.p.y, b.p.z); bone.quaternion.set(b.q.x, b.q.y, b.q.z, b.q.w) }
+      if (pose && fresh) rig[s].dress(rig.cut, pose, around)
     }
   })
   return <><primitive object={prime.root} />{rig && <primitive object={rig.root} />}</>

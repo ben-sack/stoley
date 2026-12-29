@@ -1,4 +1,5 @@
 // Required smoke scenarios, run in contexts of their own. usage: node smoke.mjs <url or port> [part of a test's name]
+import { mkdirSync } from 'fs'
 import { loadavg } from 'os'
 import { chromium } from 'playwright-core'
 import { baseUrl } from './target.mjs'
@@ -279,7 +280,7 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     const off = Object.entries(nodes).filter(([n, v]) => n.startsWith('sleeve_') && (Math.abs(v.at[1] - 1.212) > 0.002 || Math.abs(v.at[2] + 1.937) > 0.002)); must(!off.length, `not on the shelf: ${JSON.stringify(off)}`) }
   test('hands: a record chosen at the turntable: hands fetched there only, one change, clean at the end, no sound by itself', async (p) => {
     const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await free(p); must(!urls.length, 'hands in the first view'); await place(p, -0.6, 1.0, 0, -0.2); await p.waitForTimeout(500); must(!urls.length, 'hands before the turntable')
-    await btn(p, 'Go to the records').click(); await inMode(p, 'focus', 20000); await btn(p, 'Turntable').click(); await p.waitForSelector('[data-view=deck]'); await p.waitForFunction(() => window.__afterHoursChange.ready); await p.waitForTimeout(800); must(urls.length === 4, `${urls.length} hand files`)
+    await btn(p, 'Go to the records').click(); await inMode(p, 'focus', 20000); await btn(p, 'Turntable').click(); await p.waitForSelector('[data-view=deck]'); await p.waitForFunction(() => window.__afterHoursChange.ready); await p.waitForTimeout(800); must(urls.length === 5, `${urls.length} hand files`)
     await pick(p, /^Annie/); await reach(p, 1.0); let c = await change(p); must(c.kind === 'change' && c.left && c.right && c.eyes, JSON.stringify(c)); await reach(p, 9); await p.waitForFunction(() => !window.__afterHoursChange.active, null, { timeout: 20000 }); await clean(p, 'annie'); must((await sounding(p)) === 0, 'sound without Play')
   })
   test('hands: their files are missing: the change is the same without them', async (p) => {
@@ -328,6 +329,27 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
   test('hands: without ?move=free nothing of it is there, and the record changes as before', async (p) => {
     const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await p.goto(lab + '?stats=1&view=deck'); await ready(p); await pick(p, /^Annie/); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'playing'); must(await p.evaluate(() => !window.__afterHoursChange), 'the first-person change is there'); const d = await p.evaluate(() => window.__afterHoursTimeline.duration); must(d < 4.01, `${d} s`); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'idle'); must(!urls.length, 'hands fetched')
   })
+  // ---- pictures of the sleeves: every moment frozen and saved under .review/. SLEEVES_TO names the folder, SLEEVES_AT keeps only these times
+  const every = (from, to, by) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => +(from + i * by).toFixed(3)), to = process.env.SLEEVES_TO ?? '.review/frames', asked = process.env.SLEEVES_AT?.split(',').map(Number)
+  const whole = [...new Set([...every(0, 9.8, 0.2), ...every(2.3, 2.6, 0.05), ...every(3.5, 4.2, 0.05), ...every(5.6, 7.4, 0.1)])].sort((a, b) => a - b), shelf = [...every(1.8, 3.0, 0.1), ...every(8.4, 9.8, 0.2)]
+  const freeze = async (p, folder, times) => {
+    mkdirSync(folder, { recursive: true }); await p.addStyleTag({ content: 'body *{visibility:hidden!important} canvas{visibility:visible!important}' }); let held = 0
+    for (const t of asked ?? times) {
+      const c = await p.evaluate((t) => { const c = window.__afterHoursChange; if (!c.active || t > c.duration) return null; c.seek(t); return { left: !!c.now.left, right: !!c.now.right } }, t); if (!c) continue
+      await p.waitForTimeout(held++ ? 60 : 1200); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f))))); await p.screenshot({ path: `${folder}/${t.toFixed(2).padStart(5, '0')}.png` })
+    }
+    must(held > 0, 'nothing was saved'); return `${held} pictures in ${folder}`
+  }
+  for (const [device, ctx] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) {
+    for (const [name, times] of [['Push That', whole], ['Kilimanjaro', shelf], ['Yesu', shelf]]) test(`sleeves: frames, ${device}, ${name}`, async (p) => {
+      await deck(p); await p.waitForTimeout(1500); await pick(p, new RegExp('^' + name)); await p.waitForFunction(() => window.__afterHoursChange.active); return freeze(p, `${to}/${device}-${name.toLowerCase().replace(' ', '-')}`, times)
+    }, ctx)
+    test(`sleeves: frames, ${device}, tonearm`, async (p) => {
+      await deck(p); await p.waitForTimeout(1500); await pick(p, /side B/); await btn(p, 'Skip change').click(); await clean(p, 'test-loop-b'); await btn(p, 'Play').click(); await p.waitForFunction(() => window.__afterHoursChange.kind === 'needle'); const on = await freeze(p, `${to}/${device}-tonearm-on`, every(0, 2, 0.1))
+      await p.evaluate(() => window.__afterHoursChange.resume()); await p.waitForFunction(() => window.__a.some((a) => !a.paused) && !window.__afterHoursChange.active, null, { timeout: 15000 }); await p.evaluate(() => { document.querySelectorAll('style').forEach((e) => e.textContent.startsWith('body *{') && e.remove()) })
+      await pick(p, /^Push That/); await p.waitForFunction(() => window.__afterHoursChange.kind === 'change'); return on + ', ' + (await freeze(p, `${to}/${device}-tonearm-off`, every(0, 2.2, 0.1)))
+    }, ctx)
+  }
   test('free: scrolling back a little settles again, further lets go, and the momentum walks nobody', async (p) => {
     await free(p); await place(p, 1.3, -7.0, 0, -0.05); const home = await pose(p), [x, y] = await spot(p, 'poster-london'); await p.mouse.click(x, y); await inMode(p, 'focus'); await p.waitForTimeout(400); const at = await pose(p)
     await wheel(p, [100]); await soon('did not follow', async () => apart(at, await pose(p)) > 0.03, 4000); await soon('did not settle', async () => apart(at, await pose(p)) < 0.01); must((await p.locator('[data-mode=focus]').count()) === 1, 'let go too early')
