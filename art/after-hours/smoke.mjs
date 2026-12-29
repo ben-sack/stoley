@@ -42,7 +42,12 @@ async function screen(p) {
 const isRed = ([r, g]) => r > g * 1.6, isGreen = ([r, g]) => g > r * 1.6
 
 // ---- ?move=free
-const free = async (p, q = '') => { await p.goto(lab + '?move=free&stats=1' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 30000 }) }
+const free = async (p, q = '') => { await p.goto(lab + '?move=free&stay&stats=1' + q); await ready(p); await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated, null, { timeout: 30000 }) }
+test('free: the visitor is brought to the records without a click, and Back leaves them standing in the room', async (p) => {
+  await p.goto(lab + '?move=free&stats=1'); must(await p.locator('[data-loader]').isVisible(), 'no loader'); must((await p.locator('nav:visible').count()) === 0 || await p.locator('[data-loader]').count(), 'buttons before the room')
+  await p.waitForSelector('[data-mode=focus][data-thing=records]', { timeout: 60000 }); await btn(p, 'Back').waitFor(); await p.locator('[data-loader]').waitFor({ state: 'detached' })
+  const a = await pose(p); await btn(p, 'Back').click(); await inMode(p, 'free'); await btn(p, 'Go to the records').waitFor(); const b = await pose(p); must(apart(a, b) > 1, 'did not step back into the room')
+})
 const pose = (p) => p.evaluate(() => window.__afterHoursFree.pose(true))
 const place = (p, ...a) => p.evaluate((a) => window.__afterHoursFree.place(...a), a).then(() => p.waitForTimeout(120))
 const spot = (p, at) => p.evaluate((a) => window.__afterHoursSpot(a), at)
@@ -359,10 +364,11 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
     for (const l of [p.getByRole('slider', { name: /^Power/ }), p.getByText('Tap the table to aim')]) { await l.hover(); await wheel(p, Array(8).fill(100)); await p.waitForTimeout(150) } must(apart(at, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the room moved')
     await btn(p, 'Go to the records').click(); await p.waitForSelector('[data-view=cabinet]', { timeout: 20000 }); const b = await pose(p); await p.getByRole('button', { name: /^Annie/ }).hover(); await wheel(p, Array(8).fill(100)); must(apart(b, await pose(p)) < 0.001 && (await p.locator('[data-mode=focus]').count()) === 1, 'the list moved the room')
   })
-  test('free: touch: drag looks, a tap walks, a tap uses, a pinch lets go', async (p) => {
+  test('free: touch: drag looks, a tap on the floor walks nowhere, a tap uses, a pinch lets go', async (p) => {
     await free(p); const cdp = await p.context().newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x: Math.round(x), y: Math.round(y), id })) })
     const a = await pose(p); await touch('touchStart', [[200, 300]]); for (let i = 1; i < 9; i++) await touch('touchMove', [[200 - i * 12, 300]]); await touch('touchEnd', []); await p.waitForTimeout(400); must((await pose(p)).yaw > a.yaw + 0.05, 'dragging left did not turn left')
-    await place(p, 2.3, 1.5, 0, -0.4); await p.touchscreen.tap(...(await spot(p, [2.3, 0.1]))); await p.waitForSelector('[data-mode=travel]'); await inMode(p, 'free'); must((await pose(p)).z < 0.4, 'the tap did not walk')
+    await place(p, 2.3, 1.5, 0, -0.4); const floor = await spot(p, [2.3, 0.1]); await p.touchscreen.tap(...floor); await p.waitForTimeout(900); must(Math.abs((await pose(p)).z - 1.5) < 0.01, 'the tap walked')
+    await p.mouse.click(...floor); await soon('a mouse on the same spot does not walk, so the tap proves nothing', async () => (await pose(p)).z < 0.4)
     await place(p, 3.7, -6.9, 0, -0.2); await p.touchscreen.tap(...(await spot(p, 'poster-pinnacle'))); await inMode(p, 'focus'); await p.waitForTimeout(300)
     await touch('touchStart', [[80, 210], [310, 210]]); for (let i = 1; i <= 10; i++) { await touch('touchMove', [[80 + i * 10, 210], [310 - i * 10, 210]]); await p.waitForTimeout(16) } await touch('touchEnd', []); await inMode(p, 'free'); must(await p.evaluate(() => (visualViewport?.scale ?? 1) === 1), 'the page zoomed')
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
@@ -372,7 +378,7 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
   }, { reducedMotion: 'reduce' })
   test('free: the back room loads before it can be seen; without the switch nothing is different', async (p) => {
     let arrive; const held = new Promise((f) => { arrive = f }), urls = []; p.on('request', (r) => urls.push(r.url())); await p.route('**/zones/lounge/model.glb', async (r) => { await held; await r.continue() })
-    await p.goto(lab + '?move=free&stats=1'); await ready(p); await btn(p, 'Television').click(); await p.getByText('Opening the back room').waitFor({ timeout: 15000 }); await p.waitForTimeout(4000); const at = await pose(p); must(at.z > -1.9, `went in: ${at.z}`)
+    await p.goto(lab + '?move=free&stay&stats=1'); await ready(p); await btn(p, 'Television').click(); await p.getByText('Opening the back room').waitFor({ timeout: 15000 }); await p.waitForTimeout(4000); const at = await pose(p); must(at.z > -1.9, `went in: ${at.z}`)
     arrive(); await inMode(p, 'focus', 25000); must((await pose(p)).z < -4, 'did not go on')
     await p.goto(lab + '?stats=1'); await ready(p); must(await p.evaluate(() => !window.__afterHoursFree && !document.querySelector('[data-cue]') && !document.querySelector('[data-mode]')), 'free walking without the switch')
   })

@@ -1,0 +1,19 @@
+.cover { position: absolute; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 28px; background: radial-gradient(circle at 50% 44%, #241a12, #0d0b09 62%); transition: opacity .8s ease .45s }
+.cover[data-done] { opacity: 0; pointer-events: none }
+.deck { position: relative; width: min(58vw, 38vh, 300px); aspect-ratio: 1; transition: transform 1.2s cubic-bezier(.5, 0, .8, .4) .1s }
+.cover[data-done] .deck { transform: scale(1.5) }
+.disc, .shine { position: absolute; inset: 0; border-radius: 50% }
+.disc { background: repeating-radial-gradient(circle, #15110e 0 1.5px, #1f1a16 1.5px 3px); box-shadow: 0 18px 50px #000a, inset 0 0 0 1px #3a2f26 }
+.spin { animation: turn 1.8s linear infinite }
+.label { position: absolute; inset: 33%; border-radius: 50%; background: #d9a066 url(/proto-a/photos/logo-ink.webp) center / 78% no-repeat }
+.label::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #0d0b09 }
+/* the light stays where it is while the record turns under it */
+.shine { background: conic-gradient(from 20deg, transparent 0 8%, #fff2 13%, transparent 18% 58%, #fff2 63%, transparent 68%); mask: radial-gradient(circle, transparent 17.5%, #000 18%) }
+/* the arm turns about its base, up and to the right of the record */
+.arm { position: absolute; right: -13%; top: -2%; width: 3px; height: 78%; border-radius: 2px; background: linear-gradient(90deg, #8d8072, #efe3cf 45%, #8d8072); transform-origin: 50% 0; transition: transform .7s cubic-bezier(.3, 0, .2, 1) }
+.arm::before { content: ''; position: absolute; left: 50%; top: -13px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: radial-gradient(circle, #cbbca6 0 26%, #4a3f35 28% 100%) }
+.arm i { position: absolute; left: -4px; bottom: -16px; width: 11px; height: 24px; border-radius: 2px; background: #2c2620; box-shadow: 0 6px 9px #000c; transition: box-shadow .3s ease .5s }
+.arm[data-down] i { box-shadow: 0 1px 2px #000c }
+.words { min-height: 1.5em; font-size: 14px; color: #CDBB9E }
+@keyframes turn { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none } .cover, .deck, .arm { transition-duration: .01s; transition-delay: 0s } .cover[data-done] .deck { transform: none } }

@@ -9,6 +9,7 @@ import { TV_NODES } from '@/lib/after-hours/tv/nodes'
 import { Television } from '@/lib/after-hours/tv/player'
 import { EffectsMute, MusicSwitch, Player, RecordPanel, RecordSelector, ZoneMenu, btn, type Changing } from './Controls'
 import { FlatPool } from './pool/FlatPool'
+import Loader from './Loader'
 import { PoolControls } from './pool/PoolControls'
 import { TvControls } from './tv/TvControls'
 import { PosterList } from './posters/PosterList'
@@ -21,6 +22,8 @@ import type { ZoneStatus } from './zones/ZoneLayer'
 const Reader = dynamic(() => import('./books/Book'), { ssr: false })
 const BookList = dynamic(() => import('./books/Book').then((m) => m.BookList), { ssr: false })
 const Scene = dynamic(() => import('./Scene'), { ssr: false })
+/** Longest wait for the back room before the visitor is let in, ms. */
+const SLOW = 6000
 type Mode = 'pending' | '3d' | 'simple'
 
 class Boundary extends Component<{ onError: () => void; children: ReactNode }, { bad: boolean }> {
@@ -51,7 +54,7 @@ export default function Experience() {
   const [view, setView] = useState<ViewName>('overview')
   const [ready, setReady] = useState(false)
   const [reduced, setReduced] = useState(false)
-  const [opts, setOpts] = useState<{ stats: boolean; bare: boolean; free: boolean; quality: 'auto' | 'high' | 'low' }>({ stats: false, bare: false, free: false, quality: 'auto' })
+  const [opts, setOpts] = useState<{ stats: boolean; bare: boolean; free: boolean; enter: boolean; quality: 'auto' | 'high' | 'low' }>({ stats: false, bare: false, free: false, enter: false, quality: 'auto' })
   const [walking, setWalking] = useState(false)
   const [skips, setSkips] = useState(0)
   /** On the long way out of the back room. */
@@ -63,7 +66,7 @@ export default function Experience() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
     const quality = q.get('quality')
-    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: q.get('move') === 'free', quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
+    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: q.get('move') === 'free', enter: q.get('move') === 'free' && !q.has('bare') && !q.has('stay') && !q.has('view'), quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
     if (q.has('stats')) (window as unknown as Record<string, unknown>).__afterHoursStations = tv.stations // tests add a stand-in clip here
     const v = q.get('view'); if (v && v in VIEWS) setView(v as ViewName)
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -81,6 +84,12 @@ export default function Experience() {
     playback.setRoom(mode === '3d' ? VIEWS[view][programme === 'tv' ? 'tvRoom' : 'room'] : 1) }, [playback, view, mode, programme, opts.free])
 
   const moved = useRef(false)
+  // The way in needs no click. The loader stays until the whole room is there and has been drawn once, so that the walk up to the records does not
+  // stutter; a slow line does not keep anybody out for longer than SLOW after the first view. `?stay` leaves the visitor standing at the door.
+  const [warm, setWarm] = useState(false), [inside, setInside] = useState(false)
+  const onWarm = useCallback(() => setWarm(true), [])
+  useEffect(() => { if (!ready || warm) return; const t = setTimeout(() => setWarm(true), SLOW); return () => clearTimeout(t) }, [ready, warm])
+  const loaded = ready && (warm || !opts.enter), parts = Object.values(zones), came = parts.filter((s) => s === 'ready' || s === 'error').length
   // ---- ?move=free. The walker decides where the visitor is; `view` follows it, so everything below works the same either way.
   const [walker, setWalker] = useState<Walker | null>(null)
   useEffect(() => { walker?.setZones(zones) }, [walker, zones])
@@ -106,6 +115,22 @@ export default function Experience() {
     return walker.subscribe(read)
   }, [walker])
 
+  useEffect(() => {
+    if (!walker || !loaded || inside) return
+    if (!opts.enter) { setInside(true); return }
+    // while the record makes way; with less motion the walker is simply there
+    const t = setTimeout(() => { setInside(true); if (walker.get().mode === 'free') walker.use(thingOf('cabinet')!) }, 500)
+    return () => clearTimeout(t)
+  }, [walker, loaded, inside, opts.enter])
+  /** On the way in there is nothing to press yet. */
+  const [arrived, setArrived] = useState(false), off = useRef(false)
+  useEffect(() => {
+    if (!inside || !person) return
+    if (person.mode === 'travel' || person.mode === 'settle') off.current = true
+    if (person.mode === 'focus' || (person.mode === 'free' && off.current)) setArrived(true) // there, or stopped on the way
+  }, [inside, person])
+  const entering = opts.enter && !arrived
+
   // `walking` is set here as well as by the camera, so that controls for the place ahead never flash up before the first step.
   const go = useCallback((v: ViewName) => { if (walker) { const t = thingOf(v); if (t) walker.use(t); else walker.leave() } else if (v !== view) { moved.current = true; setFar(view === 'pool' || view === 'lounge' || (far && walking)); setWalking(true); setView(v) } }, [view, walker, far, walking])
   // The buttons bring you there quickly; leaving is then a step back instead of the whole way.
@@ -126,7 +151,7 @@ export default function Experience() {
     if (mode !== '3d' || !moved.current || (walker && !byKey.current) || (document.activeElement && document.activeElement !== document.body)) return
     const at = walking ? skip.current : panel.current
     at?.focus({ preventScroll: true })
-  }, [mode, view, walking, walker])
+  }, [mode, view, walking, walker, entering])
   useEffect(() => {
     if (mode !== '3d') return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') back() }
@@ -178,12 +203,13 @@ export default function Experience() {
             <Scene view={view} state={state} playback={playback} reduced={reduced} stats={opts.stats} quality={opts.quality}
               onView={go} onSelect={select} onReady={onReady} onLost={fail}
               sound={sound} tv={tv} pool={pool} skips={skips} onWalking={setWalking} onZones={setZones} onChanging={setChanging}
-              free={opts.free} hooks={hooks} onWalker={setWalker} onMoved={onMoved} />
+              free={opts.free} hooks={hooks} onWalker={setWalker} onMoved={onMoved} onWarm={onWarm} />
           </Boundary>
         </div>
       )}
+      {!opts.bare && <Loader share={ready ? 0.55 + (0.45 * came) / Math.max(12, parts.length) : 0.5 * Math.min(1, came / 4)} done={loaded} reduced={reduced} />}
       {!opts.bare && (
-        <>
+        <div className={`contents ${entering ? '[&>*]:invisible' : ''}`}>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
             <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster && !book ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
             <div className={`pointer-events-auto ml-auto flex flex-wrap justify-end gap-2 ${book ? '[&>button]:px-2 sm:[&>button]:px-4' : ''}`}>
@@ -203,11 +229,10 @@ export default function Experience() {
             )}
           </header>
           <div ref={panel} tabIndex={-1} className="pointer-events-none absolute inset-x-0 bottom-0 outline-none bg-gradient-to-t from-black/90 via-black/70 to-transparent p-4 pt-12 sm:p-6 sm:pt-14">
-            {!ready && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the room</p>}
             {music && !walking && <div className="pointer-events-auto mb-2 flex justify-center sm:hidden">{music}</div>}
             {poster || book ? null : view === 'overview' ? (
               <>
-              {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">Drag to look. Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap the floor to walk, or a thing to use it.</span></p>}
+              {opts.free && ready && hint && <p className="mb-3 text-sm text-[#CDBB9E]"><span className="hidden [@media(pointer:fine)]:inline">Drag to look. Walk with W A S D or the arrow keys, by scrolling, or by clicking the floor. Click a thing to use it.</span><span className="[@media(pointer:fine)]:hidden">Drag to look. Tap a thing to use it.</span></p>}
               {person?.waiting && <p role="status" className="mb-3 text-sm text-[#F1E6D2]">Opening the back room</p>}
               <div className="pointer-events-auto flex w-fit max-w-full flex-wrap items-end gap-4">
                 <ZoneMenu view={view} onView={quick} />
@@ -235,7 +260,7 @@ export default function Experience() {
           </div>
           {book && <Reader book={book} key={book} reduced={reduced} />}
           {poster && <PosterPanel id={poster} onClose={back} />}
-        </>
+        </div>
       )}
     </div>
   )

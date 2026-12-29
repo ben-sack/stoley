@@ -19,12 +19,12 @@ interface Props {
   view: ViewName; state: PlaybackState; playback: Playback; reduced: boolean; stats: boolean; quality: 'auto' | 'high' | 'low'
   sound: SoundOwner; tv: Television; pool: PoolGame; skips: number
   onView: (v: ViewName) => void; onSelect: (id: string) => void; onReady: () => void; onLost: () => void
-  free: boolean; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void
+  free: boolean; hooks: FreeHooks; onWalker: (w: Walker | null) => void; onMoved: () => void; onWarm: () => void
   onChanging: (c: { skip: () => void } | null) => void
   onWalking: (walking: boolean) => void; onZones: (s: ZoneStatus) => void
 }
 
-export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, hooks, onWalker, onMoved, ...p }: Props) {
+export default function Scene({ stats, quality, onLost, onWalking, onZones, skips, hooks, onWalker, onMoved, onWarm, ...p }: Props) {
   const [high, setHigh] = useState(quality !== 'low')
   const [ready, setReady] = useState(false)
   const eyes: EyesRef = useRef(null)
@@ -46,7 +46,7 @@ export default function Scene({ stats, quality, onLost, onWalking, onZones, skip
       {ready && quality === 'auto' && <PerformanceMonitor bounds={() => [40, 58]} flipflops={1} onDecline={() => setHigh(false)} />}
       <ContextLoss onLost={onLost} />
       {p.free
-        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} lost={zones.beyond === 'error'} zones={Object.values(zones).filter((s) => s === 'ready').length} start={start} playback={p.playback} hooks={hooks} eyes={eyes} stats={stats} onWalker={onWalker} onMoved={onMoved} />
+        ? <FreeRig reduced={p.reduced} open={ready && settled(zones.lounge) && settled(zones.pool)} lost={zones.beyond === 'error'} zones={Object.values(zones).filter((s) => s === 'ready').length} start={start} playback={p.playback} hooks={hooks} eyes={eyes} stats={stats} onWalker={onWalker} onMoved={onMoved} onWarm={onWarm} />
         : <CameraRig view={p.view} reduced={p.reduced} wait={wait} skips={skips} onWalking={onWalking} />}
       <ZoneLayer {...p} eyes={eyes} high={high} debug={stats} everything={p.free && ready} onReady={done} onZones={report} />
       {stats && <Stats high={high} />}

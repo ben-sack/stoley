@@ -34,7 +34,7 @@ async function swipe(p, x0, x1) {
 }
 async function clicks() {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  await p.goto(lab + '?move=free&stats=1')
+  await p.goto(lab + '?move=free&stay&stats=1')
   await p.waitForSelector('[data-ready=true]', { timeout: 45000 })
   await p.waitForFunction(() => window.__afterHoursFree && !window.__afterHoursFree.map.gated)
   await p.evaluate(() => window.__afterHoursFree.place(-0.25, 1.2, 0, -0.82))
@@ -62,7 +62,7 @@ async function room(phone) {
   const errors = [], requests = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('request', r => requests.push(new URL(r.url()).pathname))
-  await p.goto(lab + '?move=free')
+  await p.goto(lab + '?move=free&stay')
   await p.waitForSelector('[data-ready=true]', { timeout: 45000 })
   await p.waitForTimeout(800)
   const status = () => p.locator('[data-ready]').getAttribute('data-status')
@@ -125,7 +125,7 @@ async function room(phone) {
 }
 async function reduced() {
   const p = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } })
-  await p.goto(lab + '?move=free')
+  await p.goto(lab + '?move=free&stay')
   await p.waitForSelector('[data-ready=true]', { timeout: 45000 })
   await button(p, 'Brown book · The records').click()
   await settled(p)

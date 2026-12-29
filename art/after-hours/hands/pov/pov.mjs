@@ -38,10 +38,13 @@ export const ARM = { ...BODY, begin: 0, end: 3.5, object: 'tonearm', grips: { ri
 export const FETCH = { ...BODY, begin: 0, end: 4.3, holds: {
   left: [{ grip: 'sleeve-left-edge', on: 'sleeve', from: 1.1, to: 9 }],
   right: [{ grip: 'sleeve-right-edge', on: 'sleeve', from: 1.1, to: 2.06 }, { grip: 'rim', on: 'record', from: 2.84, to: 9, turn: 16 }],
-}, enter: { left: 0.05, right: 0 }, close: 0.3, open: 0.22, sideways: 1.6 }
-export const HOME = { ...BODY, begin: 0, end: 2.5, holds: { left: [{ grip: 'sleeve-left-edge', on: 'sleeve', from: -9, to: 1.46 }], right: [{ grip: 'sleeve-right-edge', on: 'sleeve', from: -9, to: 1.52 }] }, leave: 0.78, close: 0.3, open: 0.22, sideways: 1.6 }
+}, enter: { left: 0.05, right: 0 }, close: 0.3, open: 0.22, sideways: 1.6, bend: 40, behind: V(0.5, -0.35, 0.8).normalize() }
+export const HOME = { ...BODY, begin: 0, end: 2.5, holds: { left: [{ grip: 'sleeve-left-edge', on: 'sleeve', from: -9, to: 1.46 }], right: [{ grip: 'sleeve-right-edge', on: 'sleeve', from: -9, to: 1.52 }] }, leave: 0.78, close: 0.3, open: 0.22, sideways: 1.6, bend: 40, behind: V(0.5, -0.35, 0.8).normalize() }
 export const NEEDLE = { outer: -0.572, inner: -0.948 }
 const PIVOT = V(-0.44, 0.8675, -1.785)
+/** How far a wrist bends, in degrees, and how gently it gets there. `share` of it is at the wrist itself and the rest `up` metres along the forearm: all of it
+ *  in one place is a kink, not a wrist. */
+export const BEND = { most: 30, soft: 7, share: 0.55, up: 0.055 }
 /** The arm from shoulder to wrist, for any hand pose. Shared by every step. */
 function body_(data, m) {
   const L = data.forearm
@@ -49,25 +52,29 @@ function body_(data, m) {
   const foreRest = basis(axis, hinge).invert(), upRest = basis(back, hinge).invert()
   const palm = Va(data.palm), side = Va(data.side), fwd = Va(data.fwd)
 
+  const bend = m.bend ?? BEND.most
   function arm(h, s, body) {
     const S = body ? V(s === 'left' ? -body[0] : body[0], body[1], body[2]).add(V(m.shoulder.x, 0, 0)) : m.shoulder.clone().add(V(s === 'left' ? -m.body : m.body, 0, 0)), rest = S.clone(), a = m.upper, d = h.wrist.clone().sub(S); let D = d.length(); const most = (a + L) * 0.985, near = most - 0.014 * Math.log(1 + Math.exp((most - D) / 0.014))
     S.addScaledVector(d, 1 - near / D); D = near                         // leans in rather than stretch, and does so gradually
     d.normalize(); const x = (a * a - L * L + D * D) / (2 * D), y = Math.sqrt(Math.max(0, a * a - x * x)), reach = mj(-h.wrist.z, 1.2, 0.36), aim = m.tucked.clone().lerp(m.hint, reach), out = aim.addScaledVector(d, -aim.dot(d)).normalize()
     const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), f = elbow.clone().sub(h.wrist).normalize()
-    // a wrist bends about 60 degrees at most: past that the forearm gives way, elbow and shoulder with it, out of the picture
+    // a wrist at work bends little: past BEND the forearm gives way, elbow and shoulder with it, out of the picture
     const easy = fwd.clone().negate().applyQuaternion(h.q), all = easy.angleTo(f) / RAD, across = Math.asin(Math.min(1, Math.abs(f.dot(side.clone().applyQuaternion(h.q))))) / RAD
-    const bent = Math.sqrt(all * all + ((m.sideways ?? 1) ** 2 - 1) * across * across), kept = 60 - 7 * Math.log(1 + Math.exp((60 - bent) / 7))        // `sideways`: it bends less towards thumb or little finger
+    const bent = Math.sqrt(all * all + ((m.sideways ?? 1) ** 2 - 1) * across * across), kept = bend - BEND.soft * Math.log(1 + Math.exp((bend - bent) / BEND.soft))        // `sideways`: it bends less towards thumb or little finger
     f.applyAxisAngle(new THREE.Vector3().crossVectors(f, easy).normalize(), all * (1 - kept / Math.max(bent, 1e-6)) * RAD)
     elbow.copy(h.wrist).addScaledVector(f, L)
-    const u = S.clone().sub(elbow).normalize()
+    const u = S.clone().sub(elbow).normalize(); if (m.behind) u.lerp(m.behind, 0.75).normalize()          // on a phone the elbow is in the picture: the upper arm goes back past the eyes, not up into them
     return { lean: S.distanceTo(rest), elbow, f, u, n: new THREE.Vector3().crossVectors(f.clone().negate(), u).normalize() }
   }
   function limb(h, s, body) {
-    const r = arm(h, s, body), cuff = new THREE.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(h.q), r.f).multiply(h.q)
+    const r = arm(h, s, body), back_ = axis.clone().applyQuaternion(h.q), toward = (f) => new THREE.Quaternion().setFromUnitVectors(back_, f)
+    const part = new THREE.Quaternion().slerp(toward(r.f), BEND.share), cuff = part.clone().multiply(h.q), whole = toward(r.f).multiply(h.q)
+    // from the second bend on, the forearm runs along `f`
+    const second = h.wrist.clone().addScaledVector(back_.clone().applyQuaternion(part), BEND.up), along = (d) => second.clone().addScaledVector(r.f, d - BEND.up); r.elbow = along(L)
     const fore = basis(r.f, r.n).multiply(foreRest), upper = basis(r.u, r.n).multiply(upRest)
-    if (cuff.dot(fore) < 0) fore.set(-fore.x, -fore.y, -fore.z, -fore.w)
-    const mid = fore.clone().slerp(cuff, 0.5), bones = { hand: { p: h.wrist, q: h.q }, cuff: { p: h.wrist.clone(), q: cuff }, mid: { p: h.wrist.clone().lerp(r.elbow, 0.5), q: mid }, fore: { p: r.elbow, q: fore }, upper: { p: r.elbow.clone(), q: upper } }
-    return { bones, r, cuff, fore }
+    if (whole.dot(fore) < 0) fore.set(-fore.x, -fore.y, -fore.z, -fore.w)
+    const mid = fore.clone().slerp(whole, 0.5), bones = { hand: { p: h.wrist, q: h.q }, cuff: { p: h.wrist.clone(), q: cuff }, mid: { p: along(L / 2), q: mid }, fore: { p: r.elbow, q: fore }, upper: { p: r.elbow.clone(), q: upper } }
+    return { bones, r, cuff: whole, fore }
   }
   function angles_(h, r, cuff, fore) {
     const e = r.f.clone().applyQuaternion(h.q.clone().invert()).negate(), rel = cuff.clone().invert().multiply(fore), tw = 2 * Math.atan2(V(rel.x, rel.y, rel.z).dot(axis), rel.w)

@@ -29,6 +29,8 @@ interface Props {
   onWalker: (w: Walker | null) => void
   /** The visitor has found out how to move. */
   onMoved: () => void
+  /** Everything is there, and has been drawn once. */
+  onWarm: () => void
 }
 
 const CODES: Record<string, Partial<Keys>> = {
@@ -42,7 +44,7 @@ const RECORD = middle(thingOf('deck')!)
  * ?move=free: the room through somebody's eyes. Only inputs, camera and label live here; lib/after-hours/free/walker.ts does the walking.
  * While a thing is in use, clicks belong to the thing, as with the fixed views.
  */
-export default function FreeRig({ reduced, open, lost, zones, start, playback, hooks, eyes, stats, onWalker, onMoved }: Props) {
+export default function FreeRig({ reduced, open, lost, zones, start, playback, hooks, eyes, stats, onWalker, onMoved, onWarm }: Props) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const el = useThree((s) => s.gl.domElement), scene = useThree((s) => s.scene)
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height), aspect = width / height
@@ -124,8 +126,9 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
       r.dragging = false
       if (e.type !== 'pointerup' || moved >= slop) return
       const seen = walker.see(ray(e.clientX, e.clientY))
-      if (seen) onMoved()
-      if (seen?.kind === 'thing') walker.use(seen.thing); else if (seen) walker.walkTo([seen.at[0], seen.at[2]])
+      if (seen && (seen.kind === 'thing' || e.pointerType === 'mouse')) onMoved()
+      // Steering a walk with a finger is a struggle: on glass, only things take you somewhere
+      if (seen?.kind === 'thing') walker.use(seen.thing); else if (seen && e.pointerType === 'mouse') walker.walkTo([seen.at[0], seen.at[2]])
     }
     const leave = () => { r.pointer.over = false }
 
@@ -182,7 +185,7 @@ export default function FreeRig({ reduced, open, lost, zones, start, playback, h
 
     if (r.warm > 0) {
       if (r.warm === 3) scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.frustumCulled) { o.frustumCulled = false; o.userData.warm = true } })
-      if (--r.warm === 0) { scene.traverse((o) => { if (o.userData.warm) { o.frustumCulled = true; delete o.userData.warm } }); if (open) walker.setGate(false) }
+      if (--r.warm === 0) { scene.traverse((o) => { if (o.userData.warm) { o.frustumCulled = true; delete o.userData.warm } }); if (open) { walker.setGate(false); onWarm() } }
     }
 
     // a tenth of a second is quick enough for the label and the level
