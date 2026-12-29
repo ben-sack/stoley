@@ -121,19 +121,17 @@ export function knit(size = 256) {
   return out
 }
 
-/** The print: slim separate flames round the outside of the forearm. Our own drawing: each stroke is a row of circles, x round the arm towards its top, y up the arm from the cuff, and a radius,
- *  in millimetres. The eyes see it from about x = 30 on at the shelf, from 7 with a record over the deck and from -20 at the tonearm. The first two strokes are a small fork that lies whole
- *  inside a phone's picture, whose edge runs from x = 26 at the cuff to 83 at y = 85. The third crosses the outline at a slant. The tall one runs where the elbow stretches the cloth. */
+/** The print: one fire round the outside of the forearm. Our own drawing: each stroke is a row of circles, x round the arm towards its top, y up the arm from the cuff, and a radius,
+ *  in millimetres. The eyes see it from about x = 30 on at the shelf, from 7 with a record over the deck and from -20 at the tonearm, so the foot and the body (the first stroke) stay out of
+ *  sight and only the second and third lick over the edge. Both rise steadily where they cross it: a flat stretch there looks like an arch from above. All tongues peel off to one side. */
 const FLAMES = [
-[[44, 0, 0.3], [46, 8, 2.4], [48, 18, 4.9], [51, 31, 5.7], [58.5, 43, 5.4], [69, 54, 4.7], [75, 65, 3.8], [79, 75, 2.7], [86, 85, 1.4], [95, 87, 0.3]],
-  [[48, 18, 4.2], [58, 17, 3.9], [66.5, 20, 3.4], [71.5, 28, 2.9], [74, 37, 2.1], [78.5, 45, 1.1], [84, 47, 0.3]],
-  [[-14, 14, 0.3], [-11, 27, 2.6], [-5, 42, 4.8], [2, 58, 5.6], [10, 74, 5.8], [22, 90, 5.8], [35, 104, 5.3], [43, 118, 4.2], [48, 131, 2.8], [57, 140, 1.4], [66, 141, 0.3]],
-  [[-5, 42, 4.8], [-12, 56, 5.5], [-15, 72, 5], [-10, 88, 4], [-6, 103, 2.8], [-9, 115, 1.6], [-17, 122, 0.3]],
-  [[-63, 6, 0.3], [-65, 19, 3.8], [-62, 37, 9], [-50, 54, 9.6], [-42, 74, 9.4], [-45, 95, 8.2], [-54, 115, 7.1], [-57, 135, 6], [-51, 154, 5], [-44, 171, 3.9], [-45, 187, 2.6], [-52, 200, 1.3], [-54, 211, 0.3]],
-  [[-62, 37, 8.6], [-76, 46, 7.4], [-85, 59, 6.3], [-86, 74, 5], [-80, 88, 3.7], [-78, 102, 2.4], [-84, 113, 1.2], [-92, 116, 0.3]],
+[[-49, 0, 0.3], [-44, 8, 3.6], [-39, 19, 10.6], [-35, 30, 16], [-37, 43, 18], [-41, 58, 18.4], [-48, 76, 16], [-56, 96, 13.6], [-60, 116, 11.4], [-55, 134, 9.4], [-48, 151, 7.6], [-46, 167, 5.6], [-52, 183, 3.6], [-61, 196, 1.8], [-63, 209, 0.3]],
+  [[-44, 9, 3.4], [-31, 12, 7.4], [-13, 15.5, 10.8], [7, 21, 12.2], [26, 28, 12.6], [45, 36, 11.8], [61, 45, 10.4], [74, 56, 8.4], [82, 69, 5.8], [88, 80, 3.2], [97, 87, 1.4], [107, 86, 0.3]],
+  [[-38, 58, 15], [-16, 71, 13.8], [8, 86, 13.2], [29, 100, 12.6], [46, 113, 10.8], [55, 127, 7.8], [59, 139, 4.4], [67, 147, 1.9], [77, 148, 0.3]],
+  [[-52, 98, 13], [-36, 112, 11], [-22, 126, 9.2], [-14, 141, 7.2], [-15, 155, 5.1], [-17, 167, 3.1], [-11, 177, 1.5], [-1, 180, 0.3]],
 ]
 /** The piece of cloth that the print covers, in metres: half its width, its height, how far a full step of the picture is, and the picture's size in points. */
-export const PRINT = { half: 0.108, height: 0.22, reach: 0.008, w: 280, h: 280 }
+export const PRINT = { half: 0.12, height: 0.22, reach: 0.008, w: 304, h: 280 }
 /** The flames as a distance field, made here rather than downloaded: 128 is the edge, more is inside. One byte each, `w` x `h`, the first row at the cuff. */
 export function flames(w = PRINT.w, h = PRINT.h) {
   const out = new Uint8Array(w * h), K = 11, FAR = 24, line = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 8; k++) { const t = k / 8; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
