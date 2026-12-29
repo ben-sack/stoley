@@ -25,7 +25,7 @@ export default function Clips() {
     <section className="clips" id="clips" aria-labelledby="clips-h">
       <h2 id="clips-h">Clips</h2>
       <div className={`tv${ready ? ' is-ready' : ''}`} ref={box}>
-        <video ref={video} src={`/proto-a/clips/${clips[0].id}.mp4`} poster={`/proto-a/clips/${clips[0].id}.webp`} width={c.w} height={c.h} muted loop playsInline preload="none" aria-label={`${c.title}, ${c.place}. Without sound.`} onPlay={() => setOn(true)} onPause={() => setOn(false)} />
+        <video ref={video} src={`/proto-a/clips/${clips[0].id}.mp4`} poster={`/proto-a/clips/${clips[0].id}.webp`} width={c.w} height={c.h} style={{ objectPosition: `50% ${c.mid * 100}%` }} muted loop playsInline preload="none" aria-label={`${c.title}, ${c.place}. Without sound.`} onPlay={() => setOn(true)} onPause={() => setOn(false)} />
       </div>
       <div className="channels">
         <ol>{clips.map((x, i) => <li key={x.id}><button type="button" aria-pressed={i === at} onClick={() => { tune(i); backTo(box.current) }}><b>{x.title}</b> <span>{x.place}</span></button></li>)}</ol>

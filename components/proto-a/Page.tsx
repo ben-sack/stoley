@@ -3,6 +3,7 @@ import Clips from './Clips'
 import Door from './Door'
 import Loop from './Loop'
 import Music from './Music'
+import Opening from './Opening'
 import Shows from './Shows'
 import { bio, booking, clubview, pressPhotos, sets, socials } from './content'
 
@@ -19,24 +20,21 @@ export default function Page() {
       </nav>
 
       <main>
-        <header className="open" id="top">
+        <Opening />
+
+        <section className="open" aria-label="Who he is">
           <picture className="open-photo">
             <source media="(max-width: 899px)" srcSet="/proto-a/photos/portrait-small.webp" width={860} height={806} />
-            <img src="/proto-a/photos/portrait.webp" width={1300} height={1381} alt="Stoley at the decks in warm light, looking up and laughing." fetchPriority="high" />
+            <img src="/proto-a/photos/portrait.webp" width={1300} height={1381} alt="Stoley at the decks in warm light, looking up and laughing." loading="lazy" />
           </picture>
-          <h1>
-            <img className="open-logo" src="/proto-a/photos/logo-cream.webp" width={1000} height={468} alt="Stoley" fetchPriority="high" />
-            <span>House DJ and producer from Los Angeles</span>
-          </h1>
+          <h2><img className="open-logo" src="/proto-a/photos/logo-cream.webp" width={1000} height={468} alt="Stoley" /></h2>
           <div className="open-say">
             <p>Founder of ClubView Records and its parties. Support on FISHER’s world tour. Played EDC Las Vegas, Bonnaroo and Gunnersbury Park.</p>
-            <p className="acts"><a className="act" href="#music">Hear the music</a><a className="act line" href="#book">Book Stoley</a></p>
           </div>
           <a className="open-single" href="#music"><img src="/proto-a/stills/single.webp" width={760} height={584} alt="" /><span>New single: Twilight Zone</span></a>
-        </header>
+        </section>
 
         <section className="proof" aria-label="In short">
-          <figure><picture><source media="(max-width: 899px)" srcSet="/proto-a/photos/pinnacle-small.webp" width={900} height={1125} /><img src="/proto-a/photos/pinnacle.webp" width={2000} height={1332} loading="lazy" alt="A full hall seen from the back. Blue light, and Stoley’s name on the screen above the stage." /></picture><figcaption>The Pinnacle, Nashville</figcaption></figure>
           <p className="proof-big">Over <b>10,000</b> people at Gunnersbury Park in London. More than <b>7,000</b> in New York City. Support for <b>FISHER</b> on his world tour. <b>EDC Las Vegas. Bonnaroo.</b></p>
           <div className="proof-more">
             <p>His records are out on Catch &amp; Release, Insomniac’s In / Rotation and his own ClubView Records. Fisher, Chris Lake, Noizu, Wax Motif and Deeper Purpose have taken notice.</p>

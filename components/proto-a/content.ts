@@ -67,17 +67,17 @@ export const played: { venue: string; city: string; night?: string }[] = [
 ]
 
 // ------------------------------------------------------------------ clips for the television. All without sound
-export interface Clip { id: string; title: string; place: string; upright: boolean; w: number; h: number }
+export interface Clip { id: string; title: string; place: string; /** middle of the 4:3 cut that the television shows, from the top */ mid: number; w: number; h: number }
 export const clips: Clip[] = [
-  { id: 'brooklyn', title: 'Brooklyn Store House', place: 'New York', upright: true, w: 540, h: 960 },
-  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston, on FISHER’s tour', upright: true, w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice, Los Angeles', upright: false, w: 960, h: 540 },
-  { id: 'daytrip', title: 'DayTrip', place: 'Los Angeles', upright: true, w: 540, h: 960 },
-  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville, on FISHER’s tour', upright: true, w: 576, h: 720 },
-  { id: 'echostage', title: 'Echostage', place: 'Washington, DC', upright: true, w: 540, h: 960 },
-  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles, with Deeper Purpose', upright: true, w: 540, h: 960 },
-  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles, a Stranger Than night', upright: true, w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, later on', place: 'Venice, Los Angeles', upright: false, w: 960, h: 540 },
+  { id: 'brooklyn', title: 'Brooklyn Store House', place: 'New York', mid: 0.62, w: 540, h: 960 },
+  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston, on FISHER’s tour', mid: 0.35, w: 540, h: 960 },
+  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice, Los Angeles', mid: 0.5, w: 960, h: 540 },
+  { id: 'daytrip', title: 'DayTrip', place: 'Los Angeles', mid: 0.27, w: 540, h: 960 },
+  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville, on FISHER’s tour', mid: 0.7, w: 576, h: 720 },
+  { id: 'echostage', title: 'Echostage', place: 'Washington, DC', mid: 0.62, w: 540, h: 960 },
+  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles, with Deeper Purpose', mid: 0.5, w: 540, h: 960 },
+  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles, a Stranger Than night', mid: 0.34, w: 540, h: 960 },
+  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, later on', place: 'Venice, Los Angeles', mid: 0.5, w: 960, h: 540 },
 ]
 
 // ------------------------------------------------------------------ press kit. Biography: epk, word for word

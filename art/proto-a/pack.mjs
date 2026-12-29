@@ -15,7 +15,7 @@ if (want('objects')) {
     jobs.push(sharp(`${B}/${n}-ao.png`).toColourspace('b-w').resize(768).webp({ quality: 70 }).toFile(`${OUT}/objects/${n}-ao.webp`))
   }
   // shadows on the page: black, as strong as the light that is missing
-  for (const n of ['deck-shadow', 'crate-shadow', 'tv-shadow-up', 'tv-shadow-side']) jobs.push((async () => {
+  for (const n of ['deck-shadow', 'crate-shadow', 'tv-shadow-up']) jobs.push((async () => {
     const { data, info } = await sharp(`${B}/${n}.png`).toColourspace('b-w').resize(320).blur(1).raw().toBuffer({ resolveWithObject: true })
     const px = Buffer.alloc(info.width * info.height * 4); for (let i = 0; i < info.width * info.height; i++) px[i * 4 + 3] = Math.max(0, data[i * info.channels] - 3)
     await sharp(px, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ quality: 60, alphaQuality: 85 }).toFile(`${OUT}/objects/${n}.webp`)
