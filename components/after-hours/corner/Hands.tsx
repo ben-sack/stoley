@@ -15,8 +15,8 @@ const FILES = '/after-hours/hands/'
 const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 1 }
 /** Black cotton: a charcoal, which the lamp makes warm, just light enough that folds show over a black deck. `fuzz` is how much more light its fibres catch where the cloth turns away. */
 const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55, cuff: 0.06 }
-/** The flames are printed in a warm white that is no light of its own. `at`: where round the arm the drawing's middle lies: the outside, turned a little to the top so that the tongues lick over the edge that the wearer sees (0.6 leaves scraps, 0.66 climbs onto the top). `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
-const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.63, from: 0.066, round: 0.33 }
+/** The flames are printed in a warm white that is no light of its own. `at`: where round the arm the drawing's middle lies: the outside. Further round (0.57) a phone cuts slivers off, further back (0.53) too little shows at the shelf. `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
+const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.55, from: 0.066, round: 0.33 }
 /** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
 const COVERED = 0.05
 /**
