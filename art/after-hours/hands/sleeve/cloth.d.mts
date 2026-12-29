@@ -11,5 +11,5 @@ export function weave(sleeve: Sleeve, side: 'left' | 'right'): Woven
 export function things(nodes: Record<string, NodeState | { x: number; y: number }>, ids: readonly string[]): Thing[]
 export function drape(cut: Cut, sleeve: Sleeve, side: 'left' | 'right', bones: HandPose['bones'], objects: Thing[], out: Woven): Woven
 export function knit(size?: number): Uint8Array<ArrayBuffer>
-export const PRINT: { half: number; height: number; reach: number }
+export const PRINT: { half: number; height: number; reach: number; w: number; h: number }
 export function flames(w?: number, h?: number): Uint8Array<ArrayBuffer>

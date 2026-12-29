@@ -34,10 +34,10 @@ export function frames(cut, pose, s, hang = null) {
   const { X, L } = cut, F = mul(pose.fore, cut.fore), U = mul(pose.upper, cut.upper), C1 = mul(pose.cuff, cut.fore), I = [1, 0, 0]
   const f = turn(F, I), c = turn(C1, I), u = turn(U, I), C0 = mul(between(f, c), F), rel = mul(conj(C0), C1), twist = near(2 * Math.atan2(rel[0], rel[3])) * DRAG
   const g = turn(conj(F), [0, -1, 0]), along = -g[0], round = Math.atan2(g[2], g[1]), low = ss(RAISED, LOWERED, g[0]), off = hang ? near(round - (hang[0] + near(hang[1] - hang[0]) * low)) : 0, roll = 0.7 * Math.tanh(0.8 * off / 0.7)
-  const out = [], C = mul(C0, spin(I, twist))
+  const out = [], C = mul(C0, spin(I, twist)), hung = (d) => roll * (1 - ss(L, L + 0.15, d))
   for (const d of s) {
     const a = ss(0.02, L * 0.5, d), b = ss(L * 0.5, L * 0.92, d), e = ss(L - ELBOW[0], L + ELBOW[1], d), p = [0, 1, 2].map((i) => (1 - e) * ((1 - a) * (pose.wrist[i] + c[i] * d) + a * (1 - b) * (pose.middle[i] + f[i] * (d - L / 2)) + a * b * (pose.elbow[i] + f[i] * (d - L))) + e * (pose.elbow[i] + u[i] * (d - L)))
-    out.push({ p, q: mul(slerp(slerp(C, F, ss(0.015, L * 0.9, d)), U, e), spin(I, roll * (1 - ss(L, L + 0.15, d)))) })
+    out.push({ p, q: mul(slerp(slerp(C, F, ss(0.015, L * 0.9, d)), U, e), spin(I, hung(d))), hung: hung(d) })
   }
   return { rows: out, low, round, along, twist }
 }
@@ -79,10 +79,12 @@ export function weave(sleeve, side) {
   for (let i = 0; i + 1 < rows; i++) { if (sleeve.s[i] < sleeve.elbow) split = i * around * 6 + around * 6; for (let j = 0; j < around; j++) { const a = i * w + j, b = a + 1, c = a + w, d = c + 1; index.push(...(side === 'left' ? [a, c, b, b, c, d] : [a, b, c, b, d, c])) } }
   return { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), shade: new Float32Array(n), uv, index, split }
 }
-/** Lays the cloth on the arm: fills `position` and `normal` of what weave() gave. */
+/** Lays the cloth on the arm: fills `position` and `normal` of what weave() gave. The folds hang from the arm, so they travel round it when it turns; the cotton itself does not.
+ *  So the texture places move against the folds, and print, ribs and knit stay where they are on the arm. */
 export function drape(cut, sleeve, side, bones, objects, out) {
-  const { rows, around } = sleeve, w = around + 1, m = side === 'left' ? -1 : 1, { raised, lowered } = sleeve.sides[side], pose = plain(bones, side), f = frames(cut, pose, sleeve.s, sleeve.hang[side]), P = out.position, N = out.normal, S = out.shade, k = f.low, near_ = m < 0 ? objects.map(mirrored) : objects
+  const { rows, around } = sleeve, w = around + 1, m = side === 'left' ? -1 : 1, { raised, lowered } = sleeve.sides[side], pose = plain(bones, side), f = frames(cut, pose, sleeve.s, sleeve.hang[side]), P = out.position, N = out.normal, S = out.shade, U = out.uv, k = f.low, near_ = m < 0 ? objects.map(mirrored) : objects
   for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < w; j++) U[(i * w + j) * 2] = j / around + f.rows[i].hung / (2 * Math.PI)
     const { p, q } = f.rows[i], [x, y, z, u] = q, A = [1 - 2 * (y * y + z * z), 2 * (x * y - z * u), 2 * (x * z + y * u), 2 * (x * y + z * u), 1 - 2 * (x * x + z * z), 2 * (y * z - x * u), 2 * (x * z - y * u), 2 * (y * z + x * u), 1 - 2 * (x * x + y * y)], walls = []
     for (const o of near_) { const c = o.nearest(p), d = p.map((v, e) => v - c[e]), l = Math.hypot(...d); if (l < 0.115 && l > 1e-4) walls.push({ o, l, c, n: d.map((v) => v / l) }) }
     for (let j = 0; j < around; j++) {
@@ -119,24 +121,34 @@ export function knit(size = 256) {
   return out
 }
 
-/** The print: three tongues of flame out of one stem. Our own drawing: each stroke is a row of circles, x round the arm, y up the arm from the cuff, and a radius, in millimetres.
- *  A phone held upright cuts the arm slantwise at the shelf: from about 70 mm on only x > -20 is in its picture, from 100 mm on only x > 0. So the tips stand inside that. */
+/** The print: one fire on the outside of the forearm. Our own drawing: each stroke is a row of circles, x round the arm towards the thumb side and its top, y up the arm from the cuff, and a
+ *  radius, in millimetres. The wearer sees the sleeve from about x = 10 on. Three tongues lick over that edge onto the top of the arm and end below the elbow's crease; stem, tall tongue and the two behind stay outside. */
 const FLAMES = [
-  [[4, 1, 0.3], [4, 8, 1.6], [2, 16, 4.1], [1, 25, 7.2], [5, 35, 7.4], [9, 46, 7], [9, 58, 6.6], [5, 70, 5.9], [3, 83, 5.3], [6, 97, 5], [11.5, 110, 4.7], [12.5, 123, 4.1], [9.5, 136, 3.3], [9.5, 148, 2.3], [14, 157, 1.3], [20, 158, 0.3]],
-  [[9, 52, 6.4], [18, 51, 5.8], [26.5, 56, 5.6], [31, 65.5, 5], [29.5, 77, 4.1], [25.5, 87, 3.2], [26, 98, 2.3], [31.5, 106, 1.4], [38, 105, 0.3]],
-  [[0, 27, 6.4], [-8, 26.5, 5.7], [-16, 30.5, 5.5], [-20.5, 39, 4.8], [-19.5, 49, 3.9], [-15, 58, 2.9], [-13.5, 67, 2], [-16, 74, 1.2], [-20.5, 75, 0.3]],
+  [[-20, 1, 0.3], [-22, 12, 3.4], [-24, 29, 10], [-18, 47, 14], [-9, 65, 15], [-7, 84, 14], [-13, 102, 12.6], [-22, 119, 11], [-30, 137, 9.6], [-32, 156, 8], [-28, 174, 6.4], [-26, 191, 4.7], [-31, 206, 3.1], [-32, 219, 1.8], [-25, 229, 0.3]],
+  [[17, 3, 0.3], [19, 12, 3], [27, 22, 7], [40, 30, 7.8], [52, 41, 6.4], [57, 54, 4.8], [63, 65, 3.1], [72, 71, 1.6], [81, 69, 0.3]],
+  [[-18, 40, 11], [4, 38, 9], [26, 27, 7]],
+  [[-8, 54, 13], [11, 60, 11.6], [30, 68, 10.4], [44, 80, 8.8], [51, 94, 7], [50, 108, 5.2], [54, 121, 3.5], [63, 130, 1.8], [72, 130, 0.3]],
+  [[-4, 82, 12], [10, 95, 10.6], [21, 109, 9], [26, 123, 7.2], [24, 137, 5.4], [26, 149, 3.6], [34, 158, 1.9], [43, 158, 0.3]],
+  [[-24, 34, 11], [-41, 41, 10], [-54, 51, 8.6], [-61, 64, 6.9], [-61, 78, 5.1], [-62, 90, 3.4], [-69, 99, 1.8], [-78, 101, 0.3]],
+  [[-18, 86, 12], [-35, 96, 9.6], [-49, 109, 8.2], [-57, 124, 6.5], [-56, 140, 4.9], [-57, 154, 3.2], [-64, 165, 1.7], [-73, 167, 0.3]],
 ]
-/** The piece of cloth that the print covers, in metres: half its width, its height, and how far a full step of the picture is. */
-export const PRINT = { half: 0.048, height: 0.174, reach: 0.008 }
+/** The piece of cloth that the print covers, in metres: half its width, its height, how far a full step of the picture is, and the picture's size in points. */
+export const PRINT = { half: 0.092, height: 0.24, reach: 0.008, w: 240, h: 312 }
 /** The flames as a distance field, made here rather than downloaded: 128 is the edge, more is inside. One byte each, `w` x `h`, the first row at the cuff. */
-export function flames(w = 144, h = 272) {
-  const out = new Uint8Array(w * h), K = 11, spline = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 10; k++) { const t = k / 10; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
-  const strokes = FLAMES.map(spline)
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = ((i + 0.5) / w * 2 - 1) * PRINT.half * 1000, y = (j + 0.5) / h * PRINT.height * 1000
-    const near_ = strokes.map((s) => { let best = 1e9; for (let k = 0; k + 1 < s.length; k++) { const p = s[k], q = s[k + 1]; if (Math.abs(p[1] - y) > 40) continue; const ex = q[0] - p[0], ey = q[1] - p[1], t = clamp(((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey), 0, 1), d = Math.hypot(x - p[0] - ex * t, y - p[1] - ey * t) - p[2] - (q[2] - p[2]) * t; if (d < best) best = d } return Math.min(best, 40) })
-    const d = near_.reduce((a, b) => { const m = Math.max(K - Math.abs(a - b), 0) / K; return Math.min(a, b) - m * m * K / 4 })      // where two part, the notch is round
-    out[j * w + i] = clamp(Math.round(128 - d / (PRINT.reach * 1000) * 127), 0, 255)
+export function flames(w = PRINT.w, h = PRINT.h) {
+  const out = new Uint8Array(w * h), K = 11, FAR = 24, line = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 8; k++) { const t = k / 8; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
+  // each stroke as short pieces: start, way, one over its squared length, radius and how that changes
+  const strokes = FLAMES.map(line).map((s) => s.slice(1).map((q, i) => { const p = s[i], ex = q[0] - p[0], ey = q[1] - p[1]; return [p[0], p[1], ex, ey, 1 / (ex * ex + ey * ey), p[2], q[2] - p[2]] }))
+  for (let j = 0; j < h; j++) {
+    const y = (j + 0.5) / h * PRINT.height * 1000, close = strokes.map((s) => s.filter((p) => Math.min(p[1], p[1] + p[3]) - p[5] < y + FAR && Math.max(p[1], p[1] + p[3]) + p[5] > y - FAR)).filter((s) => s.length)
+    for (let i = 0; i < w; i++) {
+      const x = ((i + 0.5) / w * 2 - 1) * PRINT.half * 1000; let d = FAR
+      for (const s of close) {
+        let best = FAR; for (const p of s) { const dx = x - p[0], dy = y - p[1], t = clamp((dx * p[2] + dy * p[3]) * p[4], 0, 1), ax = dx - p[2] * t, ay = dy - p[3] * t, e = Math.sqrt(ax * ax + ay * ay) - p[5] - p[6] * t; if (e < best) best = e }
+        const m = Math.max(K - Math.abs(d - best), 0) / K; d = Math.min(d, best) - m * m * K / 4      // where two part, the notch is round
+      }
+      out[j * w + i] = clamp(Math.round(128 - d / (PRINT.reach * 1000) * 127), 0, 255)
+    }
   }
   return out
 }

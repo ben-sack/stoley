@@ -15,8 +15,8 @@ const FILES = '/after-hours/hands/'
 const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 1 }
 /** Black cotton: a charcoal, which the lamp makes warm, just light enough that folds show over a black deck. `fuzz` is how much more light its fibres catch where the cloth turns away. */
 const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55, cuff: 0.06 }
-/** The flames are printed in a warm white that is no light of its own. `at`: where round the arm, the side that the wearer sees in every step. `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
-const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.84, from: 0.066, round: 0.33 }
+/** The flames are printed in a warm white that is no light of its own. `at`: where round the arm the drawing's middle lies: the outside, turned a little to the top so that the tongues lick over the edge that the wearer sees (0.6 leaves scraps, 0.66 climbs onto the top). `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
+const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.63, from: 0.066, round: 0.33 }
 /** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
 const COVERED = 0.05
 /**
@@ -52,7 +52,7 @@ function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THRE
 function cotton() {
   const t = new THREE.DataTexture(knit(), 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 1 / 0.024); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true
   const mat = new THREE.MeshStandardMaterial({ name: 'sleeve_cotton', normalMap: t, roughness: CLOTH.roughness, metalness: 0 }); mat.color.setRGB(...CLOTH.color); mat.normalScale.set(CLOTH.knit, CLOTH.knit)
-  const flame = new THREE.DataTexture(flames(), 144, 272, THREE.RedFormat); flame.generateMipmaps = true; flame.minFilter = THREE.LinearMipmapLinearFilter; flame.magFilter = THREE.LinearFilter; flame.anisotropy = 8; flame.unpackAlignment = 1; flame.needsUpdate = true
+  const flame = new THREE.DataTexture(flames(), PRINT.w, PRINT.h, THREE.RedFormat); flame.generateMipmaps = true; flame.minFilter = THREE.LinearMipmapLinearFilter; flame.magFilter = THREE.LinearFilter; flame.anisotropy = 8; flame.unpackAlignment = 1; flame.needsUpdate = true
   mat.onBeforeCompile = (s) => {
     s.uniforms.flameMap = { value: flame }
     s.vertexShader = 'attribute float shade; varying vec3 vCloth;\n' + swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vCloth = vec3( uv, shade );')
@@ -140,13 +140,13 @@ function build(gltf: GLTF, data: HandData, shape: ArrayBuffer, mirrored: boolean
   const side = mirrored ? 'left' : 'right', woven = sleeve && weave(sleeve, side), cloths: THREE.BufferGeometry[] = []
   if (woven) {
     const parts = { position: new THREE.BufferAttribute(woven.position, 3), normal: new THREE.BufferAttribute(woven.normal, 3), shade: new THREE.BufferAttribute(woven.shade, 1), uv: new THREE.BufferAttribute(woven.uv, 2) }
-    for (const n of ['position', 'normal', 'shade'] as const) parts[n].setUsage(THREE.DynamicDrawUsage)
+    for (const n of ['position', 'normal', 'shade', 'uv'] as const) parts[n].setUsage(THREE.DynamicDrawUsage)
     for (const [from, to, shadow] of [[0, woven.split, true], [woven.split, woven.index.length, false]] as const) {
       const g = new THREE.BufferGeometry(); for (const [n, x] of Object.entries(parts)) g.setAttribute(n, x)
       g.setIndex(woven.index.slice(from, to)); const m = new THREE.Mesh(g, cotton); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; root.add(m); cloths.push(g)
     }
   }
-  const dress = (cut: Cut, pose: HandPose, around: Thing[]) => { if (!sleeve || !woven) return; drape(cut, sleeve, side, pose.bones, around, woven); for (const n of ['position', 'normal', 'shade']) cloths[0].getAttribute(n).needsUpdate = true }
+  const dress = (cut: Cut, pose: HandPose, around: Thing[]) => { if (!sleeve || !woven) return; drape(cut, sleeve, side, pose.bones, around, woven); for (const n of ['position', 'normal', 'shade', 'uv']) cloths[0].getAttribute(n).needsUpdate = true }
   return { root, bones, dress, dispose: () => { geo.dispose(); rest.dispose(); skeleton.dispose(); cloths.forEach((g) => g.dispose()) } }
 }
 type Arm = ReturnType<typeof build>
