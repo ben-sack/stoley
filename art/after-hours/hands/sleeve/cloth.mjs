@@ -122,13 +122,15 @@ export function knit(size = 256) {
 }
 
 /** The print: one fire round the outside of the forearm. Our own drawing: each stroke is a row of circles, x round the arm towards its top, y up the arm from the cuff, and a radius,
- *  in millimetres. The eyes see it from about x = 30 on at the shelf, from 7 with a record over the deck and from -20 at the tonearm, so the foot and the body (the first stroke) stay out of
- *  sight and only the second and third lick over the edge. Both rise steadily where they cross it: a flat stretch there looks like an arch from above. All tongues peel off to one side. */
+ *  in millimetres. The eyes see it from about x = 40 on at the shelf, from 12 with a record over the deck and from -20 at the tonearm. It grows from a foot at the cuff's seam: the first stroke
+ *  and the last two stay out of sight, the second comes over the edge at a slant and the third parts from it just inside x = 40, so that the notch between them shows. On top they run
+ *  along the arm and away from each other: a stroke straight across it looks like a stripe. A phone's picture ends at x = 47 at y = 40 and x = 80 at y = 80. */
 const FLAMES = [
-[[-49, 0, 0.3], [-44, 8, 3.6], [-39, 19, 10.6], [-35, 30, 16], [-37, 43, 18], [-41, 58, 18.4], [-48, 76, 16], [-56, 96, 13.6], [-60, 116, 11.4], [-55, 134, 9.4], [-48, 151, 7.6], [-46, 167, 5.6], [-52, 183, 3.6], [-61, 196, 1.8], [-63, 209, 0.3]],
-  [[-44, 9, 3.4], [-31, 12, 7.4], [-13, 15.5, 10.8], [7, 21, 12.2], [26, 28, 12.6], [45, 36, 11.8], [61, 45, 10.4], [74, 56, 8.4], [82, 69, 5.8], [88, 80, 3.2], [97, 87, 1.4], [107, 86, 0.3]],
-  [[-38, 58, 15], [-16, 71, 13.8], [8, 86, 13.2], [29, 100, 12.6], [46, 113, 10.8], [55, 127, 7.8], [59, 139, 4.4], [67, 147, 1.9], [77, 148, 0.3]],
-  [[-52, 98, 13], [-36, 112, 11], [-22, 126, 9.2], [-14, 141, 7.2], [-15, 155, 5.1], [-17, 167, 3.1], [-11, 177, 1.5], [-1, 180, 0.3]],
+[[-18, 0, 0.3], [-19, 9, 3.6], [-27, 23, 9.6], [-37, 40, 12.6], [-45, 58, 12.4], [-49, 77, 11.4], [-45, 96, 10.4], [-38, 114, 9.4], [-39, 132, 8], [-47, 150, 6.6], [-51, 167, 4.9], [-47, 184, 2.9], [-48, 198, 1.1], [-53, 208, 0.3]],
+  [[-18, 11, 4.6], [-6, 11, 5.4], [7, 14.5, 6.2], [20, 21, 7.2], [31, 30, 8.2], [38, 44, 8.6], [40, 60, 8.6], [45, 77, 8.2], [55, 92, 7.4], [62, 107, 6], [61, 121, 4.3], [65, 133, 2.4], [74, 140, 1.1], [84, 140, 0.3]],
+  [[24, 22, 6.8], [41, 28, 6.8], [57, 35.5, 7.2], [68, 46.5, 6.8], [74, 59, 5.5], [82, 70, 3.7], [93, 76, 1.9], [104, 75, 0.3]],
+  [[-43, 50, 12], [-30, 63, 9.8], [-15, 77, 8.6], [-7, 93, 6.9], [-10, 109, 4.8], [-5, 123, 2.4], [5, 128, 0.3]],
+  [[-46, 66, 11], [-63, 80, 8.8], [-74, 96, 7.2], [-75, 112, 5.4], [-72, 126, 3.5], [-77, 138, 1.7], [-86, 142, 0.3]],
 ]
 /** The piece of cloth that the print covers, in metres: half its width, its height, how far a full step of the picture is, and the picture's size in points. */
 export const PRINT = { half: 0.12, height: 0.22, reach: 0.008, w: 304, h: 280 }
