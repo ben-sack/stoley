@@ -147,7 +147,7 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
 .pa .clips h2 { grid-area: h; position: relative; z-index: 1; pointer-events: none }
 .pa .tv { grid-area: tv; position: relative; height: min(77vh, 740px); min-height: 500px; margin: -14px 0 0 calc(var(--pad) * -1) }
 .pa .tv canvas { cursor: pointer; --fade: linear-gradient(90deg, #000 88%, transparent), linear-gradient(#000 88%, transparent); -webkit-mask: var(--fade); -webkit-mask-composite: source-in; mask: var(--fade); mask-composite: intersect }
-.pa .tv video { position: absolute; left: 50%; top: 52%; translate: -50% -50%; width: 74%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; transition: opacity .3s }
+.pa .tv video { position: absolute; left: 50%; top: 52%; translate: -50% -50%; width: 74%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #000; transition: opacity .3s }
 .pa .tv.is-ready video { opacity: 0; pointer-events: none }
 .pa .channels { grid-area: ch; align-self: start; margin-top: -44px }
 .pa .channels button:not(.act) { display: block; width: 100%; padding: 5px 12px 7px; border-top: 1px solid rgb(255 241 220 / .3) }
