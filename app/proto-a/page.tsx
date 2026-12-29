@@ -9,7 +9,7 @@ const condensed = localFont({ src: '../../components/proto-a/fonts/condensed.wof
 const text = localFont({ src: '../../components/proto-a/fonts/text.woff2', weight: '400 700', variable: '--text', display: 'swap', fallback: ['Arial', 'sans-serif'] })
 
 export const metadata: Metadata = {
-  title: 'Stoley, house DJ and producer from Los Angeles', description: 'House DJ and producer from Los Angeles, and founder of ClubView Records. Music, shows, press kit and booking.',
+  title: 'Stoley, DJ and producer, Los Angeles', description: 'Los Angeles DJ and producer making house music for the dance floor. Music, live sets, shows, press kit and booking.',
   robots: { index: false, follow: false }, openGraph: { title: 'Stoley', description: 'House DJ and producer from Los Angeles.', type: 'website' },
 }
 

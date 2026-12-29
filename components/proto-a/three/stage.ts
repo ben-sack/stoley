@@ -7,13 +7,25 @@ export const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, lerp = 
 export const ease = (t: number, a = 0, b = 1) => { const p = clamp((t - a) / (b - a), 0, 1); return p * p * (3 - 2 * p) }
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+const bitmaps = typeof createImageBitmap === 'function' && !/^((?!chrome|android).)*safari/i.test(navigator.userAgent) // Safari turns some bitmaps the wrong way up
+/** A picture as a texture. Unpacked off the main thread where the browser can. */
+export async function picture(url: string, { flip = true, srgb = false } = {}) {
+  let t: THREE.Texture
+  if (bitmaps) { t = new THREE.Texture(await new THREE.ImageBitmapLoader().setOptions({ imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(url)); t.flipY = false; t.needsUpdate = true }
+  else { t = await new THREE.TextureLoader().loadAsync(url); t.flipY = flip }
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+/** Lets the page draw a frame before the next piece of work. */
+export const breathe = () => new Promise<void>((ok) => { const go = () => { clearTimeout(late); setTimeout(ok) }, late = setTimeout(ok, 120); requestAnimationFrame(go) })
+
 /** A transparent canvas that lies in the page and scrolls with it. It draws only while it is on screen and something moves. */
 export class Stage {
   renderer: THREE.WebGLRenderer
   scene = new THREE.Scene()
   camera = new THREE.PerspectiveCamera(22, 1, 0.05, 50)
   width = 1; height = 1
-  private raf = 0; private last = 0; private busy = 0; private seen = false; private ended = false
+  private raf = 0; private last = 0; private busy = 0; private seen = false; private ended = false; private live = false
   private offs: (() => void)[] = []
   /** Return true while something still moves. */
   update: (dt: number, time: number) => boolean = () => false
@@ -25,6 +37,7 @@ export class Stage {
     this.renderer.setClearColor(0, 0)
     const box = canvas.parentElement!, dpr = Math.min(devicePixelRatio || 1, options.dpr ?? 2)
     const size = (force = false) => {
+      if (!this.live) return
       const w = box.clientWidth, h = box.clientHeight
       if (!w || !h || (!force && w === this.width && h === this.height)) return
       this.width = w; this.height = h
@@ -38,21 +51,32 @@ export class Stage {
   }
   /** Call once everything is loaded: `fit` was not there yet when the size was first known. */
   resize: () => void
+  /** Pictures to the card one by one, then the shaders, each in its own frame, so that scrolling never waits. Then the first drawing. */
+  async start() {
+    const all = new Set<THREE.Texture>(), note = (v: unknown) => { if (v instanceof THREE.Texture && !(v instanceof THREE.CubeTexture) && v !== this.scene.environment && v.image) all.add(v) }
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; for (const x of m ? [m].flat() : []) { Object.values(x).forEach(note); Object.values((x as THREE.ShaderMaterial).uniforms ?? {}).forEach((u) => note(u.value)) } })
+    let t = performance.now()
+    for (const x of Array.from(all)) { if (this.ended) return; this.renderer.initTexture(x); if (performance.now() - t > 4) { await breathe(); t = performance.now() } }
+    await breathe(); await this.renderer.compileAsync(this.scene, this.camera); await breathe()
+    if (this.ended) return
+    this.live = true; this.resize(); this.wake()
+  }
   own(f: () => void) { this.offs.push(f) }
   /** Keep drawing for at least this long. */
   wake = (seconds = 0.4) => {
     this.busy = Math.max(this.busy, seconds)
-    if (!this.raf && this.seen && !this.ended) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick) }
+    if (!this.raf && this.live && this.seen && !this.ended) { const now = performance.now(); if (now - this.last > 100) this.last = now; this.raf = requestAnimationFrame(this.tick) }
   }
   private tick = (now: number) => {
     this.raf = 0
+    if (now - this.last < 13) { this.raf = requestAnimationFrame(this.tick); return } // 60 a second is enough on a 120 Hz screen
     const dt = Math.min((now - this.last) / 1000, 0.05); this.last = now
     this.busy -= dt
     const moving = this.update(dt, now / 1000)
     this.renderer.render(this.scene, this.camera)
     if ((moving || this.busy > 0) && this.seen && !this.ended) this.raf = requestAnimationFrame(this.tick)
   }
-  draw() { if (!this.ended && !this.raf) { this.update(0, performance.now() / 1000); this.renderer.render(this.scene, this.camera) } }
+  draw() { if (this.live && !this.ended && !this.raf) { this.update(0, performance.now() / 1000); this.renderer.render(this.scene, this.camera) } }
   end() {
     this.ended = true; cancelAnimationFrame(this.raf); this.offs.forEach((f) => f())
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of m.material ? [m.material].flat() : []) { for (const v of Object.values(x)) if (v instanceof THREE.Texture) v.dispose(); x.dispose() } })
@@ -75,8 +99,8 @@ export function daylight(stage: Stage, page: string, level = 1) {
 
 /** A model whose materials get their pictures by name. */
 export async function load(name: string, stage: Stage) {
-  const loader = new THREE.TextureLoader(), aniso = Math.min(8, stage.renderer.capabilities.getMaxAnisotropy())
-  const tex = (n: string, srgb: boolean, repeat = false) => loader.loadAsync(OBJECTS + n).then((t) => { t.flipY = false; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t })
+  const aniso = Math.min(8, stage.renderer.capabilities.getMaxAnisotropy())
+  const tex = (n: string, srgb: boolean, repeat = false) => picture(OBJECTS + n, { flip: false, srgb }).then((t) => { t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t })
   const [gltf, ao, wood, woodNor] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${OBJECTS}${name}.glb`), tex(`${name}-ao.webp`, false), tex('walnut.webp', true, true), tex('walnut-nor.webp', false, true)])
   ao.channel = 1
   gltf.scene.traverse((o) => {
@@ -91,7 +115,7 @@ export async function load(name: string, stage: Stage) {
 
 /** The shadow an object leaves on the page, from Cycles, `size` metres across. */
 export async function pageShadow(name: string, size: number, strength: number) {
-  const map = await new THREE.TextureLoader().loadAsync(`${OBJECTS}${name}.webp`)
+  const map = await picture(`${OBJECTS}${name}.webp`)
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, color: '#150800', transparent: true, opacity: strength, depthWrite: false, toneMapped: false }))
   m.rotation.x = -Math.PI / 2; m.position.y = 0.0004; m.renderOrder = -2
   return m

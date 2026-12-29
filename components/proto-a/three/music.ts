@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Release } from '../content'
-import { clamp, damp, daylight, ease, lerp, load, OBJECTS, pageShadow, reduced, Stage } from './stage'
+import { clamp, damp, daylight, ease, lerp, breathe, load, OBJECTS, pageShadow, picture, reduced, Stage } from './stage'
 
 // Real sizes in metres. Crate and deck are ours (art/proto-a/objects.py); the arm's angles are those of After Hours (lib/after-hours/scene-manifest.ts).
 const S = 0.315, FLOOR = 0.0175, FIRST = 0.185, GAP = 0.0243
@@ -10,7 +10,7 @@ const TURN = (100 / 3 / 60) * Math.PI * 2
 
 interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 const pose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })
-const E3 = new THREE.Euler(), M = new THREE.Matrix4()
+const E3 = new THREE.Euler()
 
 function whiteLabel(r: Release) {
   // No cover was supplied for this one: a plain card sleeve with the title on it, not an invented cover
@@ -40,22 +40,23 @@ export interface MusicEvents { browse(i: number): void; choose(i: number): void;
 
 export async function createMusic(canvas: HTMLCanvasElement, releases: Release[], on: MusicEvents, page: string) {
   const st = new Stage(canvas), { scene, camera } = st, still = reduced()
-  const key = daylight(st, page); scene.add(key)
-  st.renderer.shadowMap.enabled = true; st.renderer.shadowMap.type = THREE.PCFShadowMap
-  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 12; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.002
+  await breathe(); const key = daylight(st, page); scene.add(key); await breathe()
+  st.renderer.shadowMap.enabled = true; st.renderer.shadowMap.type = THREE.PCFShadowMap; st.renderer.shadowMap.autoUpdate = false // see `update`: a turning record is round, its shadow stays
+  key.castShadow = true; key.shadow.mapSize.setScalar(matchMedia('(pointer: coarse)').matches ? 1024 : 2048); key.shadow.radius = 12; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.002
   Object.assign(key.shadow.camera, { left: -0.95, right: 0.95, top: 0.95, bottom: -0.95, near: 0.5, far: 6 })
 
-  const tl = new THREE.TextureLoader(), aniso = Math.min(8, st.renderer.capabilities.getMaxAnisotropy())
-  const flat = (n: string) => tl.loadAsync(OBJECTS + n).then((t) => { t.anisotropy = aniso; return t })
-  const [deck, crate, deckS, crateS, vinylMap, vinylRough, logo, ...covers] = await Promise.all([load('deck', st), load('crate', st), pageShadow('deck-shadow', 1.3, 0.62), pageShadow('crate-shadow', 1.3, 0.62), flat('vinyl.webp'), flat('vinyl-rough.webp'), tl.loadAsync('/proto-a/photos/logo-cream.webp'),
-    ...releases.map(async (r) => { const t = r.cover ? await tl.loadAsync(r.cover) : whiteLabel(r); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t })])
+  const aniso = Math.min(8, st.renderer.capabilities.getMaxAnisotropy())
+  const flat = (n: string) => picture(OBJECTS + n).then((t) => { t.anisotropy = aniso; return t })
+  const [deck, crate, deckS, crateS, vinylMap, vinylRough, logo, ...covers] = await Promise.all([load('deck', st), load('crate', st), pageShadow('deck-shadow', 1.3, 0.62), pageShadow('crate-shadow', 1.3, 0.62), flat('vinyl.webp'), flat('vinyl-rough.webp'), picture('/proto-a/photos/logo-cream.webp', { flip: false }),
+    ...releases.map(async (r) => { const t = r.cover ? await picture(r.cover) : whiteLabel(r); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t })])
   vinylMap.colorSpace = logo.colorSpace = THREE.SRGBColorSpace
 
+  await breathe()
   // ---------------------------------------------------------------- furniture
   const D = new THREE.Group(), C = new THREE.Group(); D.add(deck, deckS); C.add(crate, crateS); scene.add(D, C)
   deck.traverse((o) => { o.receiveShadow = true }); crate.traverse((o) => {
     o.receiveShadow = true; const m = o as THREE.Mesh, x = m.material as THREE.MeshStandardMaterial
-    if (m.isMesh && x.name === 'crate_logo') { logo.flipY = false; x.map = logo; x.transparent = true; x.color.set('#ffffff'); x.polygonOffset = true; x.polygonOffsetFactor = -2 }
+    if (m.isMesh && x.name === 'crate_logo') { x.map = logo; x.transparent = true; x.color.set('#ffffff'); x.polygonOffset = true; x.polygonOffsetFactor = -2 }
   })
   const platter = deck.getObjectByName('tt_platter')!, arm = deck.getObjectByName('tt_tonearm')!
   arm.rotation.order = 'YXZ'; arm.traverse((o) => { o.castShadow = true })
@@ -73,8 +74,9 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
     return { sleeve, record, face: f, lean: i ? -0.2 : -0.1, up: i ? 0 : 1, over: 0 }
   })
 
+  await breathe()
   // ---------------------------------------------------------------- where things are
-  let at = 0, onDeck = -1, spin = 0, angle = 0, playing = false, progress = 0, hover = -1
+  let at = 0, onDeck = -1, spin = 0, angle = 0, playing = false, progress = 0, hover = -1, coast = 0, shaped = true
   let change: { to: number; from: number; t: number; rate: number } | null = null, pending = -1
   const hand = pose(), a = pose(), b = pose(), v = new THREE.Vector3(), q = new THREE.Quaternion()
   const inCrate = (i: number, out: Pose) => {
@@ -121,16 +123,16 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
       }
       if (!change || i !== change.to) put(it.sleeve, inCrate(i, a))
     })
-    // the platter turns while a record is on it. The needle goes down only while music is really playing
-    const full = !still || playing ? (onDeck >= 0 && !change) || playing ? 1 : 0 : 0
-    spin = damp(spin, full, full ? 2.2 : 4, dt); angle -= spin * TURN * dt; platter.rotation.y = angle; if (spin > 0.01) moving = true
+    // the platter turns while music plays, and for a while after a record lands. The needle goes down only while music is really playing
+    coast = Math.max(0, coast - dt); const full = playing || (!still && onDeck >= 0 && !change && coast > 0) ? 1 : 0
+    spin = damp(spin, full, full ? 2.2 : 1.4, dt); if (!full && spin < 0.01) spin = 0; angle -= spin * TURN * dt; platter.rotation.y = angle
     if (change) {
       moving = true
       const { from, to } = change
       const length = LENGTH + (from >= 0 ? AFTER : 0)
       if (arm.rotation.y > -0.3) change.t += dt * (pending >= 0 ? 2.2 : 1) * change.rate // first the arm swings out of the way
       step(Math.min(change.t, length), from, to)
-      if (change.t >= length) { if (from >= 0) items[from].record.visible = false; onDeck = to; change = null; on.landed(to); if (pending >= 0) { const p = pending; pending = -1; api.choose(p) } }
+      if (change.t >= length) { if (from >= 0) items[from].record.visible = false; onDeck = to; change = null; coast = 8; on.landed(to); if (pending >= 0) { const p = pending; pending = -1; api.choose(p) } }
     }
     if (!change && onDeck >= 0) { put(items[onDeck].record, onPlatter(0, a)); items[onDeck].record.visible = true }
     const down = playing && !change, yaw = down ? lerp(ARM.outer, ARM.inner, progress) : ARM.rest, far = Math.abs(arm.rotation.y - yaw) > 0.02
@@ -139,11 +141,13 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
       arm.rotation.x = damp(arm.rotation.x, lift, 14, dt); if (!far || arm.rotation.x < ARM.lift * 0.8) arm.rotation.y = damp(arm.rotation.y, yaw, 3.2, dt)
       if (far || Math.abs(arm.rotation.x - lift) > 0.002) moving = true
     }
-    return moving
+    if (moving || shaped) st.renderer.shadowMap.needsUpdate = true
+    shaped = moving; return moving || spin > 0
   }
 
   // ---------------------------------------------------------------- the two layouts: side by side, or the deck in front of the crate
   st.fit = (w, h) => {
+    shaped = true
     const wide = w / h > 1.02, look = new THREE.Vector3(), el = wide ? 0.5 : 0.68, yaw = wide ? -0.1 : 0
     if (wide) { C.position.set(-0.27, 0, -0.1); C.rotation.y = 0.2; D.position.set(0.195, 0, 0.16); D.rotation.y = -0.13; look.set(0.005, 0.15, 0.04); hand.p.set(-0.16, 0.2, 0.24); hand.q.setFromEuler(E3.set(-0.32, 0.05, 0)) }
     else { C.position.set(-0.015, 0, -0.27); C.rotation.y = 0.12; D.position.set(0.0, 0, 0.3); D.rotation.y = -0.07; look.set(0, 0.105, 0.02); hand.p.set(-0.12, 0.26, 0.06); hand.q.setFromEuler(E3.set(-0.5, 0.05, 0)) }
@@ -192,7 +196,7 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
     play(yes: boolean, p: number) { playing = yes; progress = clamp(p, 0, 1); st.wake() },
     end: () => st.end(),
   }
-  M.identity(); st.resize(); st.renderer.compile(scene, camera); st.draw()
+  await st.start()
   return api
 }
 export type MusicStage = Awaited<ReturnType<typeof createMusic>>

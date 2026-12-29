@@ -45,11 +45,11 @@ export default function Music() {
         <p className="now-title">{r.title}</p>
         <p className="now-facts">{r.by ? `${r.by[0].toUpperCase()}${r.by.slice(1)}. ` : ''}{r.type}, {r.year}. {r.label}{r.label === 'Independent' ? ' release' : ''}.</p>
         <p className="acts">
-          <button type="button" className="act" onClick={() => choose(at, true)} disabled={player === at && onIt}>{player === at && onIt ? (playing ? 'Playing' : 'On the deck') : 'Play it here'}</button>
+          <button type="button" className="act" onClick={() => choose(at, true)} disabled={player === at && onIt}>{player === at && onIt ? (playing ? 'Playing' : 'On the deck') : 'Play'}</button>
           <a className="act line" href={r.href} target="_blank" rel="noreferrer">Open in {r.site}</a>
-          {r.video && <a className="more" href={r.video} target="_blank" rel="noreferrer">Watch the video</a>}
+          {r.video && <a className="more" href={r.video} target="_blank" rel="noreferrer">Music video</a>}
         </p>
-        <div className="now-player">{player >= 0 && player === deck ? <Player release={releases[player]} onState={state} /> : <p>Drag through the crate and tap a cover, or pick from the list. Play it here brings in {r.site}’s own player.</p>}</div>
+        <div className="now-player">{player >= 0 && player === deck ? <Player release={releases[player]} onState={state} /> : <p>Flip through the crate and pick a record.</p>}</div>
         <p className="quiet" role="status">{moving ? '' : deck >= 0 ? `${releases[deck].title} is on the turntable` : ''}</p>
       </div>
       <ol className="list" aria-label="All 15 releases, newest first">

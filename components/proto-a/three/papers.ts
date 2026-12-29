@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { damp, lerp, reduced, Stage } from './stage'
+import { breathe, damp, lerp, picture, reduced, Stage } from './stage'
 
 // Prints lying on the page. The page lays them out as buttons with pictures; this draws the same sheets on top, as paper that can bend. One unit is one CSS pixel.
 const bend = `
@@ -24,9 +24,10 @@ const shadeF = `varying vec2 vP; varying float vH; uniform vec2 size; void main(
 interface Sheet { el: HTMLElement; g: THREE.Group; u: Record<string, THREE.IUniform>; lift: number; rise: number; goal: number; dir: THREE.Vector2; to: THREE.Vector2; order: number; seed: number; meshes: THREE.Mesh[] }
 
 export async function createPapers(canvas: HTMLCanvasElement, prints: HTMLElement[]) {
-  const st = new Stage(canvas, { tone: false }), still = reduced(), tl = new THREE.TextureLoader(), F = 2600
+  const st = new Stage(canvas, { tone: false }), still = reduced(), F = 2600
   st.renderer.outputColorSpace = THREE.LinearSRGBColorSpace // pictures pass through unchanged
-  const maps = await Promise.all(prints.map((p) => tl.loadAsync((p.querySelector('img') as HTMLImageElement).currentSrc || p.querySelector('img')!.src)))
+  const maps = await Promise.all(prints.map((p) => picture((p.querySelector('img') as HTMLImageElement).currentSrc || p.querySelector('img')!.src)))
+  await breathe()
   const plane = new THREE.PlaneGeometry(1, 1, 22, 28)
   const sheets: Sheet[] = prints.map((el, i) => {
     const map = maps[i]; map.anisotropy = 4; map.colorSpace = THREE.NoColorSpace
@@ -66,7 +67,7 @@ export async function createPapers(canvas: HTMLCanvasElement, prints: HTMLElemen
       const c = Math.cos(a), n = Math.sin(a), v = new THREE.Vector2(x * c - y * n, x * n + y * c); if (v.length() > 12) s.to.copy(v.normalize()); st.wake()
     })
   })
-  stack(); st.resize(); place(); st.draw(); st.wake(0.5)
+  stack(); await st.start(); place(); st.wake(0.5)
   return { point(id: string | null) { sheets.forEach((s) => { s.goal = s.el.dataset.id === id ? 1 : 0; if (s.goal) { s.order = ++top; s.el.style.zIndex = String(top) } }); stack(); st.wake() }, end: () => st.end() }
 }
 export type PaperStage = Awaited<ReturnType<typeof createPapers>>

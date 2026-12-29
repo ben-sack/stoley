@@ -1,3 +1,4 @@
+// Short copy follows the wording of the live site, stoleymusic.com (read 2026-12-28).
 // Website prototype A: every fact on the page, with its source. Nothing is on the page that is not here or in the After Hours content files.
 //   epk = stoley-epk.pdf    roadmap = docs/after-hours/roadmap.md    posters, books = lib/after-hours/posters/content.ts, lib/after-hours/books/content.ts
 import { releases as facts } from '@/lib/after-hours/books/content'
@@ -13,10 +14,10 @@ export const releases: Release[] = facts.map((r) => {
 
 // roadmap, "DJ booth"
 export const sets = [
-  { title: 'Live at Lightning in a Bottle 2026', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-lightning-in-a' },
-  { title: 'Live at Brooklyn Navy Yard w/ FISHER', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-brooklyn-navy-yard' },
-  { title: 'Live at Würstküche Venice', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-wurstkuche-venice-w-clubview-records' },
-  { title: 'Friday Selects, a playlist', site: 'Spotify', href: 'https://open.spotify.com/playlist/2f9ab2rK1s4bDzGSfEU38c' },
+  { title: 'Lightning in a Bottle 2026', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-lightning-in-a' },
+  { title: 'Brooklyn Navy Yard w/ FISHER', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-brooklyn-navy-yard' },
+  { title: 'Würstküche Venice', site: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy/stoley-live-wurstkuche-venice-w-clubview-records' },
+  { title: 'Friday Selects (playlist)', site: 'Spotify', href: 'https://open.spotify.com/playlist/2f9ab2rK1s4bDzGSfEU38c' },
 ]
 
 // roadmap, "Bar"
@@ -27,6 +28,7 @@ export const socials = [
   { name: 'SoundCloud', href: 'https://soundcloud.com/stoleyyyyy' },
   { name: 'Beatport', href: 'https://www.beatport.com/artist/stoley/1074709' },
   { name: 'YouTube', href: 'https://www.youtube.com/@ClubViewRecords' },
+  { name: 'Facebook', href: 'https://facebook.com/stoleyyyyy' }, // live site
 ]
 export const clubview = { instagram: 'https://www.instagram.com/clubviewrecords/', view: 'https://theview.la/', promos: 'https://tstack.app/stoley' }
 export const booking = { name: 'Michael Sack', email: 'michaelsackmusic@gmail.com' } // epk, "Booking & contact"
@@ -70,14 +72,14 @@ export const played: { venue: string; city: string; night?: string }[] = [
 export interface Clip { id: string; title: string; place: string; /** middle of the 4:3 cut that the television shows, from the top */ mid: number; w: number; h: number }
 export const clips: Clip[] = [
   { id: 'brooklyn', title: 'Brooklyn Store House', place: 'New York', mid: 0.62, w: 540, h: 960 },
-  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston, on FISHER’s tour', mid: 0.35, w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice, Los Angeles', mid: 0.5, w: 960, h: 540 },
+  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston', mid: 0.35, w: 540, h: 960 },
+  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice', mid: 0.5, w: 960, h: 540 },
   { id: 'daytrip', title: 'DayTrip', place: 'Los Angeles', mid: 0.27, w: 540, h: 960 },
-  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville, on FISHER’s tour', mid: 0.7, w: 576, h: 720 },
+  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville', mid: 0.7, w: 576, h: 720 },
   { id: 'echostage', title: 'Echostage', place: 'Washington, DC', mid: 0.62, w: 540, h: 960 },
-  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles, with Deeper Purpose', mid: 0.5, w: 540, h: 960 },
-  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles, a Stranger Than night', mid: 0.34, w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, later on', place: 'Venice, Los Angeles', mid: 0.5, w: 960, h: 540 },
+  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles', mid: 0.5, w: 540, h: 960 },
+  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles', mid: 0.34, w: 540, h: 960 },
+  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, late', place: 'Venice', mid: 0.5, w: 960, h: 540 },
 ]
 
 // ------------------------------------------------------------------ press kit. Biography: epk, word for word
@@ -91,8 +93,8 @@ export const bio = [
   'Whether he’s in the studio, behind the decks or building the next party from scratch, Stoley is helping write the next chapter of LA’s underground. The best is still ahead.',
 ]
 export const pressPhotos = [
-  { id: 'sound-portrait', name: 'Sound Nightclub, Los Angeles', w: 1600, h: 2400 }, { id: 'pinnacle-stage', name: 'The Pinnacle, Nashville', w: 2400, h: 1598 },
-  { id: 'brooklyn-blue', name: 'Brooklyn Store House, New York', w: 1454, h: 2170 }, { id: 'pinnacle-bw', name: 'The Pinnacle, Nashville, black and white', w: 2400, h: 1598 },
-  { id: 'daytrip-portrait', name: 'DayTrip In the Park, Los Angeles', w: 2400, h: 1600 }, { id: 'brooklyn-side', name: 'Brooklyn Store House, New York, red', w: 1548, h: 2320 },
+  { id: 'sound-portrait', name: 'Sound Nightclub, LA', w: 1600, h: 2400 }, { id: 'pinnacle-stage', name: 'The Pinnacle, Nashville', w: 2400, h: 1598 },
+  { id: 'brooklyn-blue', name: 'Brooklyn Store House, blue', w: 1454, h: 2170 }, { id: 'pinnacle-bw', name: 'The Pinnacle, black and white', w: 2400, h: 1598 },
+  { id: 'daytrip-portrait', name: 'DayTrip In the Park, LA', w: 2400, h: 1600 }, { id: 'brooklyn-side', name: 'Brooklyn Store House, red', w: 1548, h: 2320 },
   { id: 'roadrunner-red', name: 'Roadrunner, Boston', w: 1080, h: 720 }, { id: 'gunnersbury-park', name: 'Gunnersbury Park, London', w: 768, h: 1024 },
 ]

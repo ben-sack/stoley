@@ -39,7 +39,7 @@ export default function Shows() {
     <section className="shows" id="shows" aria-labelledby="shows-h">
       <div className="shows-head">
         <h2 id="shows-h">Shows</h2>
-        <p>Pick up a print for its photographs and clips. <br />There are no new dates to announce here right now. They go up on <a href={socials[0].href} target="_blank" rel="noreferrer">Instagram</a>, and you can <a href="#book">book one yourself</a>.</p>
+        <p>New dates and tickets go up on <a href={socials[0].href} target="_blank" rel="noreferrer">Instagram</a> first. Pick a print for photos and clips.</p>
       </div>
       <div className={`prints${ready ? ' is-ready' : ''}`} ref={box}>
         {order.map((id, i) => {
@@ -52,7 +52,7 @@ export default function Shows() {
           )
         })}
       </div>
-      <h3 className="shows-sub">Where he has played</h3>
+      <h3 className="shows-sub">Played</h3>
       <ul className="venues">
         {played.map((v) => (
           <li key={v.venue}>{v.night ? <button type="button" onClick={(e) => show(v.night!, e.currentTarget)} onPointerEnter={() => stage.current?.point(v.night!)} onPointerLeave={() => stage.current?.point(null)}>{v.venue}</button> : <b>{v.venue}</b>} <span>{v.city}</span></li>
@@ -68,7 +68,7 @@ export default function Shows() {
               <h2 id="night-h">{open.title}</h2><p className="night-place">{open.place}</p>
               {open.text.map((t) => <p key={t}>{t}</p>)}
               {open.links.map((l) => <p key={l.href}><a className="act" href={l.href} target="_blank" rel="noreferrer">{l.label}</a></p>)}
-              <p className="night-note">Date to come.{open.ours ? ' The poster was made for this site from a press photo. It is not the event’s flyer.' : ''}</p>
+              {open.ours && <p className="night-note">Poster made for this site, not the official flyer.</p>}
             </div>
             {open.media.length > 0 && <ul className="night-media">{open.media.filter((m) => !(open.print && m.kind === 'photo' && m === open.media.find((x) => x.kind === 'photo'))).map((m) => <li key={m.src} style={{ '--a': m.w / m.h } as CSSProperties}>{m.kind === 'clip' ? <Loop src={m.src} poster={m.still} w={m.w} h={m.h} label={m.alt} /> : <img src={m.src} width={m.w} height={m.h} alt={m.alt} loading="lazy" />}{m.caption && <span>{m.caption}</span>}</li>)}</ul>}
           </div>

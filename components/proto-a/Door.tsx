@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 
 const N = 19, src = (i: number) => `/proto-a/door/${String(i).padStart(2, '0')}.webp`
 
-/** The way into After Hours. The door opens a little further as you come closer, and all the way for a pointer or the keyboard. */
+/** The way into the 3D room. The door opens a little further as you come closer, and all the way for a pointer or the keyboard. */
 export default function Door() {
   const link = useRef<HTMLAnchorElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -25,7 +25,7 @@ export default function Door() {
     <section className="door" aria-labelledby="door-h">
       <a ref={link} href="/after-hours/lab?move=free">
         <img src={src(6)} width={1440} height={900} alt="" loading="lazy" /><canvas ref={canvas} aria-hidden="true" />
-        <span className="door-say"><strong id="door-h">After Hours</strong><span>There is a room behind this page. His records, the turntable, the television, a pool table. Walk around in it.</span><span className="act">Go in</span><small>In 3D. Loads about 11 MB.</small></span>
+        <span className="door-say"><strong id="door-h">Step inside</strong><span>His records, the turntable, the TV and a pool table.</span><span className="act">Go in</span><small>In 3D, about 11 MB</small></span>
       </a>
     </section>
   )

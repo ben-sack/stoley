@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Clip } from '../content'
-import { clamp, damp, daylight, load, OBJECTS, pageShadow, reduced, Stage } from './stage'
+import { breathe, clamp, damp, daylight, load, OBJECTS, pageShadow, picture, reduced, Stage } from './stage'
 
 const H = 0.436, FOOT = 0.012
 
@@ -22,10 +22,8 @@ void main(){
 }`
 
 export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElement, first: Clip, page: string, onTap: () => void) {
-  const st = new Stage(canvas), { scene, camera } = st, still = reduced(); scene.add(daylight(st, page, 0.62))
-  const tl = new THREE.TextureLoader()
-  const [set, shadow, panel] = await Promise.all([load('tv', st), pageShadow('tv-shadow-up', 1.7, 0.75), tl.loadAsync(OBJECTS + 'tv-panel.webp')])
-  panel.flipY = false; panel.colorSpace = THREE.SRGBColorSpace
+  const st = new Stage(canvas), { scene, camera } = st, still = reduced(); await breathe(); scene.add(daylight(st, page, 0.62)); await breathe()
+  const [set, shadow, panel] = await Promise.all([load('tv', st), pageShadow('tv-shadow-up', 1.7, 0.75), picture(OBJECTS + 'tv-panel.webp', { flip: false, srgb: true })])
   const body = new THREE.Group(); body.add(set); scene.add(body, shadow)
   // the model stands on its feet at 0 and its depth is centred: turn it about the middle of the cabinet
   set.position.y = -(FOOT + H / 2); body.position.y = FOOT + H / 2
@@ -43,10 +41,11 @@ export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElemen
   let clip = first, on = false, snow = 0, notch = 0, film: THREE.Texture | null = null, stale: THREE.Texture | null = null, stamp = -1, tilt = 0, aim = 0
   const poster = new Map<string, THREE.Texture>()
   const show = (t: THREE.Texture, w: number, h: number) => { u.movie.value = t; const a = 4 / 3, k = w / h, tall = k > a ? 1 : k / a; u.crop.value.set(k > a ? a / k : 1, tall); u.mid.value = clamp(1 - clip.mid, tall / 2, 1 - tall / 2); if (stale !== t) stale?.dispose(); stale = null }
-  const stillOf = async (c: Clip) => { let t = poster.get(c.id); if (!t) { t = await tl.loadAsync(`/proto-a/clips/${c.id}.webp`); poster.set(c.id, t) } if (c === clip && !film) { show(t, c.w, c.h); st.wake() } }
+  const stillOf = async (c: Clip) => { let t = poster.get(c.id); if (!t) { t = await picture(`/proto-a/clips/${c.id}.webp`); poster.set(c.id, t) } if (c === clip && !film) { show(t, c.w, c.h); st.wake() } }
   const drop = () => { if (film) { stale?.dispose(); stale = film } film = null; stamp = -1 } // the old picture stays on the tube until the next one is there
   st.own(() => { drop(); stale?.dispose(); poster.forEach((t) => t.dispose()) })
 
+  const perFrame = 'requestVideoFrameCallback' in video
   st.update = (dt, time) => {
     let moving = false; u.time.value = time
     const heat = damp(u.heat.value, on ? 1 : 0, on ? 2.6 : 7, dt); u.heat.value = still ? (on ? 1 : 0) : Math.abs(heat - (on ? 1 : 0)) < 0.004 ? (on ? 1 : 0) : heat
@@ -54,8 +53,8 @@ export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElemen
     snow = still ? 0 : Math.max(0, snow - dt * 2.4); u.snow.value = clamp(snow, 0, 1); if (snow > 0) moving = true
     if (video.readyState >= 2 && video.videoWidth > 0 && video.currentSrc.includes(`/${clip.id}.`)) {
       if (!film) { film = new THREE.Texture(video); film.minFilter = THREE.LinearFilter; film.generateMipmaps = false; video.width = video.videoWidth; video.height = video.videoHeight; show(film, video.videoWidth, video.videoHeight) }
-      if (video.currentTime !== stamp) { stamp = video.currentTime; film.needsUpdate = true; if (time - asked > 0.12) { asked = time; try { px.drawImage(video, 0, 0, 4, 4); const d = px.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2] } seen.setRGB(r / 4080, g / 4080, b / 4080, THREE.SRGBColorSpace) } catch { /* keeps the last colour */ } } }
-      if (!video.paused) moving = true
+      if (video.currentTime !== stamp) { stamp = video.currentTime; film.needsUpdate = true; if (time - asked > 0.3) { asked = time; try { px.drawImage(video, 0, 0, 4, 4); const d = px.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2] } seen.setRGB(r / 4080, g / 4080, b / 4080, THREE.SRGBColorSpace) } catch { /* keeps the last colour */ } } }
+      if (!video.paused && !perFrame) moving = true
     }
     light.lerp(seen, 1 - Math.exp(-6 * dt)); (glow.material as THREE.MeshBasicMaterial).color.copy(light).multiplyScalar(0.95 * u.heat.value)
     dial.rotation.z = damp(dial.rotation.z, -notch * (Math.PI / 6), 16, dt); power.rotation.z = damp(power.rotation.z, on ? -0.55 : 0, 16, dt)
@@ -69,9 +68,13 @@ export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElemen
   }
   const move = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; const r = canvas.getBoundingClientRect(); aim = clamp(((e.clientX - r.left) / r.width - 0.5) * 0.36, -0.2, 0.2); st.wake() }, leave = () => { aim = 0; st.wake() }
   canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave); canvas.addEventListener('click', onTap)
+  // where the browser says when the film has a new picture, draw then and not in between
+  let ask = 0
+  const next = () => { st.wake(0); ask = video.requestVideoFrameCallback(next) }
+  if (perFrame) { ask = video.requestVideoFrameCallback(next); st.own(() => video.cancelVideoFrameCallback(ask)) }
   const played = () => st.wake(); video.addEventListener('playing', played); video.addEventListener('loadeddata', played)
   st.own(() => { canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); canvas.removeEventListener('click', onTap); video.removeEventListener('playing', played); video.removeEventListener('loadeddata', played) })
-  await stillOf(first); st.resize(); st.draw()
+  await stillOf(first); await st.start()
   return {
     power(yes: boolean) { on = yes; st.wake(1) },
     tune(c: Clip, index: number) {

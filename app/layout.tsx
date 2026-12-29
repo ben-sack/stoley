@@ -7,6 +7,7 @@ const unbounded = Unbounded({
   weight: ['400', '700', '900'],
   variable: '--font-unbounded',
   display: 'swap',
+  preload: false, // only the old front page uses it
 })
 
 const dmMono = DM_Mono({
@@ -14,6 +15,7 @@ const dmMono = DM_Mono({
   weight: ['300', '400', '500'],
   variable: '--font-dm-mono',
   display: 'swap',
+  preload: false, // only the old front page uses it
 })
 
 export const metadata: Metadata = {

@@ -15,10 +15,12 @@ export default function Opening() {
   useEffect(() => {
     const el = root.current!, box = win.current!, img = room.current!, p = pic.current!, v = video.current!
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), upright = matchMedia(UPRIGHT)
-    let raf = 0, last = 0, y = scrollY, set = false
+    let raf = 0, last = 0, y = scrollY, set = false, W = 0, H = 0, top = 0, tall = 0, was = -1
+    const measure = () => { W = box.clientWidth; H = box.clientHeight; top = el.offsetTop; tall = el.offsetHeight; was = -1; place() }
     const place = () => {
-      const W = box.clientWidth, H = box.clientHeight, top = el.offsetTop, far = Math.max(1, (el.offsetHeight - H) * 0.78) // the rest of the way the set just stands there
-      const u = calm.matches ? +(scrollY - top > H * 0.5) : clamp((y - top) / far), k = soft(u), shot = upright.matches ? TALL : WIDE, { g } = shot
+      const far = Math.max(1, (tall - H) * 0.78) // the rest of the way the set just stands there
+      const u = calm.matches ? +(scrollY - top > H * 0.5) : clamp((y - top) / far); film(u); if (u === was) return; was = u
+      const k = soft(u), shot = upright.matches ? TALL : WIDE, { g } = shot
       // the room covers the window, moved sideways so that the set is where it should be
       const s = Math.max(W / shot.w, H / shot.h), iw = shot.w * s, ih = shot.h * s, ox = clamp(shot.at * W - g.x * iw, W - iw, 0), oy = clamp(H / 2 - g.y * ih, H - ih, 0)
       const end = { x: ox + g.x * iw, y: oy + g.y * ih, w: g.w * iw }, full = Math.max(W, (H * 4) / 3) * 1.004
@@ -27,9 +29,8 @@ export default function Opening() {
       img.style.width = `${iw}px`; img.style.height = `${ih}px`; img.style.transform = `translate(${x - g.x * iw * q}px, ${my - g.y * ih * q}px) scale(${q})`
       p.style.width = `${full}px`; p.style.height = `${full * 0.75}px`; p.style.transform = `translate(${x}px, ${my}px) translate(-50%, -50%) scale(${w / full})`
       el.style.setProperty('--pull', String(u)); el.dataset.tv = String(u > 0.6)
-      const see = u > 0.15 && scrollY < top + el.offsetHeight - H * 0.1 && !document.hidden
-      if (see !== set) { set = see; if (see && (hand.current ?? !calm.matches)) v.play().catch(() => {}); else v.pause() }
     }
+    const film = (u: number) => { const see = u > 0.15 && scrollY < top + tall - H * 0.1 && !document.hidden; if (see !== set) { set = see; if (see && (hand.current ?? !calm.matches)) v.play().catch(() => {}); else v.pause() } }
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now
       if (calm.matches || Math.abs(scrollY - y) > innerHeight * 1.6) y = scrollY; else y += (scrollY - y) * (1 - Math.exp(-dt * 14)) // a jump by the menu is a cut
@@ -37,10 +38,10 @@ export default function Opening() {
       place(); raf = y === scrollY ? 0 : requestAnimationFrame(frame)
     }
     const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame) } }
-    const near = () => { if (scrollY < el.offsetTop + el.offsetHeight + innerHeight || y < el.offsetTop + el.offsetHeight) wake() }
-    const size = new ResizeObserver(place); size.observe(box)
-    addEventListener('scroll', near, { passive: true }); document.addEventListener('visibilitychange', place); calm.addEventListener('change', place); upright.addEventListener('change', place); place()
-    return () => { cancelAnimationFrame(raf); size.disconnect(); removeEventListener('scroll', near); document.removeEventListener('visibilitychange', place); calm.removeEventListener('change', place); upright.removeEventListener('change', place) }
+    const near = () => { if (scrollY < top + tall + innerHeight || y < top + tall) wake() }
+    const size = new ResizeObserver(measure); size.observe(box)
+    addEventListener('scroll', near, { passive: true }); document.addEventListener('visibilitychange', place); calm.addEventListener('change', measure); upright.addEventListener('change', measure); measure()
+    return () => { cancelAnimationFrame(raf); size.disconnect(); removeEventListener('scroll', near); document.removeEventListener('visibilitychange', place); calm.removeEventListener('change', measure); upright.removeEventListener('change', measure) }
   }, [])
 
   const toggle = () => { const v = video.current!; hand.current = v.paused; if (v.paused) void v.play().catch(() => {}); else v.pause() }
@@ -48,8 +49,9 @@ export default function Opening() {
     <header className="entry" id="top" ref={root}>
       <div className="entry-win" ref={win}>
         <picture>
-          <source media={UPRIGHT} srcSet="/proto-a/open/tv-tall.webp" />
-          <img ref={room} className="entry-room" src="/proto-a/open/tv-wide-1600.webp" srcSet="/proto-a/open/tv-wide-1600.webp 1600w, /proto-a/open/tv-wide.webp 2880w" sizes="200vw" alt="" />
+          <source media={UPRIGHT} type="image/avif" srcSet="/proto-a/open/tv-tall.avif" /><source media={UPRIGHT} srcSet="/proto-a/open/tv-tall.webp" />
+          <source type="image/avif" srcSet="/proto-a/open/tv-wide-1600.avif 1600w, /proto-a/open/tv-wide.avif 2880w" sizes="150vw" />
+          <img ref={room} className="entry-room" src="/proto-a/open/tv-wide-1600.webp" srcSet="/proto-a/open/tv-wide-1600.webp 1600w, /proto-a/open/tv-wide.webp 2880w" sizes="150vw" alt="" fetchPriority="low" decoding="async" />
         </picture>
         <div className="entry-pic" ref={pic}>
           <picture>
@@ -61,7 +63,8 @@ export default function Opening() {
         <button type="button" className="entry-tap" onClick={toggle}>{on ? 'Pause' : 'Play'}</button>
       </div>
       <div className="entry-say">
-        <h1>Stoley is a house DJ and producer from Los Angeles</h1>
+        <h1>House music built for the dance floor</h1>
+        <p className="entry-who">Stoley. DJ and producer, Los Angeles.</p>
         <p className="acts"><a className="act" href="#music">Hear the music</a><a className="act line" href="#book">Book Stoley</a></p>
       </div>
     </header>

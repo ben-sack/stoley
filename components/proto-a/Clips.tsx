@@ -29,7 +29,7 @@ export default function Clips() {
       </div>
       <div className="channels">
         <ol>{clips.map((x, i) => <li key={x.id}><button type="button" aria-pressed={i === at} onClick={() => { tune(i); backTo(box.current) }}><b>{x.title}</b> <span>{x.place}</span></button></li>)}</ol>
-        <p><button type="button" className="act line" onClick={toggle}>{on ? 'Pause' : 'Play'}</button> <span>Picture only, no sound.</span></p>
+        <p><button type="button" className="act line" onClick={toggle}>{on ? 'Pause' : 'Play'}</button> <span>No sound</span></p>
       </div>
     </section>
   )
