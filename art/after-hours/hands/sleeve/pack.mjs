@@ -14,7 +14,7 @@ const load = (o) => { const name = `${o.side}-${o.name}`, i = JSON.parse(fs.read
   return { ...o, ...i, name: o.name, G } }
 const all = J.poses.map(load), n = all[0].rows, OUT = 50, cloth = all[0].cloth, place = all[0].s
 // which rows are kept: close together where the cloth is in sight, further apart up the arm
-let sum = 0; const dense = cloth.map((_, i) => (i ? sum += place[i] < 0.03 ? 1.15 : place[i] < 0.31 ? 1 : 0.45 : 0)), pick = Array.from({ length: OUT }, (_, i) => dense.findIndex((d) => d >= (i / (OUT - 1)) * sum - 1e-6))
+let sum = 0; const dense = cloth.map((_, i) => (i ? sum += place[i] < 0.05 ? 0.7 : place[i] < 0.31 ? 1.05 : 0.45 : 0)), pick = Array.from({ length: OUT }, (_, i) => dense.findIndex((d) => d >= (i / (OUT - 1)) * sum - 1e-6))
 // where each row came to lie along the arm, on average of the four
 const line = Array.from({ length: 1200 }, (_, i) => -0.05 + i * 0.0005), settled = pick.map((r) => { let sum = 0; for (const o of all) { const L = o.line ??= frames(cut, o.pose, line).rows, m = o.G[r].reduce((a, p) => a.map((v, k) => v + p[k] / o.around), [0, 0, 0]); let best = 0, d = 9; L.forEach(({ p }, i) => { const e = len(sub(p, m)); if (e < d) { d = e; best = i } }); sum += line[best] / all.length } return sum })
 for (let i = 1; i < OUT; i++) settled[i] = Math.max(settled[i], settled[i - 1] + 0.001)
@@ -25,8 +25,8 @@ for (const o of all) {
   const along = (x, j) => { let i = 0; while (i < OUT - 2 && settled[i + 1] < x) i++; return mix(seen[i][j], seen[i + 1][j], Math.min(1, Math.max(0, (x - settled[i]) / (settled[i + 1] - settled[i])))) }
   deep.forEach((d) => { for (let j = 0; j < AROUND; j++) { const p = along(settled[0] + d, j), k = Math.min(1, Math.max(0, (d - 0.012) / (LINING - 0.012))), r = len([0, p[1], p[2]]), thin = 0.0022, to = r - thin + (0.019 - r + thin) * k * k; out.push([p[0] * (1 - k), p[1] / r * to, p[2] / r * to]) } })
   for (let j = 0; j < AROUND; j++) { const p = seen[0][j], r = len([0, p[1], p[2]]); out.push([p[0] - 0.0011, p[1] / r * (r - 0.0011), p[2] / r * (r - 0.0011)]) }
-  // the hem is two layers thick: it stands out a little, and ends in a step
-  seen.forEach((row, i) => row.forEach((p) => { const r = len([0, p[1], p[2]]), h = cloth[pick[i]] < 0.021 ? 0.0009 : 0; out.push([p[0], p[1] / r * (r + h), p[2] / r * (r + h)]) }))
+  // the cuff is two layers thick: it stands out a little, and ends in a step where it is sewn on
+  seen.forEach((row, i) => row.forEach((p) => { const r = len([0, p[1], p[2]]), h = cloth[pick[i]] < 0.0595 ? 0.0007 : 0; out.push([p[0], p[1] / r * (r + h), p[2] / r * (r + h)]) }))
   hang[o.side].push(o.round); shapes.push({ side: o.side, name: o.name, points: Int16Array.from(out.flat(), (x) => { const y = Math.round(x / UNIT); if (Math.abs(y) > 32767) throw new Error('too far from the arm: ' + x); return y }) })
 }
 const round = (x) => +x.toFixed(5); let head = JSON.stringify({ rows: s.length, around: AROUND, unit: UNIT, elbow: data.forearm - 0.02, s: s.map(round), v: v.map(round), hang, shapes: shapes.map(({ side, name }) => ({ side, name })) }); while ((head.length + 4) % 2) head += ' '

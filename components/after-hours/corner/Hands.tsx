@@ -18,7 +18,7 @@ const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine:
 /** The flames are printed in a warm white that is no light of its own. `at`: where round the arm, the side that the wearer sees in every step. `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
 const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.83, from: 0.066, round: 0.33 }
 /** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
-const COVERED = 0.075
+const COVERED = 0.05
 /** Below the floor, where things are drawn a few times so that their first real picture does not stall. */
 const HIDDEN = -5
 const swap = (src: string, from: string, to: string) => { if (!src.includes(from)) throw new Error(`three.js shader changed: ${from.slice(0, 40)}`); return src.replace(from, to) }

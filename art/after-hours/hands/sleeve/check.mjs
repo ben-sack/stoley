@@ -4,7 +4,7 @@ import fs from 'fs'
 import { RUNS, build, data } from './runs.mjs'
 import { drape, frames, plain, sewing, things, unpack, weave } from './cloth.mjs'
 import { skinned } from './skin.mjs'
-const [dir, run = '0', report] = process.argv.slice(2), b = fs.readFileSync(new URL('../../../../public/after-hours/hands/sleeve.bin', import.meta.url)), sleeve = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), cut = sewing(data), IDS = ['kilimanjaro', 'annie', 'seeking-pleasure', 'push-that', 'yesu'], COVERED = 0.075
+const [dir, run = '0', report] = process.argv.slice(2), b = fs.readFileSync(new URL('../../../../public/after-hours/hands/sleeve.bin', import.meta.url)), sleeve = unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), cut = sewing(data), IDS = ['kilimanjaro', 'annie', 'seeking-pleasure', 'push-that', 'yesu'], COVERED = 0.05
 const { skin, rest, index } = skinned(dir), change = build(RUNS[+run]), out = { left: weave(sleeve, 'left'), right: weave(sleeve, 'right') }, w = sleeve.around + 1, first = sleeve.v.findIndex((v) => v >= 0), near = {}, bare = [9, ''], jump = [0, ''], ends = []
 // the skin that Hands.tsx still draws, above the hem
 const drawn = {}; for (const s of ['left', 'right']) { const d = (i) => rest[s][i * 3] * cut.X[0] + rest[s][i * 3 + 1] * cut.X[1] + rest[s][i * 3 + 2] * cut.X[2], keep = new Set(); for (let i = 0; i < index.length; i += 3) { const t = [...index.subarray(i, i + 3)]; if (t.some((v) => d(v) < COVERED)) t.forEach((v) => d(v) > 0 && keep.add(v)) } drawn[s] = Uint32Array.from(keep) }
