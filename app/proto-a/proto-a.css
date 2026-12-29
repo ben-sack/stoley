@@ -270,10 +270,9 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
   .pa .press-bio .press-lead { font-size: 20px; line-height: 1.2 }
   .pa .press-photos ul { gap: 18px 12px } .pa .press-photos li { flex-basis: calc(var(--a) * 150px) }
 
-  /* the form first, the lamp stands below it */
-  .pa .book { padding: 48px 20px 90vw; min-height: 0 } .pa .book h2 { font-size: 15vw; margin-bottom: 30px }
-  .pa .book-lamp { inset: auto 0 0; height: 94vw; -webkit-mask-image: linear-gradient(transparent, #000 18vw); mask-image: linear-gradient(transparent, #000 18vw) } .pa .book-lamp img { object-position: 50% 21% }
-  .pa .book-switch { left: 33%; top: auto; bottom: 15vw; width: 34%; height: 62vw }
+  /* only the form: no lamp on a phone */
+  .pa .book { padding: 48px 20px 60px; min-height: 0; background: #12301f } .pa .book h2 { font-size: 15vw; margin-bottom: 30px }
+  .pa .book-lamp, .pa .book-switch { display: none }
   .pa .ask { width: auto; gap: 24px 18px } .pa .ask > .half.long { grid-column: 1 / 3 } .pa .ask label input, .pa .ask textarea { font-size: 26px } .pa .ask-done { width: auto }
 
   .pa .door > a { display: flex; flex-direction: column } .pa .door > a > img, .pa .door canvas { height: 118vw; min-height: 0; object-position: 61% 50% } .pa .door canvas { inset: 0 0 auto }

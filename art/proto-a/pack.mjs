@@ -51,7 +51,7 @@ if (want('stills') && existsSync(`${B}/final`)) {
     return sharp(clean).resize(w).webp({ quality: 78, alphaQuality: 80, effort: 6 }).toFile(`${OUT}/stills/${n}.webp`)
   }
   jobs.push(trim('single', 760), trim('book', 1000))
-  for (const n of ['wide-on', 'wide-off', 'tall-on', 'tall-off']) jobs.push(webp(`${B}/final/lamp-${n}.png`, `stills/lamp-${n}.webp`, 1600, 72))
+  for (const n of ['wide-on', 'wide-off']) jobs.push(webp(`${B}/final/lamp-${n}.png`, `stills/lamp-${n}.webp`, 1600, 72))
 }
 if (want('door')) for (const f of readdirSync(`${B}/final`).filter((f) => f.startsWith('door-'))) jobs.push(webp(`${B}/final/${f}`, `door/${f.slice(5).replace('.png', '.webp')}`, 1440, 62))
 await Promise.all(jobs)
