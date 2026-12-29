@@ -1,35 +1,41 @@
 'use client'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { socials } from './content'
 
-export default function Booking({ email }: { email: string }) {
-  const [lit, setLit] = useState(true), [asked, setAsked] = useState(false), [copied, setCopied] = useState(false)
-  const send = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget), g = (k: string) => String(f.get(k) ?? '').trim()
-    const lines = [['Name', g('who')], ['Event or venue', g('event')], ['City', g('city')], ['Date', g('date')]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)
-    location.href = `mailto:${email}?subject=${encodeURIComponent(`Booking Stoley${g('event') ? `: ${g('event')}` : ''}`)}&body=${encodeURIComponent([...lines, '', g('more')].join('\r\n'))}`
-    setAsked(true)
+const TO = '/__forms.html' // public/__forms.html: Netlify takes the requests in and mails them on. The address is set there, not in this site
+
+export default function Booking() {
+  const [lit, setLit] = useState(true), [state, setState] = useState<'open' | 'sending' | 'sent' | 'failed'>('open'), thanks = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (state === 'sent') thanks.current?.focus({ preventScroll: true }) }, [state])
+  const send = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); if (state === 'sending') return
+    const body = new URLSearchParams(Array.from(new FormData(e.currentTarget), ([k, v]) => [k, String(v)])).toString()
+    setState('sending')
+    try { const r = await fetch(TO, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }); setState(r.ok ? 'sent' : 'failed') } catch { setState('failed') }
   }
-  const copy = async () => { try { await navigator.clipboard.writeText(email); setCopied(true) } catch { setCopied(false) } }
   return (
     <section className="book" id="book" aria-labelledby="book-h" data-lit={lit}>
       {(['off', 'on'] as const).map((s) => <picture key={s} className={`book-lamp ${s}`}><source media="(max-width: 899px)" srcSet={`/proto-a/stills/lamp-tall-${s}.webp`} /><img src={`/proto-a/stills/lamp-wide-${s}.webp`} width={1600} height={1000} alt="" loading="lazy" /></picture>)}
       <button type="button" className="book-switch" aria-pressed={lit} aria-label="Desk lamp" onClick={() => setLit(!lit)} />
-      <div className="book-say">
-        <h2 id="book-h">Book Stoley</h2>
-        <p>DJ sets, events and collaborations. You’ll hear back within 48 hours.</p>
-        <p className="book-mail"><a href={`mailto:${email}`}>{email}</a></p>
-        <p><button type="button" className="act line" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button></p>
-      </div>
-      <form className="slip" onSubmit={send}>
-        <label>Name<input name="who" autoComplete="name" required /></label>
-        <label>Event or venue<input name="event" required /></label>
-        <label className="half">City<input name="city" autoComplete="address-level2" /></label>
-        <label className="half">Date<input name="date" placeholder="Roughly is fine" /></label>
-        <label>Details<textarea name="more" rows={2} /></label>
-        <button className="act" type="submit">Write the email</button>
-        <p role="status">{asked ? 'Now press send in your mail app. Nothing opened? Copy the address above.' : 'Opens in your mail app, ready for you to send.'}</p>
-      </form>
+      <h2 id="book-h">Book Stoley</h2>
+      {state === 'sent' ? (
+        <div className="ask-done"><p ref={thanks} tabIndex={-1}>Got it. You’ll hear back within 48 hours.</p><button type="button" className="act line" onClick={() => setState('open')}>Send another</button></div>
+      ) : (
+        <form className="ask" name="booking" method="POST" action={TO} onSubmit={send}>
+          <input type="hidden" name="form-name" value="booking" />
+          <p className="quiet" aria-hidden="true"><input name="website" tabIndex={-1} autoComplete="off" /></p>
+          <label className="half long">Name<input name="name" autoComplete="name" required /></label>
+          <label className="half long">Email<input name="email" type="email" autoComplete="email" required /></label>
+          <label>Event or venue<input name="event" required /></label>
+          <label className="half">City<input name="city" autoComplete="address-level2" /></label>
+          <label className="half">Date or month<input name="date" /></label>
+          <label>Details<textarea name="details" rows={2} /></label>
+          <div className="ask-end">
+            <button className="act" type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send request'}</button>
+            <p role="status">{state === 'failed' ? <>That didn’t go through. Try again, or message Stoley on <a href={socials[0].href} target="_blank" rel="noreferrer">Instagram</a>.</> : 'You’ll hear back within 48 hours.'}</p>
+          </div>
+        </form>
+      )}
     </section>
   )
 }

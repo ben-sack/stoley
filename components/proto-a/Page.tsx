@@ -5,7 +5,7 @@ import Loop from './Loop'
 import Music from './Music'
 import Opening from './Opening'
 import Shows from './Shows'
-import { bio, booking, clubview, pressPhotos, sets, socials } from './content'
+import { bio, clubview, pressPhotos, sets, socials } from './content'
 
 const nav = [['Music', '#music'], ['Shows', '#shows'], ['Press kit', '#press'], ['Book', '#book']]
 
@@ -72,13 +72,13 @@ export default function Page() {
           </div>
         </section>
 
-        <Booking email={booking.email} />
+        <Booking />
         <Door />
       </main>
 
       <footer className="foot">
         <ul>{socials.map((s) => <li key={s.name}><a href={s.href} target="_blank" rel="noreferrer">{s.name}</a></li>)}</ul>
-        <p>Bookings: <a href={`mailto:${booking.email}`}>{booking.email}</a></p>
+        <p><a href="#book">Book Stoley</a></p>
         <p>© 2026 Stoley</p>
       </footer>
     </>

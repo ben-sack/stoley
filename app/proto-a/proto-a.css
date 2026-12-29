@@ -186,26 +186,24 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
 .pa .press-photos a:hover span { text-decoration: underline } .pa .press-photos small { font-size: 15px; white-space: nowrap }
 
 /* ------------------------------------------------------------ booking, by lamp light */
-.pa .book { position: relative; background: #250400; color: var(--cream); min-height: max(760px, 62.5vw); padding: 78px var(--pad) 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px 40px; overflow: clip }
+.pa .book { position: relative; background: #250400; color: var(--cream); min-height: max(760px, 62.5vw); padding: 84px var(--pad) 72px; overflow: clip }
 .pa .book-lamp { position: absolute; inset: 0 }
 .pa .book-lamp img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 50% }
 .pa .book-lamp.on { transition: opacity .28s }
 .pa .book[data-lit='false'] .book-lamp.on { opacity: 0 }
-.pa .book-switch { position: absolute; z-index: 1; left: 64%; top: 42%; width: 17%; height: 42% }
-.pa .book-say { position: relative; grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px } .pa .book-say h2, .pa .book-say h2 + p { flex: 1 0 100% }
-.pa .book-say h2 { margin-bottom: 18px }
-.pa .book-say p { margin: 0 0 8px; font-size: 20px }
-.pa .book-mail { font: 400 clamp(25px, 3.6vw, 56px)/1.1 var(--condensed), sans-serif; overflow-wrap: anywhere }
-.pa .book-say .book-mail { font-size: clamp(28px, 3.9vw, 60px); margin-bottom: 8px }
-.pa .slip { position: relative; z-index: 2; background: var(--paper); color: var(--ink); padding: 26px 28px 22px; max-width: 520px; display: grid; grid-template-columns: 1fr 1fr; gap: 11px 18px; align-self: start; box-shadow: 0 2px 4px rgb(20 0 0 / .5), 10px 18px 40px rgb(20 0 0 / .5); rotate: -.8deg; transition: filter .28s }
-.pa .book[data-lit='false'] .slip { filter: brightness(.62) }
-.pa .slip > * { grid-column: 1 / 3 } .pa .slip .half { grid-column: auto }
-.pa .slip label { font-weight: 600; font-size: 16px; display: block }
-.pa .slip input, .pa .slip textarea { display: block; width: 100%; font: 400 18px/1.35 var(--text), sans-serif; color: var(--ink); background: transparent; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; padding: 5px 0 6px; resize: vertical }
-.pa .slip ::placeholder { color: #6d5f52; opacity: 1 }
-.pa .slip input:focus-visible, .pa .slip textarea:focus-visible { outline: 3px solid var(--red); outline-offset: 2px }
-.pa .slip .act { justify-self: start; background: var(--red); border-color: var(--red) } .pa .slip .act:hover { background: var(--ink); color: var(--cream); border-color: var(--ink) }
-.pa .slip p { margin: 0; font-size: 16px; line-height: 1.4 }
+.pa .book-switch { position: absolute; z-index: 1; left: 68%; top: 48%; width: 20%; height: 42% }
+.pa .book h2 { position: relative; margin-bottom: clamp(36px, 4.4vw, 68px); pointer-events: none }
+.pa .ask { position: relative; z-index: 2; width: min(100%, 50vw); max-width: 880px; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(22px, 2.3vw, 36px) clamp(20px, 2.4vw, 40px) }
+.pa .ask > * { grid-column: 1 / 3 } .pa .ask > .half { grid-column: auto }
+.pa .ask label { display: block; font-size: 17px; line-height: 1.3 }
+.pa .ask label input, .pa .ask textarea { display: block; width: 100%; font: 400 clamp(26px, 2.3vw, 36px)/1.15 var(--condensed), sans-serif; color: var(--cream); caret-color: var(--amber); background: transparent; border: 0; border-bottom: 2px solid rgb(255 241 220 / .62); border-radius: 0; padding: 4px 0 8px; transition: border-color .2s }
+.pa .ask textarea { resize: none; field-sizing: content; min-height: calc(2.3em + 12px) }
+.pa .ask label input:hover, .pa .ask textarea:hover { border-color: var(--cream) }
+.pa .ask label input:focus-visible, .pa .ask textarea:focus-visible { outline: 2px solid var(--amber); outline-offset: 5px; border-color: var(--amber) }
+.pa .ask input:-webkit-autofill { -webkit-text-fill-color: var(--cream); transition: background-color 99999s }
+.pa .ask-end { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 6px } .pa .ask-end p { margin: 0; flex: 1 1 15em }
+.pa .ask-end .act { background: var(--cream); color: var(--ink); border-color: var(--cream); font-size: 20px; padding: 14px 28px 15px } .pa .ask-end .act:hover:not(:disabled) { background: var(--amber); border-color: var(--amber) }
+.pa .ask-done { position: relative; z-index: 2; width: min(100%, 50vw) } .pa .ask-done p { margin: 0 0 32px; font: 400 clamp(38px, 5vw, 80px)/1 var(--condensed), sans-serif; text-wrap: balance; outline: 0 }
 
 /* ------------------------------------------------------------ the door */
 .pa .door { background: #6b2717; color: var(--cream) }
@@ -272,11 +270,11 @@ html:has(.pa) { scroll-padding-top: 52px; scrollbar-color: #17100c #f5eada }
   .pa .press-bio .press-lead { font-size: 20px; line-height: 1.2 }
   .pa .press-photos ul { gap: 18px 12px } .pa .press-photos li { flex-basis: calc(var(--a) * 150px) }
 
-  .pa .book { display: block; padding: 48px 20px 60px; min-height: 0 } .pa .book h2 { font-size: 15vw }
-  .pa .book-lamp { inset: 17vw 0 auto; height: 162.5vw; -webkit-mask-image: linear-gradient(transparent, #000 26vw); mask-image: linear-gradient(transparent, #000 26vw) } .pa .book-lamp img { object-position: 50% 50% }
-  .pa .book-say { position: relative; min-height: 150vw; flex-flow: column; align-items: flex-start } .pa .book-say h2, .pa .book-say h2 + p { flex: none } .pa .book-say h2 + p { margin-top: auto }
-  .pa .book-switch { left: 33%; top: 65vw; width: 34%; height: 60vw } .pa .book-say .book-mail { font-size: 8.3vw }
-  .pa .slip { padding: 22px 20px 20px }
+  /* the form first, the lamp stands below it */
+  .pa .book { padding: 48px 20px 90vw; min-height: 0 } .pa .book h2 { font-size: 15vw; margin-bottom: 30px }
+  .pa .book-lamp { inset: auto 0 0; height: 94vw; -webkit-mask-image: linear-gradient(transparent, #000 18vw); mask-image: linear-gradient(transparent, #000 18vw) } .pa .book-lamp img { object-position: 50% 21% }
+  .pa .book-switch { left: 33%; top: auto; bottom: 15vw; width: 34%; height: 62vw }
+  .pa .ask { width: auto; gap: 24px 18px } .pa .ask > .half.long { grid-column: 1 / 3 } .pa .ask label input, .pa .ask textarea { font-size: 26px } .pa .ask-done { width: auto }
 
   .pa .door > a { display: flex; flex-direction: column } .pa .door > a > img, .pa .door canvas { height: 118vw; min-height: 0; object-position: 61% 50% } .pa .door canvas { inset: 0 0 auto }
   .pa .door-say { position: static; translate: none; max-width: none; padding: 22px 20px 44px; background: linear-gradient(#83301d, #6b2717) }

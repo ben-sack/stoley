@@ -1,5 +1,6 @@
 // Behaviour of prototype A without 3D: plain HTML, keyboard, dialog, booking mail, anchors, overflow, contrast, reduced motion.
 //   node art/proto-a/check.mjs
+import { readFileSync } from 'node:fs'
 import { open, PAGE, to } from './site.mjs'
 let bad = 0; const say = (ok, what, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const run = async (kind, opts, fn) => { const o = await open(kind, { gl: false, ...opts }); try { await o.p.goto(PAGE); await o.p.waitForTimeout(700); await fn(o) } catch (e) { say(false, `${kind} run`, e.message.split('\n')[0]) } finally { await o.b.close() } }
@@ -8,7 +9,7 @@ await Promise.all([
   run('desk', { javaScriptEnabled: false }, async ({ p }) => {
     const t = await p.locator('.pa').innerText(), links = await p.locator('.list li a').evaluateAll((a) => a.map((x) => x.href))
     say(links.length === 15 && new Set(links).size === 15, 'without JavaScript: 15 releases, 15 different links', `${links.length}/${new Set(links).size}`)
-    const mail = await p.locator('.book-mail a').innerText(); say(/@/.test(mail) && t.includes(mail), 'without JavaScript: booking address is text')
+say(!/[\w.]+@[\w-]+\.\w+|mailto:/.test(await p.content()), 'no email address anywhere in the page')
     say(await p.locator('meta[name=robots]').getAttribute('content').then((c) => /noindex/.test(c)), 'noindex')
     say((await p.locator('h1').count()) === 1, 'one h1')
     say((await p.locator('img:not([alt])').count()) === 0, 'every image has an alt attribute')
@@ -50,12 +51,15 @@ await Promise.all([
     await to(p, '.music'); await p.locator('.list li button').nth(6).click(); await p.waitForTimeout(200); const t = await p.locator('.list li b').nth(6).innerText(); say((await p.locator('.now-title').innerText()) === t, 'list picks a release without 3D', t)
     say((await p.locator('iframe').count()) === 0, 'no outside player before Play is pressed')
   }),
-  run('phone', {}, async ({ p, log }) => {
-    await to(p, '.book'); await p.evaluate(() => { window.__m = []; document.addEventListener('submit', () => {}, true) })
-    const went = []; p.on('request', (r) => went.push(r.url())); const s = await p.context().newCDPSession(p); await s.send('Page.enable'); s.on('Page.frameRequestedNavigation', (e) => went.push(e.url)); s.on('Page.frameScheduledNavigation', (e) => went.push(e.url))
-    await p.fill('[name=who]', 'A & B'); await p.fill('[name=event]', 'Test night'); await p.fill('[name=more]', 'Zeile 1\nüber 2'); await p.click('.slip button[type=submit]'); await p.waitForTimeout(700)
-    const m = went.find((u) => u.startsWith('mailto:')); say(!!m && decodeURIComponent(m).includes('Name: A & B') && decodeURIComponent(m).includes('über 2'), 'form writes a mail', m ? decodeURIComponent(m).replace(/[^\s:?=&]+@[^\s?]+/, '<address>').replace(/\r?\n/g, ' / ') : went.join(' ').slice(0, 200))
-    const st = await p.locator('.slip [role=status]').innerText(); say(!/\bsent\b/i.test(st), 'form never says sent', st)
+  run('phone', {}, async ({ p }) => {
+    let code = 500, body = ''; await p.route('**/__forms.html', (r) => { body = r.request().postData() ?? ''; return r.fulfill({ status: code, body: '' }) }); await to(p, '.book')
+    await p.click('.ask button[type=submit]'); say(!body, 'form: does not send while empty')
+    await p.fill('[name=name]', 'A & B'); await p.fill('[name=email]', 'someone@example.com'); await p.fill('[name=event]', 'Test night'); await p.fill('[name=details]', 'Zeile 1\nüber 2'); await p.click('.ask button[type=submit]'); await p.waitForTimeout(400)
+    say(/didn.t go through/.test(await p.locator('.ask [role=status]').innerText()) && (await p.inputValue('[name=event]')) === 'Test night', 'form: a refusal is said plainly and what was written stays')
+    code = 200; await p.click('.ask button[type=submit]'); await p.waitForTimeout(400); const f = new URLSearchParams(body)
+    say(f.get('form-name') === 'booking' && f.get('name') === 'A & B' && f.get('details').includes('über 2') && !f.get('website'), 'form: sends every field', [...f.keys()].join(' '))
+    const known = [...readFileSync('public/__forms.html', 'utf8').matchAll(/ name="(\w+)"/g)].map((m) => m[1]); say([...f.keys()].every((k) => k === 'form-name' || known.includes(k)), 'form: Netlify is told about every field')
+    say(/Got it/.test(await p.locator('.ask-done').innerText()) && (await p.evaluate(() => document.activeElement.textContent.startsWith('Got it'))), 'form: says so once it is taken, and focus goes there')
   }),
 ])
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0)

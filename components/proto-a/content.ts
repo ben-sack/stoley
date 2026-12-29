@@ -31,7 +31,6 @@ export const socials = [
   { name: 'Facebook', href: 'https://facebook.com/stoleyyyyy' }, // live site
 ]
 export const clubview = { instagram: 'https://www.instagram.com/clubviewrecords/', view: 'https://theview.la/', promos: 'https://tstack.app/stoley' }
-export const booking = { name: 'Michael Sack', email: 'michaelsackmusic@gmail.com' } // epk, "Booking & contact"
 
 // ------------------------------------------------------------------ shows
 export interface Media { kind: 'photo' | 'clip'; src: string; still?: string; w: number; h: number; alt: string; caption?: string }
