@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { readdirSync, mkdirSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
-const sharp = createRequire(import.meta.url)('sharp'), run = promisify(execFile), OUT = 'public/proto-a/tv'
+const sharp = createRequire(import.meta.url)('sharp'), run = promisify(execFile), OUT = 'public/site/tv'
 const from = process.argv[2] ?? `${process.env.HOME}/Projects/stoley-assets/stoley-media/clips`, only = process.argv[3]
 // number of the original, then its shots: start, end, middle of the frame (from the left or the top, whichever is cut)
 export const CUTS = {

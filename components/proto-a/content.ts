@@ -9,7 +9,7 @@ const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 export const releases: Release[] = facts.map((r) => {
   const [title, by] = r.title.split(', w/ ')
   const id = slug(title)
-  return { ...r, id, title, by: by && `with ${by}`, cover: r.cover ? `/proto-a/covers/${id}.webp` : null, video: id === 'twilight-zone' ? 'https://www.youtube.com/watch?v=9YYlzaRv_uU' : undefined } // roadmap, "CRT lounge"
+  return { ...r, id, title, by: by && `with ${by}`, cover: r.cover ? `/site/covers/${id}.webp` : null, video: id === 'twilight-zone' ? 'https://www.youtube.com/watch?v=9YYlzaRv_uU' : undefined } // roadmap, "CRT lounge"
 })
 
 // roadmap, "DJ booth"
@@ -43,7 +43,7 @@ const fromPoster = (id: PosterId, title?: string): Night => {
     media: p.media.map((m) => ({ kind: m.kind, src: m.src, still: m.kind === 'clip' ? m.still : undefined, w: m.width, h: m.height, alt: m.alt, caption: id === 'sound' ? m.caption : undefined })) }
 }
 const book = (n: string, w: number, h: number, alt: string): Media => ({ kind: 'photo', src: `/after-hours/books/${n}.webp`, w, h, alt })
-const clip = (n: string, alt: string): Media => ({ kind: 'clip', src: `/proto-a/clips/${n}.mp4`, still: `/proto-a/clips/${n}.webp`, w: 540, h: 960, alt })
+const clip = (n: string, alt: string): Media => ({ kind: 'clip', src: `/site/clips/${n}.mp4`, still: `/site/clips/${n}.webp`, w: 540, h: 960, alt })
 const thumb = (n: string, w: number, h: number, alt: string) => ({ src: `/after-hours/books/${n}-thumb.webp`, w, h, alt })
 
 export const nights: Night[] = [
@@ -55,7 +55,7 @@ export const nights: Night[] = [
     media: [book('daytrip-1', 1600, 1067, 'Stoley faces the camera with arms raised under a green canopy.'), book('daytrip-2', 1280, 1600, 'Fans wave above the crowd beneath mirror balls in the trees.')] },
   { id: 'exchange', title: 'Night Trip', place: 'Exchange LA', text: [], print: true, links: [], front: thumb('exchange-1', 1600, 1066, 'Blue lights cross beneath a pink Night Trip sign at Exchange LA.'), media: [book('exchange-1', 1600, 1066, 'Blue lights cross beneath a pink Night Trip sign.')] },
   { id: 'cruise', title: 'Friendship Cruise', place: 'Miami to Belize', text: [], print: true, links: [], front: thumb('cruise-1', 1600, 1067, 'The booth stands below a screen lit up with Stoley’s name on the Friendship Cruise.'), media: [book('cruise-1', 1600, 1067, 'The booth stands below a screen lit up with Stoley’s name.')] },
-  { id: 'echostage', title: 'Echostage', place: 'Washington, DC', text: [], print: true, links: [], front: { src: '/proto-a/clips/echostage.webp', w: 540, h: 960, alt: 'Stoley from behind at Echostage, one hand raised to the crowd.' }, media: [clip('echostage', 'Stoley from behind, in a white and green jacket, raising a hand to the crowd.')] },
+  { id: 'echostage', title: 'Echostage', place: 'Washington, DC', text: [], print: true, links: [], front: { src: '/site/clips/echostage.webp', w: 540, h: 960, alt: 'Stoley from behind at Echostage, one hand raised to the crowd.' }, media: [clip('echostage', 'Stoley from behind, in a white and green jacket, raising a hand to the crowd.')] },
 ]
 
 // epk, "Played", in its order, then the two nights that are only in the posters and books

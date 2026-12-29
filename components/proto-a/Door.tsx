@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
 
-const N = 19, src = (i: number) => `/proto-a/door/${String(i).padStart(2, '0')}.webp`
+const N = 19, src = (i: number) => `/site/door/${String(i).padStart(2, '0')}.webp`
 
 /** The way into the 3D room, and the end of the page. The door opens a little further as you come closer, and all the way for a pointer or the keyboard. */
 export default function Door() {
@@ -23,7 +23,7 @@ export default function Door() {
   }, [])
   return (
     <section className="door" aria-labelledby="door-h">
-      <a ref={link} href="/after-hours/lab?move=free">
+      <a ref={link} href="/room">
         <span className="door-pic"><img src={src(6)} width={1440} height={900} alt="" loading="lazy" /><canvas ref={canvas} aria-hidden="true" /></span>
         <span className="door-say"><strong id="door-h">Step inside</strong><span>His records, the turntable, the TV and a pool table.</span><span className="act">Go in</span></span>
       </a>

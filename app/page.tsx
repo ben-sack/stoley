@@ -1,38 +1,16 @@
-import Nav from '@/components/Nav'
-import Hero from '@/components/Hero'
-import Releases from '@/components/Releases'
-import Shows from '@/components/Shows'
-import Mixes from '@/components/Mixes'
-import Connect from '@/components/Connect'
-import Booking from '@/components/Booking'
-import Cursor from '@/components/Cursor'
-import Image from 'next/image'
+import type { Metadata } from 'next'
+import localFont from 'next/font/local'
+import Page from '@/components/proto-a/Page'
+import './page.css'
 
-export default function Home() {
-  return (
-    <>
-      <Cursor />
-      <Nav />
-      <main>
-        <Hero />
-        <Releases />
-        <Shows />
-        <Mixes />
-        <Connect />
-        <Booking />
-      </main>
-      <footer className="border-t border-border bg-surface/40 py-10 px-6 md:px-12 flex flex-col md:flex-row justify-between items-center gap-6">
-        <Image
-          src="/logo.png"
-          alt="Stoley"
-          width={80}
-          height={32}
-          className="h-7 w-auto opacity-70"
-          style={{ mixBlendMode: 'multiply' }}
-        />
-        <span className="font-mono text-xs text-muted">© {new Date().getFullYear()} Stoley — All Rights Reserved</span>
-        <span className="font-mono text-xs text-muted">Los Angeles, CA</span>
-      </footer>
-    </>
-  )
+// Special Gothic by Alistair McCready. SIL Open Font License 1.1, see components/proto-a/fonts/OFL.txt
+const display = localFont({ src: '../components/proto-a/fonts/expanded.woff2', weight: '400', variable: '--display', display: 'swap', adjustFontFallback: false, fallback: ['Verdana', 'sans-serif'] })
+const condensed = localFont({ src: '../components/proto-a/fonts/condensed.woff2', weight: '400', variable: '--condensed', display: 'swap', preload: false, adjustFontFallback: false, fallback: ['Impact', 'sans-serif'] })
+const text = localFont({ src: '../components/proto-a/fonts/text.woff2', weight: '400 700', variable: '--text', display: 'swap', fallback: ['Arial', 'sans-serif'] })
+
+export const metadata: Metadata = {
+  title: 'Stoley, DJ and producer, Los Angeles', description: 'Los Angeles DJ and producer making house music for the dance floor. Music, live sets, shows, press kit and booking.',
+  openGraph: { title: 'Stoley', description: 'House DJ and producer from Los Angeles.', type: 'website' },
 }
+
+export default function Home() { return <div className={`pa ${display.variable} ${condensed.variable} ${text.variable}`}><Page /></div> }

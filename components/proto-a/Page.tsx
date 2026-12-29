@@ -9,13 +9,13 @@ import { bio, clubview, pressPhotos, sets, socials } from './content'
 
 const nav = [['Music', '#music'], ['Shows', '#shows'], ['Press kit', '#press'], ['Book', '#book']]
 
-/** Website prototype A: the site leads, and a few of our objects lie on it. */
+/** The front page: the site leads, and a few of our objects lie on it. */
 export default function Page() {
   return (
     <>
       <a className="skip" href="#music">Skip to the music</a>
       <nav className="bar" aria-label="Main">
-        <a href="#top" className="bar-logo" aria-label="Stoley, back to the top"><img src="/proto-a/photos/logo-cream.webp" alt="" width={1000} height={468} /></a>
+        <a href="#top" className="bar-logo" aria-label="Stoley, back to the top"><img src="/site/photos/logo-cream.webp" alt="" width={1000} height={468} /></a>
         {nav.map(([t, h]) => <a key={h} href={h}>{t}</a>)}
       </nav>
 
@@ -24,14 +24,14 @@ export default function Page() {
 
         <section className="open" aria-label="Who he is">
           <picture className="open-photo">
-            <source media="(max-width: 899px)" srcSet="/proto-a/photos/portrait-small.webp" width={860} height={806} />
-            <img src="/proto-a/photos/portrait.webp" width={1300} height={1381} alt="Stoley at the decks in warm light, looking up and laughing." loading="lazy" />
+            <source media="(max-width: 899px)" srcSet="/site/photos/portrait-small.webp" width={860} height={806} />
+            <img src="/site/photos/portrait.webp" width={1300} height={1381} alt="Stoley at the decks in warm light, looking up and laughing." loading="lazy" />
           </picture>
-          <h2><img className="open-logo" src="/proto-a/photos/logo-cream.webp" width={1000} height={468} alt="Stoley" /></h2>
+          <h2><img className="open-logo" src="/site/photos/logo-cream.webp" width={1000} height={468} alt="Stoley" /></h2>
           <div className="open-say">
             <p>Rolling basslines, big drums, vocals that stick. Founder of ClubView Records.</p>
           </div>
-          <a className="open-single" href="#music"><img src="/proto-a/stills/single.webp" width={760} height={584} alt="" /><span>Out now: Twilight Zone</span></a>
+          <a className="open-single" href="#music"><img src="/site/stills/single.webp" width={760} height={584} alt="" /><span>Out now: Twilight Zone</span></a>
         </section>
 
         <section className="proof" aria-label="In short">
@@ -49,7 +49,7 @@ export default function Page() {
 
         <section className="club" id="clubview" aria-labelledby="club-h">
           <h2 id="club-h">ClubView</h2>
-          <div className="club-film"><Loop src="/proto-a/clips/clubview-wurstkuche-1.mp4" poster="/proto-a/clips/clubview-wurstkuche-1.webp" w={960} h={540} label="A crowd around the decks at Würstküche, under a red ceiling." /></div>
+          <div className="club-film"><Loop src="/site/clips/clubview-wurstkuche-1.mp4" poster="/site/clips/clubview-wurstkuche-1.webp" w={960} h={540} label="A crowd around the decks at Würstküche, under a red ceiling." /></div>
           <p className="club-lead">Stoley’s label and party series in West LA.</p>
           <div className="club-text">
             <p><b>The label.</b> New house and techno every month, from artists around the world.</p>
@@ -61,14 +61,14 @@ export default function Page() {
 
         <section className="press" id="press" aria-labelledby="press-h">
           <h2 id="press-h">Press kit</h2>
-          <a className="press-book" href="/proto-a/press/stoley-epk.pdf" target="_blank" rel="noreferrer"><img src="/proto-a/stills/book.webp" width={1000} height={837} loading="lazy" alt="" /><span className="act">Download press kit <small>PDF, 2.3 MB</small></span></a>
+          <a className="press-book" href="/site/press/stoley-epk.pdf" target="_blank" rel="noreferrer"><img src="/site/stills/book.webp" width={1000} height={837} loading="lazy" alt="" /><span className="act">Download press kit <small>PDF, 2.3 MB</small></span></a>
           <div className="press-bio">
             <p className="press-lead">{bio[0].split('. Before')[0]}.</p>
             <details><summary>Full bio</summary><p>Before{bio[0].split('. Before')[1]}</p>{bio.slice(1).map((p) => <p key={p.slice(0, 20)}>{p}</p>)}</details>
           </div>
           <div className="press-photos">
             <h3>Photos</h3><p>Full size, for press. Photo credits to come.</p>
-            <ul>{pressPhotos.map((p) => <li key={p.id} style={{ '--a': p.w / p.h } as React.CSSProperties}><a href={`/proto-a/press/stoley-${p.id}.jpg`} download><img src={`/proto-a/press/${p.id}-thumb.webp`} width={p.w} height={p.h} loading="lazy" alt="" /><span>{p.name}</span></a></li>)}</ul>
+            <ul>{pressPhotos.map((p) => <li key={p.id} style={{ '--a': p.w / p.h } as React.CSSProperties}><a href={`/site/press/stoley-${p.id}.jpg`} download><img src={`/site/press/${p.id}-thumb.webp`} width={p.w} height={p.h} loading="lazy" alt="" /><span>{p.name}</span></a></li>)}</ul>
           </div>
         </section>
 

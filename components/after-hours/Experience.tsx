@@ -41,7 +41,8 @@ function hasWebGL2() {
   } catch { return false }
 }
 
-export default function Experience() {
+/** `free`: walking about, with the visitor's own hands. The room at /room has it; in the lab it needs ?move=free. */
+export default function Experience({ free = false }: { free?: boolean }) {
   // One of each for the whole visit. The 3D room and the simple view show the same ones, so changing over loses nothing.
   const [{ playback, sound, tv, pool }] = useState(() => {
     const playback = new Playback(), sound = playback.soundOwner()
@@ -65,8 +66,8 @@ export default function Experience() {
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    const quality = q.get('quality')
-    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: q.get('move') === 'free', enter: q.get('move') === 'free' && !q.has('bare') && !q.has('stay') && !q.has('view'), quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
+    const quality = q.get('quality'), walks = free || q.get('move') === 'free'
+    setOpts({ stats: q.has('stats'), bare: q.has('bare'), free: walks, enter: walks && !q.has('bare') && !q.has('stay') && !q.has('view'), quality: quality === 'high' || quality === 'low' ? quality : 'auto' })
     if (q.has('stats')) (window as unknown as Record<string, unknown>).__afterHoursStations = tv.stations // tests add a stand-in clip here
     const v = q.get('view'); if (v && v in VIEWS) setView(v as ViewName)
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -76,7 +77,7 @@ export default function Experience() {
     else if (hasWebGL2()) setMode('3d')
     else { setMode('simple'); setNotice('This browser can’t show the 3D room, so here is everything on a flat page.') }
     return () => mq.removeEventListener('change', onMq)
-  }, [tv])
+  }, [tv, free])
 
   useEffect(() => () => { tv.dispose(); playback.dispose() }, [playback, tv])
   useEffect(() => poolSounds(pool, sound.effects), [pool, sound])
@@ -171,7 +172,7 @@ export default function Experience() {
     <div className="absolute inset-0 overflow-y-auto bg-[#171411] font-mono">
       <div className="mx-auto max-w-4xl px-5 py-10">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl text-[#F6ECDA]">After Hours</h1>
+          <h1 className="text-xl text-[#F6ECDA]"><a href="/">Stoley</a></h1>
           <div className="flex flex-wrap gap-2">
             {effects}
             <button type="button" className={btn} onClick={() => { setNotice(null); setReady(false); setWalking(false); setZones({}); setMode('3d') }}>Open the 3D room</button>
@@ -211,7 +212,7 @@ export default function Experience() {
       {!opts.bare && (
         <div className={`contents ${entering ? '[&>*]:invisible' : ''}`}>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 bg-gradient-to-b from-black/60 to-transparent p-4 pb-10 sm:p-6 sm:pb-12">
-            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster && !book ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}>After Hours</h1>
+            <h1 className={`pt-3 text-sm text-[#F6ECDA] ${view === 'overview' && !poster && !book ? '' : 'sr-only sm:not-sr-only sm:pt-3'}`}><a href="/" className="pointer-events-auto">Stoley</a></h1>
             <div className={`pointer-events-auto ml-auto flex flex-wrap justify-end gap-2 ${book ? '[&>button]:px-2 sm:[&>button]:px-4' : ''}`}>
               {walking && far && !back3d && view !== 'overview' && <button ref={skip} type="button" className={`${btn} bg-black/50`} onClick={skipWalk}>Skip walk</button>}
               {view === 'cabinet' && <button type="button" className={`${btn} bg-black/50`} onClick={() => go('deck')}>Turntable</button>}

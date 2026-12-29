@@ -212,6 +212,8 @@ A file has one owner. A new file belongs to the task whose row covers its folder
 
 ## Free walking (`?move=free`, prototype)
 
+Visitors get this at `/room`, without a flag. `/after-hours/lab` is for tests and has the fixed views; with `?move=free` it leads to `/room`.
+
 Walking and looking through somebody's eyes. Without the switch nothing changes. Decided by Ben on 2026-12-23; it replaces the brief's "no free roaming".
 
 | File | Holds |

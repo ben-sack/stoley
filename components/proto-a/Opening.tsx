@@ -49,16 +49,16 @@ export default function Opening() {
     <header className="entry" id="top" ref={root}>
       <div className="entry-win" ref={win}>
         <picture>
-          <source media={UPRIGHT} type="image/avif" srcSet="/proto-a/open/tv-tall.avif" /><source media={UPRIGHT} srcSet="/proto-a/open/tv-tall.webp" />
-          <source type="image/avif" srcSet="/proto-a/open/tv-wide-1600.avif 1600w, /proto-a/open/tv-wide.avif 2880w" sizes="150vw" />
-          <img ref={room} className="entry-room" src="/proto-a/open/tv-wide-1600.webp" srcSet="/proto-a/open/tv-wide-1600.webp 1600w, /proto-a/open/tv-wide.webp 2880w" sizes="150vw" alt="" fetchPriority="low" decoding="async" />
+          <source media={UPRIGHT} type="image/avif" srcSet="/site/open/tv-tall.avif" /><source media={UPRIGHT} srcSet="/site/open/tv-tall.webp" />
+          <source type="image/avif" srcSet="/site/open/tv-wide-1600.avif 1600w, /site/open/tv-wide.avif 2880w" sizes="150vw" />
+          <img ref={room} className="entry-room" src="/site/open/tv-wide-1600.webp" srcSet="/site/open/tv-wide-1600.webp 1600w, /site/open/tv-wide.webp 2880w" sizes="150vw" alt="" fetchPriority="low" decoding="async" />
         </picture>
         <div className="entry-pic" ref={pic}>
           <picture>
-            <source type="image/avif" srcSet="/proto-a/open/stage-1000.avif 1000w, /proto-a/open/stage-1800.avif 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" />
-            <img src="/proto-a/open/stage-1800.webp" srcSet="/proto-a/open/stage-1000.webp 1000w, /proto-a/open/stage-1800.webp 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" width={2131} height={1598} alt="The Pinnacle in Nashville from the back of a full floor: blue beams, and Stoley’s name in lights above the stage." fetchPriority="high" />
+            <source type="image/avif" srcSet="/site/open/stage-1000.avif 1000w, /site/open/stage-1800.avif 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" />
+            <img src="/site/open/stage-1800.webp" srcSet="/site/open/stage-1000.webp 1000w, /site/open/stage-1800.webp 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" width={2131} height={1598} alt="The Pinnacle in Nashville from the back of a full floor: blue beams, and Stoley’s name in lights above the stage." fetchPriority="high" />
           </picture>
-          <video ref={video} src="/proto-a/tv/brooklyn.mp4" muted loop playsInline preload="none" aria-label="Stoley at the decks at Brooklyn Store House, New York, facing the crowd. Without sound." onPlay={() => setOn(true)} onPause={() => setOn(false)} />
+          <video ref={video} src="/site/tv/brooklyn.mp4" muted loop playsInline preload="none" aria-label="Stoley at the decks at Brooklyn Store House, New York, facing the crowd. Without sound." onPlay={() => setOn(true)} onPause={() => setOn(false)} />
         </div>
         <button type="button" className="entry-tap" onClick={toggle}>{on ? 'Pause' : 'Play'}</button>
       </div>

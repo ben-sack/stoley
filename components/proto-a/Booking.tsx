@@ -15,7 +15,7 @@ export default function Booking() {
   }
   return (
     <section className="book" id="book" aria-labelledby="book-h" data-lit={lit}>
-      {(['off', 'on'] as const).map((s) => <div key={s} className={`book-lamp ${s}`}><img src={`/proto-a/stills/lamp-wide-${s}.webp`} width={1600} height={1000} alt="" loading="lazy" /></div>)}
+      {(['off', 'on'] as const).map((s) => <div key={s} className={`book-lamp ${s}`}><img src={`/site/stills/lamp-wide-${s}.webp`} width={1600} height={1000} alt="" loading="lazy" /></div>)}
       <button type="button" className="book-switch" aria-pressed={lit} aria-label="Desk lamp" onClick={() => setLit(!lit)} />
       <h2 id="book-h">Book Stoley</h2>
       {state === 'sent' ? (

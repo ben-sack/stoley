@@ -41,7 +41,7 @@ export async function createTv(canvas: HTMLCanvasElement, video: HTMLVideoElemen
   let clip = first, on = false, snow = 0, notch = 0, film: THREE.Texture | null = null, stale: THREE.Texture | null = null, stamp = -1, tilt = 0, aim = 0
   const poster = new Map<string, THREE.Texture>()
   const show = (t: THREE.Texture) => { u.movie.value = t; if (stale !== t) stale?.dispose(); stale = null }
-  const stillOf = async (c: Clip) => { let t = poster.get(c.id); if (!t) { t = await picture(`/proto-a/tv/${c.id}.webp`); poster.set(c.id, t) } if (c === clip && !film) { show(t); st.wake() } }
+  const stillOf = async (c: Clip) => { let t = poster.get(c.id); if (!t) { t = await picture(`/site/tv/${c.id}.webp`); poster.set(c.id, t) } if (c === clip && !film) { show(t); st.wake() } }
   const drop = () => { if (film) { stale?.dispose(); stale = film } film = null; stamp = -1 } // the old picture stays on the tube until the next one is there
   st.own(() => { drop(); stale?.dispose(); poster.forEach((t) => t.dispose()) })
 

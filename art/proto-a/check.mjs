@@ -1,5 +1,6 @@
 // Behaviour of prototype A without 3D: plain HTML, keyboard, dialog, booking mail, anchors, overflow, contrast, reduced motion.
-//   node art/proto-a/check.mjs
+//   node art/proto-a/check.mjs                      the local build
+//   BASE=https://... node art/proto-a/check.mjs     a real address; the form is still answered here, nothing is sent
 import { readFileSync } from 'node:fs'
 import { open, PAGE, to } from './site.mjs'
 let bad = 0; const say = (ok, what, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
@@ -10,7 +11,8 @@ await Promise.all([
     const t = await p.locator('.pa').innerText(), links = await p.locator('.list li a').evaluateAll((a) => a.map((x) => x.href))
     say(links.length === 15 && new Set(links).size === 15, 'without JavaScript: 15 releases, 15 different links', `${links.length}/${new Set(links).size}`)
 say(!/[\w.]+@[\w-]+\.\w+|mailto:/.test(await p.content()), 'no email address anywhere in the page')
-    say(await p.locator('meta[name=robots]').getAttribute('content').then((c) => /noindex/.test(c)), 'noindex')
+    say((await p.locator('meta[name=robots][content*=noindex]').count()) === 0, 'search engines may list the page')
+    say((await p.locator('.door a').getAttribute('href')) === '/room', 'the door leads to the room')
     say((await p.locator('h1').count()) === 1, 'one h1')
     say((await p.locator('img:not([alt])').count()) === 0, 'every image has an alt attribute')
   }),

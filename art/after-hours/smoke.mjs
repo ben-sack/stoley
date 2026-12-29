@@ -65,11 +65,11 @@ const flick = (p, x, y) => p.evaluate(([x, y]) => new Promise((done) => {
 const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error(what); await new Promise((f) => setTimeout(f, 60)) } }
 
 {
-  test('homepage opens with 13 covers, does not load 3D files', async (p) => {
+  test('front page: 15 releases, the door leads to /room, nothing of the room is loaded', async (p) => {
     const urls = []; p.on('request', (r) => urls.push(r.url()))
-    await p.goto(base, { waitUntil: 'load' }); await p.waitForSelector('#releases')
-    const n = await p.locator('#releases img').count(); must(n === 13, `${n} covers`)
-    must(!urls.some((u) => /after-hours|\.glb|\.hdr/.test(u)), 'homepage requested lab files')
+    await p.goto(base, { waitUntil: 'load' }); await p.waitForSelector('.list li'); await p.waitForTimeout(1500)
+    const n = await p.locator('.list li').count(); must(n === 15, `${n} releases`); must((await p.locator('.door a').getAttribute('href')) === '/room', 'the door leads elsewhere')
+    must(!urls.some((u) => /\/after-hours\/|\.hdr/.test(u)), 'the front page asked for files of the room')
   })
   test('the loading picture is wide enough: in any window up to 12:5 it is as high as the room, so nothing jumps', async (p) => {
     await p.goto(lab); const [w, h] = await p.evaluate(async () => { const i = new Image(); i.src = '/after-hours/poster.webp'; await i.decode(); return [i.naturalWidth, i.naturalHeight] }); must(w / h >= 2.399, `${w} x ${h}`)

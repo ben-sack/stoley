@@ -39,7 +39,7 @@ export default function Music() {
     <section className="music" id="music" aria-labelledby="music-h" ref={section}>
       <h2 id="music-h">Music</h2>
       <div className={`music-stage${ready ? ' is-ready' : ''}`} ref={box}>
-        <picture className="stage-still"><source media="(max-width: 899px)" srcSet="/proto-a/stills/music-tall.webp" /><img src="/proto-a/stills/music-wide.webp" alt="" loading="lazy" /></picture>
+        <picture className="stage-still"><source media="(max-width: 899px)" srcSet="/site/stills/music-tall.webp" /><img src="/site/stills/music-wide.webp" alt="" loading="lazy" /></picture>
       </div>
       <div className="now">
         <p className="now-title">{r.title}</p>

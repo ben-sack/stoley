@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
-export const OBJECTS = '/proto-a/objects/'
+export const OBJECTS = '/site/objects/'
 export const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, lerp = THREE.MathUtils.lerp
 export const ease = (t: number, a = 0, b = 1) => { const p = clamp((t - a) / (b - a), 0, 1); return p * p * (3 - 2 * p) }
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches

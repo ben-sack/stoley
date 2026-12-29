@@ -3,7 +3,7 @@
 import sharp from 'sharp'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs'
-const [B, ASSETS, part] = process.argv.slice(2), OUT = 'public/proto-a', PACK = `${ASSETS}/gen/briefs/2026-12-24/pack`
+const [B, ASSETS, part] = process.argv.slice(2), OUT = 'public/site', PACK = `${ASSETS}/gen/briefs/2026-12-24/pack`
 for (const d of ['objects', 'covers', 'photos', 'clips', 'door', 'press', 'stills']) mkdirSync(`${OUT}/${d}`, { recursive: true })
 const webp = (src, dst, w, q = 76, h, more = {}) => sharp(src).resize(w, h, { withoutEnlargement: true, ...more }).webp({ quality: q, effort: 6, smartSubsample: true }).toFile(`${OUT}/${dst}`)
 const want = (n) => !part || part === n

@@ -47,7 +47,7 @@ export async function createMusic(canvas: HTMLCanvasElement, releases: Release[]
 
   const aniso = Math.min(8, st.renderer.capabilities.getMaxAnisotropy())
   const flat = (n: string) => picture(OBJECTS + n).then((t) => { t.anisotropy = aniso; return t })
-  const [deck, crate, deckS, crateS, vinylMap, vinylRough, logo, ...covers] = await Promise.all([load('deck', st), load('crate', st), pageShadow('deck-shadow', 1.3, 0.62), pageShadow('crate-shadow', 1.3, 0.62), flat('vinyl.webp'), flat('vinyl-rough.webp'), picture('/proto-a/photos/logo-cream.webp', { flip: false }),
+  const [deck, crate, deckS, crateS, vinylMap, vinylRough, logo, ...covers] = await Promise.all([load('deck', st), load('crate', st), pageShadow('deck-shadow', 1.3, 0.62), pageShadow('crate-shadow', 1.3, 0.62), flat('vinyl.webp'), flat('vinyl-rough.webp'), picture('/site/photos/logo-cream.webp', { flip: false }),
     ...releases.map(async (r) => { const t = r.cover ? await picture(r.cover) : whiteLabel(r); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t })])
   vinylMap.colorSpace = logo.colorSpace = THREE.SRGBColorSpace
 

@@ -5,7 +5,7 @@
 .disc, .shine { position: absolute; inset: 0; border-radius: 50% }
 .disc { background: repeating-radial-gradient(circle, #15110e 0 1.5px, #1f1a16 1.5px 3px); box-shadow: 0 18px 50px #000a, inset 0 0 0 1px #3a2f26 }
 .spin { animation: turn 1.8s linear infinite }
-.label { position: absolute; inset: 33%; border-radius: 50%; background: #d9a066 url(/proto-a/photos/logo-ink.webp) center / 78% no-repeat }
+.label { position: absolute; inset: 33%; border-radius: 50%; background: #d9a066 url(/site/photos/logo-ink.webp) center / 78% no-repeat }
 .label::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #0d0b09 }
 /* the light stays where it is while the record turns under it */
 .shine { background: conic-gradient(from 20deg, transparent 0 8%, #fff2 13%, transparent 18% 58%, #fff2 63%, transparent 68%); mask: radial-gradient(circle, transparent 17.5%, #000 18%) }
