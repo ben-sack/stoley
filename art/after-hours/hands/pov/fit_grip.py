@@ -20,6 +20,7 @@ def tonearm_grip():
         c = solids(y, x)[2]; T = Ry((y - MID) * .5); moves.append((lambda v, c=c, T=T: (v - m) @ T.T + c, [table] + ([laid] if y else []) + [solids(y, x)[1]]))
     return dict(obj=wire, touch={1: (m + n * .0011, n), 2: (m - n * .0011, -n)}, node=(R0, PIV), solids=[shell], moves=moves, body=V(-.645, 1.3, -1.2), eye=V(-.645, 1.6, -1.25), starts=[((-.55, -.35, -.7), (-.65, -.45, .2)), ((-.7, -.5, -.4), (-.4, -.7, .3)), ((-.35, -.5, -.75), (-.7, -.3, .1))],
                 curl=((0, 38, 42), (0, 45, 48), (-2, 50, 46)), bent=(38, 34), view=.35, extra=dict(point=(R0.T @ (m - PIV)).tolist(), mid=MID, share=.5))
+DEPTH = float(os.environ.get('DEPTH', '.134'))
 def sleeve_grip():
     p = V(-.5, 1.212, -1.937); R = Rx(rad(-8)); f = R @ V(0, 0, 1); H = .0024; on = lambda x, y, z: p + R @ V(x, y, z); own = at(box((-.1575, 0, -H), (.1575, .315, H)), R, p); s = 1 if SIDE == 'right' else -1; y = .128 if s == 1 else .112
     def rules(v, thumb, finger):
@@ -27,8 +28,8 @@ def sleeve_grip():
         return np.r_[np.where(thumb, np.minimum(inn, H - q[:, 2]), 0), np.where(finger, np.minimum(inn, q[:, 2] + H), 0), np.where(other, np.minimum(inn - .002, H - q[:, 2]), 0), np.where(finger, next_, np.minimum(x - .1875, H - q[:, 2]))].clip(0, .03)          # thumb and palm in front, fingers round the edge behind, nothing through the next sleeve
     wall = lambda v: v[:, 2] + 2.0; ledge = box((-1.42, 1.18, -2.0), (.4, 1.212, -1.914))
     # 'edge': fingertips on the side of the card, thumb in front; the way to take it from the row, where there is no room behind
-    edge = 'edge' in sys.argv; second = (on(s * .1575, y + .028, 0), V(s, 0, 0)) if edge else (on(s * .134, y + .022, -H), -f)
-    return dict(obj=own, touch={1: (on(s * .132, y, H), f), 2: second}, node=(R, p), solids=[own, wall, ledge], moves=[], rules=rules, body=V(-.5, 1.34, -1.22), eye=V(-.5, 1.6, -1.2), starts=[((-.05 * s, .35, -.93), (-1. * s, 0, .05)), ((-.05 * s, .6, -.8), (-1. * s, .05, .05)), ((-.2 * s, .2, -.95), (-.95 * s, 0, .2)), ((-.2 * s, .5, -.85), (-.95 * s, .1, .2))],
+    edge = 'edge' in sys.argv; second = (on(s * .1575, y + .028, 0), V(s, 0, 0)) if edge else (on(s * DEPTH, y + .030, -H), -f)
+    return dict(obj=own, touch={1: (on(s * .132, y, H), f), 2: second}, node=(R, p), solids=[own, wall, ledge], moves=[], rules=rules, body=V(-.5, 1.34, -1.22), eye=V(-.5, 1.6, -1.2), starts=[((-.34 * s, .50, -.80), (-.9 * s, 0, .3)), ((-.34 * s, .50, -.80), (-.7 * s, .1, .6)), ((-.05 * s, .35, -.93), (-1. * s, 0, .05)), ((-.05 * s, .6, -.8), (-1. * s, .05, .05)), ((-.2 * s, .2, -.95), (-.95 * s, 0, .2)), ((-.2 * s, .5, -.85), (-.95 * s, .1, .2))],
                 curl=((0, 26, 24), (0, 30, 26), (-2, 34, 26)) if edge else ((0, 24, 72), (0, 26, 74), (-2, 30, 70)), bent=(24, 22) if edge else (20, 72), view=.35, extra={})
 SIDE = 'right' if NAME == 'tonearm' or 'right' in sys.argv else 'left'; G = {'tonearm': tonearm_grip, 'sleeve': sleeve_grip}[NAME](); s = V(1 if SIDE == 'right' else -1, 1, 1); POLISH = 'polish' in sys.argv
 far = lambda f: (lambda v: f(v * s)); obj = far(G['obj']); SH = G['body'] * s + V(.205, 0, 0); EYE = G['eye'] * s; T = {f: (c * s, unit(n * s)) for f, (c, n) in G['touch'].items()}; HINT = V(.72, -.6, .3); UPPER = .3
@@ -39,8 +40,9 @@ def elbow(w):
     d = w - SH; L = np.linalg.norm(d); S, most = SH, (UPPER + A.L) * .985
     if L > most: S = SH + d * (1 - most / L); L = most
     d = unit(d); x = (UPPER ** 2 - A.L ** 2 + L * L) / (2 * L); o = unit(HINT - d * (HINT @ d)); return S + d * x + o * math.sqrt(max(0, UPPER ** 2 - x * x))
+FORE = unit(V(.34, -.50, .80)) if NAME == 'sleeve' else None
 def place(p, base):
-    M = np.eye(4); M[:3, :3] = rotvec(p[:3]) @ base; M[:3, 3] = p[3:6]; e = unit(elbow(p[3:6]) - p[3:6]); q = M[:3, :3] @ A.el; ax = np.cross(q, e); n = np.linalg.norm(ax); return M, (rot(ax / n, math.atan2(n, q @ e)) if n > 1e-9 else np.eye(3)) @ M[:3, :3], e
+    M = np.eye(4); M[:3, :3] = rotvec(p[:3]) @ base; M[:3, 3] = p[3:6]; e = FORE if FORE is not None else unit(elbow(p[3:6]) - p[3:6]); q = M[:3, :3] @ A.el; ax = np.cross(q, e); n = np.linalg.norm(ax); return M, (rot(ax / n, math.atan2(n, q @ e)) if n > 1e-9 else np.eye(3)) @ M[:3, :3], e
 def wrist(M, e): f = M[:3, :3].T @ -e; return math.atan2(-(f @ A.palm), f @ A.fwd), math.asin(np.clip(f @ A.side, -1, 1))
 def res(p, base, fast=False):
     M0, fore, e = place(p, base); M = A.matrices(A.local(p[6:]), M0, fore); v = A.skin(M, ids); r = []
@@ -52,7 +54,7 @@ def res(p, base, fast=False):
             u = go(v * s)
             for g in gs: r += list(np.clip(.003 - g(u), 0, None) * (2500 if POLISH else 500))
         if 'rules' in G: r += list(G['rules'](v * s, thumb, finger) * (1200 if POLISH else 400))
-    r += list((p[6:] - prior) * weight) + list(np.clip(lo - p[6:], 0, None) * 30) + list(np.clip(p[6:] - hi, 0, None) * 30); a, b = wrist(M0, e); r += [a * .6, b * .9, max(0, abs(a) - .8) * 12, max(0, abs(b) - .36) * 12]; return np.array(r)
+    r += list((p[6:] - prior) * weight) + list(np.clip(lo - p[6:], 0, None) * 30) + list(np.clip(p[6:] - hi, 0, None) * 30); a, b = wrist(M0, e); k = (5, 5, .28, .16) if FORE is not None else (.6, .9, .8, .36); r += [a * k[0], b * k[1], max(0, abs(a) - k[2]) * 14, max(0, abs(b) - k[3]) * 14]; return np.array(r)
 f = D + '/grips.json'; key = NAME if NAME == 'tonearm' else f'{NAME}-{SIDE}' + ('-edge' if 'edge' in sys.argv else ''); saved = json.load(open(f)) if os.path.exists(f) else {}
 if POLISH: q = saved[key]['solve']; p, base = np.array(q['p']), np.array(q['base']); p, c = lm(lambda p: res(p, base), p, 70)
 else:

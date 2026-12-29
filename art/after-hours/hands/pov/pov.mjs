@@ -36,10 +36,10 @@ export const LIFT = { ...BODY, begin: 0, end: 3.3, reach: { left: [0, 1.16], rig
 export const ARM = { ...BODY, begin: 0, end: 3.5, object: 'tonearm', grips: { right: 'tonearm' }, reach: { right: [0, 1.0] }, shut: { right: 0.84 }, close: 0.22, release: { right: 2.42 }, open: 0.22, leave: { right: [2.5, 1.0] }, slack: { right: 0 } }
 /** Hands that hold one thing after another: each holds `grip` on `on` from one time to the next. Between holds a hand crosses over in the open. */
 export const FETCH = { ...BODY, begin: 0, end: 4.3, holds: {
-  left: [{ grip: 'sleeve-left-edge', on: 'sleeve', from: 1.1, to: 9 }],
-  right: [{ grip: 'sleeve-right-edge', on: 'sleeve', from: 1.1, to: 2.06 }, { grip: 'rim', on: 'record', from: 2.84, to: 9, turn: 16 }],
-}, enter: { left: 0.05, right: 0 }, close: 0.3, open: 0.22, sideways: 1.6, bend: 40, behind: V(0.5, -0.35, 0.8).normalize() }
-export const HOME = { ...BODY, begin: 0, end: 2.5, holds: { left: [{ grip: 'sleeve-left-edge', on: 'sleeve', from: -9, to: 1.46 }], right: [{ grip: 'sleeve-right-edge', on: 'sleeve', from: -9, to: 1.52 }] }, leave: 0.78, close: 0.3, open: 0.22, sideways: 1.6, bend: 40, behind: V(0.5, -0.35, 0.8).normalize() }
+  left: [{ grip: 'sleeve-left', on: 'sleeve', from: 1.1, to: 9 }],
+  right: [{ grip: 'sleeve-right', on: 'sleeve', from: 1.1, to: 2.06 }, { grip: 'rim', on: 'record', from: 2.66, to: 9, turn: 36, fore: V(0.3, -0.55, 0.8).normalize(), behind: V(0.1, -0.3, 1).normalize() }],
+}, enter: { left: 0.05, right: 0 }, close: 0.3, open: 0.22, sideways: 1.6, fore: V(0.34, -0.5, 0.8).normalize(), behind: V(0.5, -0.35, 0.8).normalize() }
+export const HOME = { ...BODY, begin: 0, end: 2.5, holds: { left: [{ grip: 'sleeve-left', on: 'sleeve', from: -9, to: 1.46 }], right: [{ grip: 'sleeve-right', on: 'sleeve', from: -9, to: 1.52 }] }, leave: 0.78, close: 0.3, open: 0.22, sideways: 1.6, fore: V(0.34, -0.5, 0.8).normalize(), behind: V(0.5, -0.35, 0.8).normalize() }
 export const NEEDLE = { outer: -0.572, inner: -0.948 }
 const PIVOT = V(-0.44, 0.8675, -1.785)
 /** How far a wrist bends, in degrees, and how gently it gets there. `share` of it is at the wrist itself and the rest `up` metres along the forearm: all of it
@@ -57,13 +57,13 @@ function body_(data, m) {
     const S = body ? V(s === 'left' ? -body[0] : body[0], body[1], body[2]).add(V(m.shoulder.x, 0, 0)) : m.shoulder.clone().add(V(s === 'left' ? -m.body : m.body, 0, 0)), rest = S.clone(), a = m.upper, d = h.wrist.clone().sub(S); let D = d.length(); const most = (a + L) * 0.985, near = most - 0.014 * Math.log(1 + Math.exp((most - D) / 0.014))
     S.addScaledVector(d, 1 - near / D); D = near                         // leans in rather than stretch, and does so gradually
     d.normalize(); const x = (a * a - L * L + D * D) / (2 * D), y = Math.sqrt(Math.max(0, a * a - x * x)), reach = mj(-h.wrist.z, 1.2, 0.36), aim = m.tucked.clone().lerp(m.hint, reach), out = aim.addScaledVector(d, -aim.dot(d)).normalize()
-    const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), f = elbow.clone().sub(h.wrist).normalize()
+    const elbow = S.clone().addScaledVector(d, x).addScaledVector(out, y), fore_ = h.fore ?? m.fore, behind = h.behind ?? m.behind, f = fore_ ? fore_.clone() : elbow.clone().sub(h.wrist).normalize()          // `fore`: holding something up in front, the forearm comes from the lower corner in line with the hand
     // a wrist at work bends little: past BEND the forearm gives way, elbow and shoulder with it, out of the picture
     const easy = fwd.clone().negate().applyQuaternion(h.q), all = easy.angleTo(f) / RAD, across = Math.asin(Math.min(1, Math.abs(f.dot(side.clone().applyQuaternion(h.q))))) / RAD
     const bent = Math.sqrt(all * all + ((m.sideways ?? 1) ** 2 - 1) * across * across), kept = bend - BEND.soft * Math.log(1 + Math.exp((bend - bent) / BEND.soft))        // `sideways`: it bends less towards thumb or little finger
     f.applyAxisAngle(new THREE.Vector3().crossVectors(f, easy).normalize(), all * (1 - kept / Math.max(bent, 1e-6)) * RAD)
     elbow.copy(h.wrist).addScaledVector(f, L)
-    const u = S.clone().sub(elbow).normalize(); if (m.behind) u.lerp(m.behind, 0.75).normalize()          // on a phone the elbow is in the picture: the upper arm goes back past the eyes, not up into them
+    const u = S.clone().sub(elbow).normalize(); if (behind) u.lerp(behind, 0.75).normalize()          // on a phone the elbow is in the picture: the upper arm goes back past the eyes, not up into them
     return { lean: S.distanceTo(rest), elbow, f, u, n: new THREE.Vector3().crossVectors(f.clone().negate(), u).normalize() }
   }
   function limb(h, s, body) {
@@ -92,21 +92,22 @@ function withHolds(data, track, m, slotX, aspect) {
   const things = (t) => { const o = sleeveAt(track, t, slotX), f = (x, add) => x && { p: Va(x.position).add(add), q: Qa(x.rotation), visible: x.visible }; return { sleeve: f(o.sleeve, V(0, 0, 0)), record: f(o.record, SPINDLE) } }
   /** Out of a grip and down out of the picture: k from 0, holding, to 1, gone. */
   /** Straight back out of a grip and down out of the picture: k from 0, holding, to 1, gone. `side` moves it off the edge first. */
-  const depart = (k, w, side) => ({ wrist: w.wrist.clone().add((side ? Va(w.straight).applyQuaternion(w.q).lerp(V(0, 0, 1), 0.12) : V(0, 0, 1)).multiplyScalar(0.16 * mj(k, 0.05, 0.45))).add(V((side ? 0.004 * mj(k, 0, 0.14) : 0) + 0.04 * mj(k, 0.45, 0.55), -0.64 * mj(k, 0.5, 0.5), 0.5 * mj(k, 0.14, 0.66))), q: turned(14 * mj(k, 0.42, 0.58), 0, 0).multiply(w.q) })
+  const depart = (k, w, side) => ({ wrist: w.wrist.clone().add((side ? Va(w.straight).applyQuaternion(w.q).lerp(V(0, 0, 1), 0.22) : V(0, 0, 1)).multiplyScalar(0.16 * mj(k, 0.05, 0.45))).add(V((side ? 0.004 * mj(k, 0, 0.14) : 0) + 0.04 * mj(k, 0.45, 0.55), -0.64 * mj(k, 0.5, 0.5), 0.5 * mj(k, 0.14, 0.66))), q: turned(14 * mj(k, 0.42, 0.58), 0, 0).multiply(w.q) })
   function hand(t, s) {
-    const o = things(t), on = (g) => { const x = o[g.on], r = { p: x.p.clone(), q: x.q.clone() }; if (s === 'left') { flipP(r.p); flipQ(r.q) } return { wrist: g.p.clone().applyQuaternion(r.q).add(r.p), q: r.q.multiply(g.q), straight: g.straight } }
+    const o = things(t), on = (g) => { const x = o[g.on], r = { p: x.p.clone(), q: x.q.clone() }; if (s === 'left') { flipP(r.p); flipQ(r.q) } return { wrist: g.p.clone().applyQuaternion(r.q).add(r.p), q: r.q.multiply(g.q), straight: g.straight, fore: g.fore ?? m.fore, behind: g.behind ?? m.behind } }
     const list = grips[s], beside = (g) => g.on === 'sleeve', i = list.findIndex((g) => t <= g.to), now = list[i < 0 ? list.length - 1 : i], before = i > 0 ? list[i - 1] : null, w = on(now), fingers = (n) => now.poses.hold[n].clone()
-    if (i < 0) { const k = some((t - now.to - 0.06) / m.leave), op = (l) => mj(t, now.to + l, m.open); return { ...depart(k, w, beside(now)), held: false, on: now.on, fingers: (n, l) => fingers(n).slerp(now.poses.open[n], op(l)).slerp(now.poses.rest[n], 0.8 * mj(k, 0.48, 0.45)) } }
+    if (i < 0) { const k = some((t - now.to - 0.06) / m.leave), op = (l) => mj(t, now.to + l, m.open); return { ...depart(k, w, beside(now)), fore: w.fore, behind: w.behind, held: false, on: now.on, fingers: (n, l) => fingers(n).slerp(now.poses.open[n], op(l)).slerp(now.poses.rest[n], 0.8 * mj(k, 0.48, 0.45)) } }
     if (t >= now.from) return { ...w, held: true, on: now.on, fingers }
     if (before && now.glide && before.on === now.on && before.to + now.glide >= now.from) {      // the hand slides on round the edge without letting go
       const a = on(before), u = mj(t, before.to, now.from - before.to); return { wrist: a.wrist.lerp(w.wrist, u), q: a.q.slerp(w.q, u), held: true, on: now.on, fingers: (n) => before.poses.hold[n].clone().slerp(now.poses.hold[n], u) }
     }
     const shut = (l) => 1 - mj(t, now.from - m.close - l, m.close), closing = (n, l) => fingers(n).slerp(now.poses.open[n], shut(l))
-    if (!before) { const k = 1 - some((t - m.enter[s]) / (now.from - m.close * 0.6 - m.enter[s])); return { ...depart(k, w, beside(now)), held: false, on: now.on, fingers: (n, l) => fingers(n).slerp(now.poses.open[n], shut(l)).slerp(now.poses.rest[n], 0.8 * mj(k, 0.48, 0.45)) } }
+    if (!before) { const k = 1 - some((t - m.enter[s]) / (now.from - m.close * 0.6 - m.enter[s])); return { ...depart(k, w, beside(now)), fore: w.fore, behind: w.behind, held: false, on: now.on, fingers: (n, l) => fingers(n).slerp(now.poses.open[n], shut(l)).slerp(now.poses.rest[n], 0.8 * mj(k, 0.48, 0.45)) } }
     // from one thing to the next: straight out of the first grip, round in the open, and into the second from outside
     const a = on(before), k = some((t - before.to - 0.05) / (now.from - before.to - 0.08)), u = mj(k, 0.06, 0.9), v = 1 - u, out = V(0.17, -0.02, 0.0), far = V(0.10, -0.02, 0.10)
     const p = a.wrist.clone().multiplyScalar(v * v * v).addScaledVector(a.wrist.clone().add(out), 3 * v * v * u).addScaledVector(w.wrist.clone().add(far), 3 * v * u * u).addScaledVector(w.wrist, u * u * u)
-    return { wrist: p, q: a.q.clone().slerp(w.q, mj(k, 0.12, 0.76)), held: false, on: now.on, fingers: (n, l) => before.poses.hold[n].clone().slerp(before.poses.open[n], mj(t, before.to + l, m.open)).slerp(closing(n, l), mj(k, 0.25, 0.5)) }
+    const way = (n) => a[n] && a[n].clone().lerp(w[n], mj(k, 0.12, 0.76)).normalize()
+    return { wrist: p, q: a.q.clone().slerp(w.q, mj(k, 0.12, 0.76)), fore: way('fore'), behind: way('behind'), held: false, on: now.on, fingers: (n, l) => before.poses.hold[n].clone().slerp(before.poses.open[n], mj(t, before.to + l, m.open)).slerp(closing(n, l), mj(k, 0.4, 0.55)) }
   }
   function at(time) {
     const t = Math.min(m.end, Math.max(0, time)), o = things(t), camera = eyesAt(track, t, aspect, slotX, povCamera(aspect)), out = { time: t, visible: true, sleeve: o.sleeve, record: o.record, camera, held: {} }

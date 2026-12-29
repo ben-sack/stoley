@@ -11,9 +11,9 @@ import home from './sleeve-home-pov.json'
 const SPIN = [-0.655, 0.8463, -1.7], LEAN = (-8 * Math.PI) / 180, rad = Math.PI / 180
 /** in, out: when the first hand can be seen and when the last has gone, in the step's own time. rate: how much faster it plays than it was authored. */
 const STEPS = {
-  'tonearm-off': { track: arm, plan: pov.ARM, in: 0.36, out: 3.05, rate: 1.48 }, 'old-record-off': { track: off, plan: pov.LIFT, in: 0.36, out: 2.68, rate: 1.36 },
+  'tonearm-off': { track: arm, plan: pov.ARM, in: 0.36, out: 3.12, rate: 1.48 }, 'old-record-off': { track: off, plan: pov.LIFT, in: 0.36, out: 2.68, rate: 1.36 },
   'sleeve-and-record-out': { track: fetch_, plan: pov.FETCH, in: 0.1, out: 3.84, rate: 1.34 }, 'record-down': { track: down, plan: pov.MOTION, in: 0.05, out: 4.0, rate: 1 },
-  'sleeve-home': { track: home, plan: pov.HOME, in: 0.38, out: 2.3, rate: 1.36 }, 'tonearm-on': { track: arm, plan: pov.ARM, in: 0.42, out: 3.1, rate: 1.48 },
+  'sleeve-home': { track: home, plan: pov.HOME, in: 0.38, out: 2.3, rate: 1.36 }, 'tonearm-on': { track: arm, plan: pov.ARM, in: 0.34, out: 3.1, rate: 1.48 },
 }
 /** Where a sleeve lives, as in ritual/paths.ts. */
 export const shelved = (slotX) => ({ position: [slotX, 1.212, -1.937], rotation: [Math.sin(LEAN / 2), 0, 0, Math.cos(LEAN / 2)], visible: true })
