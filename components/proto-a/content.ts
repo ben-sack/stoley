@@ -68,17 +68,17 @@ export const played: { venue: string; city: string; night?: string }[] = [
 ]
 
 // ------------------------------------------------------------------ clips for the television. All without sound
-export interface Clip { id: string; title: string; place: string; w: number; h: number }
+export interface Clip { id: string; title: string; place: string }
 export const clips: Clip[] = [
-  { id: 'brooklyn', title: 'Brooklyn Store House', place: 'New York', w: 540, h: 960 },
-  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston', w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice', w: 960, h: 540 },
-  { id: 'daytrip', title: 'DayTrip', place: 'Los Angeles', w: 540, h: 960 },
-  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville', w: 576, h: 720 },
-  { id: 'echostage', title: 'Echostage', place: 'Washington, DC', w: 540, h: 960 },
-  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles', w: 540, h: 960 },
-  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles', w: 540, h: 960 },
-  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, late', place: 'Venice', w: 960, h: 540 },
+  { id: 'brooklyn', title: 'Brooklyn Store House', place: 'New York' },
+  { id: 'roadrunner', title: 'Roadrunner', place: 'Boston' },
+  { id: 'clubview-wurstkuche-1', title: 'ClubView at Würstküche', place: 'Venice' },
+  { id: 'daytrip', title: 'DayTrip', place: 'Los Angeles' },
+  { id: 'pinnacle', title: 'The Pinnacle', place: 'Nashville' },
+  { id: 'echostage', title: 'Echostage', place: 'Washington, DC' },
+  { id: 'sound', title: 'Sound Nightclub', place: 'Los Angeles' },
+  { id: 'bridge', title: '6th Street Bridge', place: 'Los Angeles' },
+  { id: 'clubview-wurstkuche-2', title: 'ClubView at Würstküche, late', place: 'Venice' },
 ]
 
 // ------------------------------------------------------------------ press kit. Biography: epk, word for word

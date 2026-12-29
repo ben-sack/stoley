@@ -18,14 +18,14 @@ export default function Clips() {
 
   const tune = (i: number) => {
     const v = video.current!; current.current = i; setAt(i); stage.current?.tune(clips[i], i)
-    v.src = `/proto-a/clips/${clips[i].id}.mp4`; v.poster = `/proto-a/clips/${clips[i].id}.webp`; hand.current = true; v.play().catch(() => {})
+    v.src = `/proto-a/tv/${clips[i].id}.mp4`; v.poster = `/proto-a/tv/${clips[i].id}.webp`; hand.current = true; v.play().catch(() => {})
   }
   const c = clips[at]
   return (
     <section className="clips" id="clips" aria-labelledby="clips-h">
       <h2 id="clips-h">Clips</h2>
       <div className={`tv${ready ? ' is-ready' : ''}`} ref={box}>
-        <video ref={video} src={`/proto-a/clips/${clips[0].id}.mp4`} poster={`/proto-a/clips/${clips[0].id}.webp`} width={c.w} height={c.h} muted loop playsInline preload="none" aria-label={`${c.title}, ${c.place}. Without sound.`} onPlay={() => setOn(true)} onPause={() => setOn(false)} />
+        <video ref={video} src={`/proto-a/tv/${clips[0].id}.mp4`} poster={`/proto-a/tv/${clips[0].id}.webp`} width={800} height={600} muted loop playsInline preload="none" aria-label={`${c.title}, ${c.place}. Without sound.`} onPlay={() => setOn(true)} onPause={() => setOn(false)} />
       </div>
       <div className="channels">
         <ol>{clips.map((x, i) => <li key={x.id}><button type="button" aria-pressed={i === at} onClick={() => { tune(i); backTo(box.current) }}><b>{x.title}</b> <span>{x.place}</span></button></li>)}</ol>

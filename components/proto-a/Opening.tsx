@@ -58,7 +58,7 @@ export default function Opening() {
             <source type="image/avif" srcSet="/proto-a/open/stage-1000.avif 1000w, /proto-a/open/stage-1800.avif 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" />
             <img src="/proto-a/open/stage-1800.webp" srcSet="/proto-a/open/stage-1000.webp 1000w, /proto-a/open/stage-1800.webp 1800w" sizes="(max-aspect-ratio: 4/3) 134vh, 100vw" width={2131} height={1598} alt="The Pinnacle in Nashville from the back of a full floor: blue beams, and Stoley’s name in lights above the stage." fetchPriority="high" />
           </picture>
-          <video ref={video} src="/proto-a/clips/brooklyn.mp4" muted loop playsInline preload="none" aria-label="The crowd at Brooklyn Store House, New York, from the booth. Without sound." onPlay={() => setOn(true)} onPause={() => setOn(false)} />
+          <video ref={video} src="/proto-a/tv/brooklyn.mp4" muted loop playsInline preload="none" aria-label="Stoley at the decks at Brooklyn Store House, New York, facing the crowd. Without sound." onPlay={() => setOn(true)} onPause={() => setOn(false)} />
         </div>
         <button type="button" className="entry-tap" onClick={toggle}>{on ? 'Pause' : 'Play'}</button>
       </div>
