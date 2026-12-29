@@ -16,9 +16,20 @@ const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 1 }
 /** Black cotton: a charcoal, which the lamp makes warm, just light enough that folds show over a black deck. `fuzz` is how much more light its fibres catch where the cloth turns away. */
 const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55, cuff: 0.06 }
 /** The flames are printed in a warm white that is no light of its own. `at`: where round the arm, the side that the wearer sees in every step. `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
-const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.83, from: 0.066, round: 0.33 }
+const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.84, from: 0.066, round: 0.33 }
 /** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
 const COVERED = 0.05
+/**
+ * Both ends of the shelf are outside every lamp's cone: there one arm was lit and the other grey, as if they were two people's. The arms alone get the light that is
+ * missing there, from the side, height and colour of the shelf's own lamp. `right` and `left`: where along the wall it begins and is full, in metres, and how strong it is.
+ */
+const REACH = { color: [1, 0.74, 0.5] as const, right: [0.08, 0.42, 3.1] as const, left: [-0.86, -1.32, 2.5] as const }
+const MISSING = `#include <lights_fragment_begin>
+  vec3 armAt = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+  float atRight = smoothstep( ${REACH.right[0].toFixed(2)}, ${REACH.right[1].toFixed(2)}, armAt.x ), atLeft = smoothstep( ${(-REACH.left[0]).toFixed(2)}, ${(-REACH.left[1]).toFixed(2)}, -armAt.x );
+  directLight.color = vec3( ${REACH.color.map((v) => v.toFixed(2)).join(', ')} ) * ( atRight * ${REACH.right[2].toFixed(2)} + atLeft * ${REACH.left[2].toFixed(2)} );
+  directLight.direction = normalize( ( viewMatrix * vec4( mix( -0.25, 0.25, atLeft ), 1.15, 0.95, 0.0 ) ).xyz ); directLight.visible = true;
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );`
 /** Below the floor, where things are drawn a few times so that their first real picture does not stall. */
 const HIDDEN = -5
 const swap = (src: string, from: string, to: string) => { if (!src.includes(from)) throw new Error(`three.js shader changed: ${from.slice(0, 40)}`); return src.replace(from, to) }
@@ -32,7 +43,7 @@ function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THRE
       'vec3 wrap = vec3( 0.12, 0.05, 0.03 ); vec3 soft = clamp( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ), 0.0, 1.0 );\n reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor );')
     // light from table and walls, which no lamp here gives: withBounce() does the same for the room's other moving parts
     const bounce = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.055, 0.034, 0.021 ) * ( 1.0 - 0.45 * inverseTransformDirection( normal, viewMatrix ).y );'
-    s.fragmentShader = 'uniform sampler2D dMap; uniform vec2 dTile;\n' + swap(swap(swap(s.fragmentShader, '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
+    s.fragmentShader = 'uniform sampler2D dMap; uniform vec2 dTile;\n' + swap(swap(swap(swap(s.fragmentShader, '#include <lights_fragment_begin>', MISSING), '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
   }
   mat.customProgramCacheKey = () => 'after-hours-skin'
 }
@@ -41,13 +52,13 @@ function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THRE
 function cotton() {
   const t = new THREE.DataTexture(knit(), 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 1 / 0.024); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true
   const mat = new THREE.MeshStandardMaterial({ name: 'sleeve_cotton', normalMap: t, roughness: CLOTH.roughness, metalness: 0 }); mat.color.setRGB(...CLOTH.color); mat.normalScale.set(CLOTH.knit, CLOTH.knit)
-  const flame = new THREE.DataTexture(flames(), 128, 416, THREE.RedFormat); flame.generateMipmaps = true; flame.minFilter = THREE.LinearMipmapLinearFilter; flame.magFilter = THREE.LinearFilter; flame.anisotropy = 8; flame.unpackAlignment = 1; flame.needsUpdate = true
+  const flame = new THREE.DataTexture(flames(), 144, 272, THREE.RedFormat); flame.generateMipmaps = true; flame.minFilter = THREE.LinearMipmapLinearFilter; flame.magFilter = THREE.LinearFilter; flame.anisotropy = 8; flame.unpackAlignment = 1; flame.needsUpdate = true
   mat.onBeforeCompile = (s) => {
     s.uniforms.flameMap = { value: flame }
     s.vertexShader = 'attribute float shade; varying vec3 vCloth;\n' + swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vCloth = vec3( uv, shade );')
     // The ribs of the cuff, then the seam where it is sewn on, then the print. What is too far away to be seen singly fades into an even tone.
     const print = `#include <color_fragment>
-      float ribA = vCloth.x * 82.0, ribPx = fwidth( ribA ), onCuff = 1.0 - smoothstep( ${(CLOTH.cuff - 0.0006).toFixed(4)}, ${(CLOTH.cuff + 0.0006).toFixed(4)}, vCloth.y ), ribs = onCuff * smoothstep( -0.002, 0.003, vCloth.y ) * ( 1.0 - smoothstep( 0.35, 0.9, ribPx ) );
+      float ribA = vCloth.x * 82.0, ribPx = fwidth( ribA ), onCuff = 1.0 - smoothstep( ${(CLOTH.cuff - 0.0006).toFixed(4)}, ${(CLOTH.cuff + 0.0006).toFixed(4)}, vCloth.y ), ribs = onCuff * smoothstep( -0.012, -0.004, vCloth.y ) * ( 1.0 - smoothstep( 0.35, 0.9, ribPx ) );
       float seamV = abs( vCloth.y - ${CLOTH.cuff.toFixed(4)} ) * 1000.0, seamPx = max( fwidth( vCloth.y ) * 1000.0, 0.001 );
       float dark = vCloth.z * ( 1.0 - 0.3 * ribs * ( 0.5 - 0.5 * cos( ribA * 6.28318 ) ) ) * ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.4, 1.3 + seamPx, seamV ) ) * min( 1.0, 1.6 / seamPx ) );
       vec2 inkAt = vec2( ( fract( vCloth.x - ${INK.at.toFixed(3)} + 0.5 ) - 0.5 ) * ${INK.round.toFixed(3)}, vCloth.y - ${INK.from.toFixed(3)} ); vec2 inkUv = vec2( inkAt.x / ${(2 * PRINT.half).toFixed(4)} + 0.5, inkAt.y / ${PRINT.height.toFixed(4)} );
@@ -62,7 +73,7 @@ function cotton() {
     const bounce = `#include <emissivemap_fragment>
       vec3 roomN = inverseTransformDirection( normal, viewMatrix ); float room = 0.5 + 0.5 * dot( roomN, normalize( vec3( -0.35, 0.55, 0.75 ) ) );
       totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 0.82, 0.71, 0.62 ) * ( 1.0 + 2.0 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) ), vec3( 0.075, 0.06, 0.048 ), ink ) * ( 0.14 + room * room * room );`
-    s.fragmentShader = 'varying vec3 vCloth; uniform sampler2D flameMap; float inkLies = 0.0;\n' + swap(swap(swap(swap(s.fragmentShader, '#include <color_fragment>', print), '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
+    s.fragmentShader = 'varying vec3 vCloth; uniform sampler2D flameMap; float inkLies = 0.0;\n' + swap(swap(swap(swap(swap(s.fragmentShader, '#include <lights_fragment_begin>', MISSING), '#include <color_fragment>', print), '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
   }
   mat.customProgramCacheKey = () => 'after-hours-cotton'
   return { mat, dispose: () => { t.dispose(); flame.dispose(); mat.dispose() } }

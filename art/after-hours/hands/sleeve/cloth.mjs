@@ -119,22 +119,23 @@ export function knit(size = 256) {
   return out
 }
 
-/** The print: a tall tongue of flame and a shorter one out of one base. Our own drawing: each stroke is a row of circles, x round the arm, y up the arm from the cuff, and a radius,
- *  in millimetres. The first stroke comes down from the short tip, goes round the gap, which that makes a U, and up into the tall tip; the second is the stem below. */
+/** The print: three tongues of flame out of one stem. Our own drawing: each stroke is a row of circles, x round the arm, y up the arm from the cuff, and a radius, in millimetres.
+ *  A phone held upright cuts the arm slantwise at the shelf: from about 70 mm on only x > -20 is in its picture, from 100 mm on only x > 0. So the tips stand inside that. */
 const FLAMES = [
-  [[-34, 119, 0.3], [-31, 125.5, 1.2], [-24, 128, 2.3], [-17, 121, 3.4], [-16, 109, 4.3], [-21.5, 95, 5.9], [-27, 80, 7.9], [-27, 64, 9.4], [-21, 50, 9.4], [-13, 38.5, 9.6], [-2, 34, 10], [9, 38.5, 10], [17, 50, 10.8], [22, 67, 11.4], [22, 86, 9.2], [15, 106, 6.2], [7, 126, 6], [2, 147, 7.8], [4, 168, 7.8], [12, 189, 5.4], [20, 209, 4.4], [22.5, 229, 3.7], [18, 246, 2.9], [9.5, 253, 1.9], [2, 250.5, 1], [-1.5, 243, 0.3]],
-  [[10, 3, 0.3], [9, 11, 1.7], [6, 19, 4], [2, 27, 7]],
+  [[4, 1, 0.3], [4, 8, 1.6], [2, 16, 4.1], [1, 25, 7.2], [5, 35, 7.4], [9, 46, 7], [9, 58, 6.6], [5, 70, 5.9], [3, 83, 5.3], [6, 97, 5], [11.5, 110, 4.7], [12.5, 123, 4.1], [9.5, 136, 3.3], [9.5, 148, 2.3], [14, 157, 1.3], [20, 158, 0.3]],
+  [[9, 52, 6.4], [18, 51, 5.8], [26.5, 56, 5.6], [31, 65.5, 5], [29.5, 77, 4.1], [25.5, 87, 3.2], [26, 98, 2.3], [31.5, 106, 1.4], [38, 105, 0.3]],
+  [[0, 27, 6.4], [-8, 26.5, 5.7], [-16, 30.5, 5.5], [-20.5, 39, 4.8], [-19.5, 49, 3.9], [-15, 58, 2.9], [-13.5, 67, 2], [-16, 74, 1.2], [-20.5, 75, 0.3]],
 ]
 /** The piece of cloth that the print covers, in metres: half its width, its height, and how far a full step of the picture is. */
-export const PRINT = { half: 0.044, height: 0.268, reach: 0.008 }
+export const PRINT = { half: 0.048, height: 0.174, reach: 0.008 }
 /** The flames as a distance field, made here rather than downloaded: 128 is the edge, more is inside. One byte each, `w` x `h`, the first row at the cuff. */
-export function flames(w = 128, h = 416) {
-  const out = new Uint8Array(w * h), K = 14, spline = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 10; k++) { const t = k / 10; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
+export function flames(w = 144, h = 272) {
+  const out = new Uint8Array(w * h), K = 11, spline = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 10; k++) { const t = k / 10; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
   const strokes = FLAMES.map(spline)
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = ((i + 0.5) / w * 2 - 1) * PRINT.half * 1000, y = (j + 0.5) / h * PRINT.height * 1000
-    const [a, b] = strokes.map((s) => { let best = 1e9; for (let k = 0; k + 1 < s.length; k++) { const p = s[k], q = s[k + 1]; if (Math.abs(p[1] - y) > 40) continue; const ex = q[0] - p[0], ey = q[1] - p[1], t = clamp(((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey), 0, 1), d = Math.hypot(x - p[0] - ex * t, y - p[1] - ey * t) - p[2] - (q[2] - p[2]) * t; if (d < best) best = d } return Math.min(best, 40) })
-    const m = Math.max(K - Math.abs(a - b), 0) / K, d = Math.min(a, b) - m * m * K / 4      // where the two part, the notch is round
+    const near_ = strokes.map((s) => { let best = 1e9; for (let k = 0; k + 1 < s.length; k++) { const p = s[k], q = s[k + 1]; if (Math.abs(p[1] - y) > 40) continue; const ex = q[0] - p[0], ey = q[1] - p[1], t = clamp(((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey), 0, 1), d = Math.hypot(x - p[0] - ex * t, y - p[1] - ey * t) - p[2] - (q[2] - p[2]) * t; if (d < best) best = d } return Math.min(best, 40) })
+    const d = near_.reduce((a, b) => { const m = Math.max(K - Math.abs(a - b), 0) / K; return Math.min(a, b) - m * m * K / 4 })      // where two part, the notch is round
     out[j * w + i] = clamp(Math.round(128 - d / (PRINT.reach * 1000) * 127), 0, 255)
   }
   return out
