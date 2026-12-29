@@ -329,9 +329,10 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
   test('hands: without ?move=free nothing of it is there, and the record changes as before', async (p) => {
     const urls = []; p.on('request', (r) => HANDS.test(r.url()) && urls.push(r.url())); await p.goto(lab + '?stats=1&view=deck'); await ready(p); await pick(p, /^Annie/); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'playing'); must(await p.evaluate(() => !window.__afterHoursChange), 'the first-person change is there'); const d = await p.evaluate(() => window.__afterHoursTimeline.duration); must(d < 4.01, `${d} s`); await p.waitForFunction(() => window.__afterHoursTimeline.get().status === 'idle'); must(!urls.length, 'hands fetched')
   })
-  // ---- pictures of the sleeves: every moment frozen and saved under .review/. SLEEVES_TO names the folder, SLEEVES_AT keeps only these times
+  // ---- pictures of the sleeves: every moment frozen and saved under .review/. SLEEVES_TO names the folder, SLEEVES_AT keeps only these times, SLEEVES_BARE leaves the cloth away
   const every = (from, to, by) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => +(from + i * by).toFixed(3)), to = process.env.SLEEVES_TO ?? '.review/frames', asked = process.env.SLEEVES_AT?.split(',').map(Number)
   const whole = [...new Set([...every(0, 9.8, 0.2), ...every(2.3, 2.6, 0.05), ...every(3.5, 4.2, 0.05), ...every(5.6, 7.4, 0.1)])].sort((a, b) => a - b), shelf = [...every(1.8, 3.0, 0.1), ...every(8.4, 9.8, 0.2)]
+  const table = async (p) => { if (process.env.SLEEVES_BARE) await p.route('**/hands/sleeve.bin', (r) => r.abort()); await deck(p); await p.waitForTimeout(1500) }
   const freeze = async (p, folder, times) => {
     mkdirSync(folder, { recursive: true }); await p.addStyleTag({ content: 'body *{visibility:hidden!important} canvas{visibility:visible!important}' }); let held = 0
     for (const t of asked ?? times) {
@@ -342,10 +343,10 @@ const soon = async (what, fn, ms = 12000) => { const t = Date.now(); while (!(aw
   }
   for (const [device, ctx] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) {
     for (const [name, times] of [['Push That', whole], ['Kilimanjaro', shelf], ['Yesu', shelf]]) test(`sleeves: frames, ${device}, ${name}`, async (p) => {
-      await deck(p); await p.waitForTimeout(1500); await pick(p, new RegExp('^' + name)); await p.waitForFunction(() => window.__afterHoursChange.active); return freeze(p, `${to}/${device}-${name.toLowerCase().replace(' ', '-')}`, times)
+      await table(p); await pick(p, new RegExp('^' + name)); await p.waitForFunction(() => window.__afterHoursChange.active); return freeze(p, `${to}/${device}-${name.toLowerCase().replace(' ', '-')}`, times)
     }, ctx)
     test(`sleeves: frames, ${device}, tonearm`, async (p) => {
-      await deck(p); await p.waitForTimeout(1500); await pick(p, /side B/); await btn(p, 'Skip change').click(); await clean(p, 'test-loop-b'); await btn(p, 'Play').click(); await p.waitForFunction(() => window.__afterHoursChange.kind === 'needle'); const on = await freeze(p, `${to}/${device}-tonearm-on`, every(0, 2, 0.1))
+      await table(p); await pick(p, /side B/); await btn(p, 'Skip change').click(); await clean(p, 'test-loop-b'); await btn(p, 'Play').click(); await p.waitForFunction(() => window.__afterHoursChange.kind === 'needle'); const on = await freeze(p, `${to}/${device}-tonearm-on`, every(0, 2, 0.1))
       await p.evaluate(() => window.__afterHoursChange.resume()); await p.waitForFunction(() => window.__a.some((a) => !a.paused) && !window.__afterHoursChange.active, null, { timeout: 15000 }); await p.evaluate(() => { document.querySelectorAll('style').forEach((e) => e.textContent.startsWith('body *{') && e.remove()) })
       await pick(p, /^Push That/); await p.waitForFunction(() => window.__afterHoursChange.kind === 'change'); return on + ', ' + (await freeze(p, `${to}/${device}-tonearm-off`, every(0, 2.2, 0.1)))
     }, ctx)

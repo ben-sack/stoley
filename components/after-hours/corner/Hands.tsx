@@ -6,15 +6,17 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { HandData, HandPose } from '@/art/after-hours/hands/pov/change.mjs'
 import { reshape } from '@/art/after-hours/hands/pov/shape.mjs'
-import { drape, knit, sewing, things, unpack, weave, type Cut, type Sleeve, type Thing } from '@/art/after-hours/hands/sleeve/cloth.mjs'
+import { drape, flames, knit, PRINT, sewing, things, unpack, weave, type Cut, type Sleeve, type Thing } from '@/art/after-hours/hands/sleeve/cloth.mjs'
 import { SLEEVE_IDS } from '@/lib/after-hours/content'
 import type { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
 
 const FILES = '/after-hours/hands/'
-/** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. */
-const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 0.5 }
+/** The lamp over the deck is very strong this close: the photograph's skin has to be toned down to stay skin and not turn white. How rough it is in every place, dry backs and knuckles, softer pads, nails, stands in the model's own picture. */
+const LOOK = { tint: [0.62, 0.55, 0.51] as const, roughness: 1 }
 /** Black cotton: a charcoal, which the lamp makes warm, just light enough that folds show over a black deck. `fuzz` is how much more light its fibres catch where the cloth turns away. */
-const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55 }
+const CLOTH = { color: [0.0088, 0.009, 0.0096] as const, roughness: 0.96, shine: 0.3, fuzz: 1.8, knit: 0.55, cuff: 0.06 }
+/** The flames are printed in a warm white that is no light of its own. `at`: where round the arm, the side that the wearer sees in every step. `from`: where they start along the cloth. `round`: the cloth's girth there, in metres. */
+const INK = { color: [0.5, 0.47, 0.42] as const, at: 0.83, from: 0.066, round: 0.33 }
 /** Skin further than this from the wrist, in metres, is never seen under the sleeve and is left out. The lining closes round the arm before that. */
 const COVERED = 0.075
 /** Below the floor, where things are drawn a few times so that their first real picture does not stall. */
@@ -25,7 +27,7 @@ const swap = (src: string, from: string, to: string) => { if (!src.includes(from
 function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THREE.IUniform) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.dMap = fine; s.uniforms.dTile = tile
-    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n mapN.xy += ( texture2D( dMap, vNormalMapUv * dTile ).xy * 2.0 - 1.0 ) * 0.42 * smoothstep( 0.36, 0.46, roughnessFactor ) * vec2( 1.0, sign( normalScale.y ) );')
+    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale;\n mapN.xy += ( texture2D( dMap, vNormalMapUv * dTile ).xy * 2.0 - 1.0 ) * 0.42 * smoothstep( 0.5, 0.58, roughnessFactor ) * vec2( 1.0, sign( normalScale.y ) );')
     const lights = swap(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
       'vec3 wrap = vec3( 0.12, 0.05, 0.03 ); vec3 soft = clamp( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( ( 1.0 + wrap ) * ( 1.0 + wrap ) ), 0.0, 1.0 );\n reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor );')
     // light from table and walls, which no lamp here gives: withBounce() does the same for the room's other moving parts
@@ -35,29 +37,35 @@ function flesh(mat: THREE.MeshStandardMaterial, fine: THREE.IUniform, tile: THRE
   mat.customProgramCacheKey = () => 'after-hours-skin'
 }
 
-/** The sleeve's cotton: knit, a stitched hem, fibres that catch light along the edges, and folds that are darker in their depths. */
+/** The sleeve's cotton: knit, a ribbed cuff, the printed flames, fibres that catch light along the edges, and folds that are darker in their depths. */
 function cotton() {
   const t = new THREE.DataTexture(knit(), 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 1 / 0.024); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true
   const mat = new THREE.MeshStandardMaterial({ name: 'sleeve_cotton', normalMap: t, roughness: CLOTH.roughness, metalness: 0 }); mat.color.setRGB(...CLOTH.color); mat.normalScale.set(CLOTH.knit, CLOTH.knit)
+  const flame = new THREE.DataTexture(flames(), 128, 416, THREE.RedFormat); flame.generateMipmaps = true; flame.minFilter = THREE.LinearMipmapLinearFilter; flame.magFilter = THREE.LinearFilter; flame.anisotropy = 8; flame.unpackAlignment = 1; flame.needsUpdate = true
   mat.onBeforeCompile = (s) => {
+    s.uniforms.flameMap = { value: flame }
     s.vertexShader = 'attribute float shade; varying vec3 vCloth;\n' + swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\n vCloth = vec3( uv, shade );')
-    // two rows of stitches along the hem, 3 mm apart. Too far away to be seen singly they fade into one even line
-    const hem = `#include <color_fragment>
-      float hemV = vCloth.y * 1000.0, hemPx = max( fwidth( hemV ), 0.001 ), rowAt = min( abs( hemV - 15.5 ), abs( hemV - 18.5 ) );
-      float dash = smoothstep( 0.25, 0.4, abs( fract( vCloth.x * 76.0 ) - 0.5 ) * 2.0 ), line = ( 1.0 - smoothstep( 0.25, 0.25 + max( hemPx, 0.25 ), rowAt ) ) * min( 1.0, 0.8 / hemPx );
-      float step_ = ( 1.0 - smoothstep( 0.0, 1.2, abs( hemV - 21.0 ) ) ) * min( 1.0, 1.5 / hemPx );
-      diffuseColor.rgb *= vCloth.z * ( 1.0 + line * mix( -0.45, 0.7, dash ) ) * ( 1.0 - 0.4 * step_ );`
+    // The ribs of the cuff, then the seam where it is sewn on, then the print. What is too far away to be seen singly fades into an even tone.
+    const print = `#include <color_fragment>
+      float ribA = vCloth.x * 82.0, ribPx = fwidth( ribA ), onCuff = 1.0 - smoothstep( ${(CLOTH.cuff - 0.0006).toFixed(4)}, ${(CLOTH.cuff + 0.0006).toFixed(4)}, vCloth.y ), ribs = onCuff * smoothstep( -0.002, 0.003, vCloth.y ) * ( 1.0 - smoothstep( 0.35, 0.9, ribPx ) );
+      float seamV = abs( vCloth.y - ${CLOTH.cuff.toFixed(4)} ) * 1000.0, seamPx = max( fwidth( vCloth.y ) * 1000.0, 0.001 );
+      float dark = vCloth.z * ( 1.0 - 0.3 * ribs * ( 0.5 - 0.5 * cos( ribA * 6.28318 ) ) ) * ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.4, 1.3 + seamPx, seamV ) ) * min( 1.0, 1.6 / seamPx ) );
+      vec2 inkAt = vec2( ( fract( vCloth.x - ${INK.at.toFixed(3)} + 0.5 ) - 0.5 ) * ${INK.round.toFixed(3)}, vCloth.y - ${INK.from.toFixed(3)} ); vec2 inkUv = vec2( inkAt.x / ${(2 * PRINT.half).toFixed(4)} + 0.5, inkAt.y / ${PRINT.height.toFixed(4)} );
+      float inkD = ( texture2D( flameMap, inkUv ).r - 0.50196 ) * ${(PRINT.reach * 2).toFixed(4)}, inkPx = max( length( vec2( dFdx( vCloth.y ), dFdy( vCloth.y ) ) ), length( vec2( dFdx( vCloth.x ), dFdy( vCloth.x ) ) ) * ${INK.round.toFixed(3)} );
+      float ink = smoothstep( -0.5, 0.5, inkD / max( min( inkPx, 0.004 ), 0.00015 ) ) * step( 0.0, inkUv.y ) * step( inkUv.y, 1.0 ) * step( abs( inkAt.x ), ${PRINT.half.toFixed(4)} );
+      diffuseColor.rgb = mix( diffuseColor.rgb * dark, vec3( ${INK.color.join(', ')} ) * mix( 1.0, vCloth.z, 0.75 ), ink ); inkLies = ink;`
+    const normal = swap(THREE.ShaderChunk.normal_fragment_maps, 'mapN.xy *= normalScale;', 'mapN.xy *= normalScale * ( 1.0 - 0.45 * ink ) * ( 1.0 - 0.6 * onCuff );\n mapN.x += 0.75 * ribs * sin( ribA * 6.28318 );')
     const lights = swap(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
       `float turned = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) ); float soft = clamp( ( dot( geometryNormal, directLight.direction ) + 0.15 ) / 1.3225, 0.0, 1.0 );
-      reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor * ( 1.0 + ${CLOTH.fuzz.toFixed(2)} * turned * turned * turned ) );\n reflectedLight.directSpecular *= ${CLOTH.shine.toFixed(2)};`)
+      reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseColor * ( 1.0 + ${CLOTH.fuzz.toFixed(2)} * ( 1.0 - inkLies ) * turned * turned * turned ) );\n reflectedLight.directSpecular *= ${CLOTH.shine.toFixed(2)};`)
     // What the room gives back, stronger from where the visitor stands: at both ends of the shelf an arm is outside every lamp, and without this it is a flat black shape
     const bounce = `#include <emissivemap_fragment>
       vec3 roomN = inverseTransformDirection( normal, viewMatrix ); float room = 0.5 + 0.5 * dot( roomN, normalize( vec3( -0.35, 0.55, 0.75 ) ) );
-      totalEmissiveRadiance += diffuseColor.rgb * vec3( 0.5, 0.43, 0.38 ) * ( 0.12 + room * room * room ) * ( 1.0 + 2.0 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) );`
-    s.fragmentShader = 'varying vec3 vCloth;\n' + swap(swap(swap(s.fragmentShader, '#include <color_fragment>', hem), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
+      totalEmissiveRadiance += diffuseColor.rgb * mix( vec3( 0.82, 0.71, 0.62 ) * ( 1.0 + 2.0 * pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) ), vec3( 0.075, 0.06, 0.048 ), ink ) * ( 0.14 + room * room * room );`
+    s.fragmentShader = 'varying vec3 vCloth; uniform sampler2D flameMap; float inkLies = 0.0;\n' + swap(swap(swap(swap(s.fragmentShader, '#include <color_fragment>', print), '#include <normal_fragment_maps>', normal), '#include <lights_physical_pars_fragment>', lights), '#include <emissivemap_fragment>', bounce)
   }
   mat.customProgramCacheKey = () => 'after-hours-cotton'
-  return mat
+  return { mat, dispose: () => { t.dispose(); flame.dispose(); mat.dispose() } }
 }
 
 /**
@@ -74,11 +82,11 @@ function primer() {
   geo.setAttribute('position', F([0, 0, 0, 0.01, 0, 0, 0, 0, 0.01], 3)); geo.setAttribute('normal', F([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', F([0, 0, 1, 0, 0, 1], 2))
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(12), 4)); geo.setAttribute('skinWeight', F([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4)); geo.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 2, 1]), 1))
   const root = new THREE.Group(), bone = new THREE.Bone(), mesh = new THREE.SkinnedMesh(geo, mat), skeleton = new THREE.Skeleton([bone])
-  const cloth = cotton(), patch = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) patch.setAttribute(n, geo.getAttribute(n))
+  const { mat: cloth, dispose: unprint } = cotton(), patch = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) patch.setAttribute(n, geo.getAttribute(n))
   patch.setAttribute('shade', F([1, 1, 1], 1)); patch.setIndex(geo.index)
   const swatch = new THREE.Mesh(patch, cloth); swatch.castShadow = swatch.receiveShadow = true; swatch.frustumCulled = false; root.add(swatch)
   root.add(bone, mesh); mesh.bind(skeleton); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.position.y = HIDDEN
-  return { root, mat, fine, tile, geo, skeleton, cloth, patch, frames: 0 }
+  return { root, mat, fine, tile, geo, skeleton, cloth, unprint, patch, frames: 0 }
 }
 
 /** One arm in metres from the packed model. The left one is the mirror image of the same mesh; its poses and movement are its own. */
@@ -139,8 +147,8 @@ export default function Hands({ change, near }: { change: ChangePlayer; /** Some
 
   useEffect(() => {
     alive.current = true
-    const { mat, fine, geo, skeleton, cloth, patch } = prime, off = made.current
-    return () => { alive.current = false; change.setHands(null); off.forEach((f) => f()); geo.dispose(); skeleton.dispose(); for (const t of [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]) t?.dispose(); mat.dispose(); patch.dispose(); cloth.normalMap?.dispose(); cloth.dispose() }
+    const { mat, fine, geo, skeleton, unprint, patch } = prime, off = made.current
+    return () => { alive.current = false; change.setHands(null); off.forEach((f) => f()); geo.dispose(); skeleton.dispose(); for (const t of [mat.map, mat.normalMap, mat.roughnessMap, fine.value as THREE.Texture]) t?.dispose(); mat.dispose(); patch.dispose(); unprint() }
   }, [prime, change])
 
   useEffect(() => {

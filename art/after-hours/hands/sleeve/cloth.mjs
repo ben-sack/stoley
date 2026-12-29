@@ -118,3 +118,23 @@ export function knit(size = 256) {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const at = (i, j) => h[((j + size) % size) * size + (i + size) % size], dx = (at(x - 1, y) - at(x + 1, y)) * 1.1, dy = (at(x, y - 1) - at(x, y + 1)) * 1.1, n = 1 / Math.hypot(dx, dy, 1); out.set([dx * n, dy * n, n].map((v) => Math.round(v * 127.5 + 127.5)), (y * size + x) * 4); out[(y * size + x) * 4 + 3] = 255 }
   return out
 }
+
+/** The print: two tongues of flame, a tall and a shorter one, out of one base. Our own drawing: each stroke is a row of circles, x round the arm, y up the arm from the cuff, and a radius, in millimetres. */
+const FLAMES = [
+  [[7, 0, 0.3], [3, 10, 2.8], [0, 21, 6.6], [4, 35, 10], [13, 51, 10.2], [21, 70, 8.6], [22, 92, 7.2], [14, 115, 6.6], [6, 137, 6.8], [3, 160, 6.6], [8, 184, 5.6], [17, 208, 4.2], [22, 231, 2.9], [18, 253, 1.6], [8, 272, 0.3]],
+  [[0, 21, 6.6], [-9, 34, 9], [-19, 48, 8.2], [-25, 64, 6.5], [-24, 81, 5], [-17, 97, 3.6], [-17, 113, 2.2], [-28, 130, 0.3]],
+]
+/** The piece of cloth that the print covers, in metres: half its width, its height, and how far a full step of the picture is. */
+export const PRINT = { half: 0.044, height: 0.28, reach: 0.008 }
+/** The flames as a distance field, made here rather than downloaded: 128 is the edge, more is inside. One byte each, `w` x `h`, the first row at the cuff. */
+export function flames(w = 128, h = 416) {
+  const out = new Uint8Array(w * h), K = 8, spline = (p) => { const o = []; for (let i = 0; i + 1 < p.length; i++) { const [a, b, c, d] = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]]; for (let k = 0; k < 6; k++) { const t = k / 6; o.push(b.map((v, e) => v + 0.5 * t * (c[e] - a[e] + t * (2 * a[e] - 5 * v + 4 * c[e] - d[e] + t * (3 * (v - c[e]) + d[e] - a[e]))))) } } o.push(p.at(-1)); return o }
+  const strokes = FLAMES.map(spline)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = ((i + 0.5) / w * 2 - 1) * PRINT.half * 1000, y = (j + 0.5) / h * PRINT.height * 1000
+    const [a, b] = strokes.map((s) => { let best = 1e9; for (let k = 0; k + 1 < s.length; k++) { const p = s[k], q = s[k + 1]; if (Math.abs(p[1] - y) > 40) continue; const ex = q[0] - p[0], ey = q[1] - p[1], t = clamp(((x - p[0]) * ex + (y - p[1]) * ey) / (ex * ex + ey * ey), 0, 1), d = Math.hypot(x - p[0] - ex * t, y - p[1] - ey * t) - p[2] - (q[2] - p[2]) * t; if (d < best) best = d } return Math.min(best, 40) })
+    const m = Math.max(K - Math.abs(a - b), 0) / K, d = Math.min(a, b) - m * m * K / 4      // where the two part, the notch is round
+    out[j * w + i] = clamp(Math.round(128 - d / (PRINT.reach * 1000) * 127), 0, 255)
+  }
+  return out
+}
