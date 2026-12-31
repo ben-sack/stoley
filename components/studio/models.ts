@@ -6,6 +6,7 @@ import { vinyl } from '@/components/after-hours/zones/materials'
 import { SLEEVE_IDS } from '@/lib/after-hours/content'
 import type { Session } from '@/lib/studio/session'
 import { lighting } from './lighting'
+import pages from '@/lib/studio/pages.json'
 
 // The tall opening clip has its stage near the top; studio.css crops the same.
 const TALL = 70 / 1350
@@ -145,8 +146,27 @@ export function loadStudio({ scene, video, progress }: Session) {
     }
     return root
   })
-  const loaded = Promise.all([ready, lighting(scene, video, track, files)]).then(([root, light]) => {
+  // What he wrote in the notebook. Multiplied over the lit paper, so the
+  // baked shadows of the machine and the pencil still fall across the ink.
+  const ink = new T.TextureLoader(files).loadAsync('/studio/ink.webp').then(map => {
+    track(map)
+    map.colorSpace = T.SRGBColorSpace
+    map.flipY = false
+    map.anisotropy = 8
+    const sheet = track(new T.BufferGeometry())
+    sheet.setAttribute('position', new T.Float32BufferAttribute(pages.position, 3))
+    sheet.setAttribute('uv', new T.Float32BufferAttribute(pages.uv, 2))
+    sheet.setIndex(pages.index)
+    const writing = new T.Mesh(sheet, track(new T.MeshBasicMaterial({
+      map, blending: T.MultiplyBlending, transparent: true, depthWrite: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    })))
+    writing.name = 'notebook_ink'
+    return writing
+  }).catch(() => null) // plain pages are fine without it
+  const loaded = Promise.all([ready, lighting(scene, video, track, files), ink]).then(([root, light, writing]) => {
     if (!closed) light.apply(root)
+    if (writing) root.getObjectByName('file_gear')?.add(writing)
     return { root, env: light.reflection, glowMaps: light.glowMaps }
   })
   return { loaded, dispose() {

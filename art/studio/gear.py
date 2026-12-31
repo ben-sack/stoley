@@ -98,13 +98,8 @@ def headphones():
         placed(cup, at(s * .070, .018, .048, 0) @ Matrix.Rotation(s * math.radians(78), 4, 'Y') @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
 
 def notebook():
-    """Open, half written in: ruled lines and a pattern in small squares, nothing to read. A pencil across it."""
-    n = 700; y, x = np.mgrid[0:n, 0:n]; a = np.tile(np.array((.66, .62, .53)), (n, n, 1)); r = np.random.default_rng(4); a[(y % 50 < 2)] = (.42, .44, .46)
-    for k in range(4):
-        for i in range(16):
-            x0, y0 = 60 + i * 36, 420 + k * 50; on = (i % 4 == 0, i % 4 == 2, i % 8 == 4, i in (0, 3, 7, 10, 14))[k]; q = (abs(x - x0 - 12) < 13) & (abs(y - y0 - 14) < 13); e = q & ~((abs(x - x0 - 12) < 11) & (abs(y - y0 - 14) < 11)); a[q if on else e] = (.05, .05, .06)
-    for k in range(5):                                                    # a line or two by hand
-        t = np.linspace(0, 1, 500); X = 60 + t * r.uniform(260, 520); Y = 330 - k * 50 + 7 * np.sin(t * 90 + k) * np.sin(t * 23) + 3 * np.sin(t * 9); a[Y.astype(int), X.astype(int)] = a[Y.astype(int) + 1, X.astype(int)] = (.07, .07, .09)
+    """Open, plain paper, a pencil across it. The lines and the writing are laid over it in the page: desk/pages.py."""
+    a = np.tile(np.array((.66, .62, .53)), (64, 64, 1))
     pg = mat('st_page', col=paint('page', a), rough=.9); plain = mat('st_page_plain', color=(.62, .58, .50), rough=.9); w, d = .148, .210
     box('nb_cover', (2 * w + .008, d + .006, .004), (0, 0, .002), mat('st_nb_cover', color=(.16, .022, .016), rough=.7), .001, 1, scale=None)
     for s in (-1, 1):

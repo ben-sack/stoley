@@ -1018,7 +1018,7 @@
   },
   "gear": {
    "url": "/studio/gear.glb",
-   "bytes": 548468,
+   "bytes": 555796,
    "triangles": 18565,
    "drawCalls": 5,
    "nodes": [
@@ -1036,7 +1036,7 @@
    ],
    "small": {
     "url": "/studio/gear-small.glb",
-    "bytes": 429896
+    "bytes": 437224
    }
   },
   "keys": {

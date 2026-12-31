@@ -28,7 +28,7 @@ export function spots(cameras: Shots): Spot[] {
     { id: 'computer', box: [[1.85, 1, -.72], [2.05, 1.5, .04]], mark: [1.93, 1.44, -.34],
       view: { wide: { position: [.98, 1.34, -.3], target: [1.95, 1.2, -.24], fov: 50 }, tall: { position: [.9, 1.34, -.34], target: [1.95, 1.22, -.34], fov: 74 } } },
     { id: 'notebook', box: [[1.2, .72, .2], [1.64, .8, .58]], mark: [1.42, .79, .39],
-      view: { wide: { position: [1.06, 1.3, .5], target: [1.43, .74, .47], fov: 42 }, tall: { position: [1.06, 1.34, .38], target: [1.42, .74, .38], fov: 46 } } },
+      view: { wide: { position: [1.06, 1.3, .5], target: [1.43, .74, .47], fov: 42 }, tall: { position: [1.06, 1.34, .385], target: [1.42, .74, .385], fov: 32 } } },
     { id: 'tv', box: [[.76, .52, -1.95], [1.4, 1.12, -1.3]], mark: [1.05, .82, -1.42], view: cameras.room },
     { id: 'console', box: [[-1.6, 0, -2], [.76, 1, -1.42]], mark: [-.36, .86, -1.6], view: cameras.records },
     { id: 'keys', box: [[1.22, .7, -1.08], [1.66, .84, -.24]], mark: [1.36, .82, -.66], view: cameras.keys },
