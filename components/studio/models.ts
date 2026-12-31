@@ -165,10 +165,15 @@ export function loadStudio({ scene, video, progress }: Session) {
     writing.name = 'notebook_ink'
     return writing
   }).catch(() => null) // plain pages are fine without it
-  const loaded = Promise.all([ready, lighting(scene, video, track, files), ink]).then(([root, light, writing]) => {
+  const water = new T.TextureLoader(files).loadAsync('/studio/drops.avif').then(map => {
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.anisotropy = 4
+    return track(map)
+  })
+  const loaded = Promise.all([ready, lighting(scene, video, track, files), ink, water]).then(([root, light, writing, water]) => {
     if (!closed) light.apply(root)
     if (writing) root.getObjectByName('file_gear')?.add(writing)
-    return { root, env: light.reflection, glowMaps: light.glowMaps, weather: weather(root, track) }
+    return { root, env: light.reflection, glowMaps: light.glowMaps, weather: weather(root, track, water) }
   })
   return { loaded, dispose() {
     closed = true

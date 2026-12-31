@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Light rain and a little wind outside the window. The street is one picture
 // nine metres behind the wall (PLATE in art/studio/shell.py); rain falls in
-// front of it, and drops sit on the panes and bend it.
+// front of it, and drops sit on the panes and bend it (art/studio/drops.py).
 const PLATE = 'const vec4 PLATE = vec4(-1., -3., 13., 10.); const float FAR = -10.99;'
 const NOISE = `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -10,7 +10,7 @@ float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33
 
 type Layers = { plants: T.Texture; move: T.Texture }
 
-export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r: A) => A, layers?: Layers) {
+export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r: A) => A, water: T.Texture, layers?: Layers) {
   const street = root.getObjectByName('outside') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
   const panes = root.getObjectByName('glass') as T.Mesh
   const picture = street.material.emissiveMap!
@@ -31,10 +31,10 @@ export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r
         float y = p.y / tall + time * speed / tall * (.85 + .3 * h) + h * 17.;
         float k = hash(vec2(column + seed * 7., floor(y)));
         float across = abs(fract(p.x / wide) - .5 - (k - .5) * .7) * wide;
-        float px = fwidth(p.x), body = max(.008, px * .6);
+        float px = fwidth(p.x), body = max(.009, px * 1.1);
         float along = fract(y);
-        return step(.45, k) * (1. - smoothstep(body * .4, body, across)) * min(1., .012 / body)
-          * smoothstep(0., .08, along) * (1. - smoothstep(.1, .34 + .2 * h, along));
+        return step(.45, k) * (1. - smoothstep(body * .4, body, across)) * min(1., .016 / body)
+          * smoothstep(0., .16, along) * (1. - smoothstep(.12, .3 + .2 * h, along));
       }
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 at = vMapUv;
@@ -49,7 +49,7 @@ export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r
       seen = mix(seen, plant.rgb, plant.a);` : 'vec3 seen = texture2D(map, at).rgb;'}
       // Rain shows where there is light behind it.
       vec3 glow = texture2D(map, vMapUv, 5.).rgb;
-      float rain = sheet(place.xy, .16, 1.1, 7., 1.) * .5 + sheet(place.xy, .27, 1.9, 9.5, 2.) * .8 + sheet(place.xy, .55, 3.4, 13., 3.);
+      float rain = sheet(place.xy, .07, .8, 6.5, 1.) * .35 + sheet(place.xy, .13, 1.3, 8.5, 2.) * .4 + sheet(place.xy, .31, 2.2, 11., 3.) * .45;
       seen += (glow * .6 + vec3(.008, .009, .012)) * rain * falling;
       diffuseColor.rgb *= seen;`)
   }
@@ -58,59 +58,59 @@ export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r
 
   const wet = own(new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { map: { value: picture }, time },
+    uniforms: { map: { value: picture }, water: { value: water }, time },
     vertexShader: 'varying vec3 place; void main() { vec4 w = modelMatrix * vec4(position, 1.); place = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D map; uniform float time; varying vec3 place;
+    fragmentShader: `uniform sampler2D map, water; uniform float time; varying vec3 place;
       ${PLATE} ${NOISE}
-      float px;
-      // A drop: where it is thick, and which way its surface leans.
-      void drop(vec2 off, float r, float share, inout vec4 sum) {
-        float d = length(off) / r, soft = clamp(px / r, .08, 1.);
-        float m = (1. - smoothstep(1. - soft, 1. + soft * .5, d)) * share * min(1., r / px * .8);
-        if (m > sum.w) sum = vec4(off / r, d, m);
-      }
-      // Beads that come, sit, and are gone again.
-      void beads(vec2 p, float size, float seed, float none, inout vec4 sum) {
-        vec2 id = floor(p / size), f = fract(p / size) - .5;
-        float a = hash(id + seed), b = hash(id.yx + seed * 3.1), life = fract(time * .021 * (.6 + a) + b);
-        float r = size * (.1 + .2 * b * b);
-        drop((f - (vec2(fract(a * 7.), b) - .5) * .5) * size * vec2(1., .88), r, step(none, a) * smoothstep(0., .04, life) * (1. - smoothstep(.93, 1., life)), sum);
-      }
-      // One that grows heavy, runs, stops, runs on, and leaves small ones.
-      void runs(vec2 p, inout vec4 sum) {
-        float wide = .085, column = floor(p.x / wide), h = hash(vec2(column, 5.));
-        float t = time * (.035 + .03 * h) + h * 9., turn = floor(t), go = fract(t), k = hash(vec2(column, turn));
-        if (k < .5) return;
-        float way = go + .045 * sin(go * 31.) + .02 * sin(go * 57. + h * 6.);
-        float head = 2.85 - way * 2.1, x = (column + .5 + (k - .75) * 1.2) * wide;
-        x += .004 * sin(p.y * 21. + k * 40.) + .002 * sin(p.y * 57. + k * 9.);
-        vec2 off = vec2(p.x - x, p.y - head);
-        drop(off * vec2(1., off.y > 0. ? .55 : 1.), .0068, 1., sum);
-        float up = off.y;
-        if (up > 0.) {
-          float old = 1. - smoothstep(.0, .55, up);
-          float row = floor(p.y / .016), q = hash(vec2(row, column + turn));
-          drop(vec2(off.x - (q - .5) * .003, (fract(p.y / .016) - .5) * .016), .0012 + .0028 * q * q, old * step(.25, q), sum);
-        }
+      // The street and what lies round it, seen from the pane that way.
+      vec3 out_(vec3 ray, float blur) {
+        vec2 to = place.xy + ray.xy / max(.12, -ray.z) * (place.z - FAR);
+        vec2 uv = (to - PLATE.xy) / PLATE.zw;
+        vec3 seen = texture2D(map, vec2(1. - abs(1. - abs(uv.x)), clamp(1. - uv.y, .02, .98)), blur).rgb;
+        return seen * mix(.35, 1., smoothstep(-.45, .05, uv.y));
       }
       void main() {
         vec2 p = place.xy;
-        px = max(fwidth(p.x), fwidth(p.y));
-        vec4 sum = vec4(0.);
-        beads(p, .017, 1., .62, sum); beads(p + .37, .027, 2., .55, sum); beads(p + .71, .047, 3., .5, sum);
-        runs(p, sum);
-        if (sum.w < .01) discard;
-        // Each drop is a small lens and shows the street upside down.
-        vec3 ray = place - cameraPosition;
-        vec2 to = place.xy + ray.xy / ray.z * (FAR - place.z) - sum.xy * vec2(2.6, 3.4);
-        vec2 uv = (to - PLATE.xy) / PLATE.zw;
-        uv = vec2(1. - abs(1. - uv.x), clamp(1. - uv.y, .002, .998));
-        vec3 seen = texture2D(map, uv, 1.5).rgb;
-        float edge = smoothstep(.45, 1., sum.z);
-        seen = mix(texture2D(map, vec2(uv.x, .5), 7.).rgb, seen, .75) * (1.1 - .7 * edge) + vec3(.006);
-        // The lamps of the room catch its upper edge.
-        seen += vec3(.26, .17, .095) * pow(max(0., 1. - length(sum.xy - vec2(-.3, .42)) * 2.6), 2.);
-        gl_FragColor = vec4(seen, sum.w * .9);
+        float px = max(fwidth(p.x), fwidth(p.y));
+        // Every pane has its own part of the sheet; the bars hide the seams.
+        vec2 pane = floor((p - vec2(.74, 1.)) / vec2(.4, .43));
+        vec2 at = p / .8 + vec2(hash(pane), hash(pane.yx + 9.));
+        vec4 w = texture2D(water, at);
+        float wet = w.b;
+        vec2 lean = (w.rg * 255. - 128.) / 127. * 1.6;
+
+        // Now and then one has grown too heavy. It runs, stops, runs on, takes
+        // along what it meets, and the glass behind it fills again slowly.
+        float wide = .2, column = floor(p.x / wide), h = hash(vec2(column, 5.));
+        float t = time * (.022 + .018 * h) + h * 9., k = hash(vec2(column, floor(t))), go = fract(t);
+        if (k > .35) {
+          float fall = go * 1.6 + .05 * sin(go * 37. + h * 6.) + .018 * sin(go * 83.);
+          float x = (column + .5 + (k - .67) * 1.1) * wide + .005 * sin(p.y * 17. + k * 40.) + .0022 * sin(p.y * 49. + k * 9.);
+          vec2 off = vec2(p.x - x, p.y - (2.82 - fall * 1.45));
+          float r = .0034 + .0012 * h, old = clamp(off.y / 1.1, 0., 1.);
+          float path = (1. - smoothstep(r * .75, r * 1.05, abs(off.x))) * step(0., off.y);
+          wet *= 1. - path * (1. - smoothstep(.35, .9, old));
+          // The film it leaves breaks up into a few small beads.
+          float row = floor(p.y / .011), q = hash(vec2(row, column + floor(t)));
+          vec2 bead = vec2(off.x - (q - .5) * .0022, (fract(p.y / .011) - .35 - .3 * q) * .011);
+          float br = (.0006 + .0017 * q * q) * step(0., off.y - .012) * (1. - smoothstep(.3, .8, old)) * step(.3, q);
+          float bd = length(bead * vec2(1., .85)) / max(br, 1e-5), bm = (1. - smoothstep(.75, 1.2, bd)) * min(1., br / px * 1.5);
+          if (bm > wet) { wet = bm; lean = -bead / max(br, 1e-5) * 1.1; }
+          // The drop itself: round below, drawn out above.
+          vec2 e = off / r * vec2(1. + .10 * sin(off.y * 900.), off.y > 0. ? .36 : .9);
+          e.x *= 1. + .45 * max(0., e.y);
+          float d = length(e), m = 1. - smoothstep(1. - min(.6, px / r), 1. + min(.3, px / r), d);
+          if (m > wet) { wet = m; lean = -e * vec2(1.15, off.y > 0. ? .55 : 1.25); }
+        }
+        if (wet < .01) discard;
+        // Water bends the light by a third of its lean. A drop is so round
+        // that the whole street, upside down, goes into it.
+        vec3 ray = normalize(place - cameraPosition);
+        float steep = length(lean);
+        vec3 seen = mix(out_(normalize(ray + vec3(lean * .95, 0.)), 4.), texture2D(map, vec2(.5, .4), 8.).rgb, .3);
+        // Past a certain lean nothing of outside comes through.
+        seen *= 1. - .6 * smoothstep(.95, 1.5, steep);
+        gl_FragColor = vec4(seen, min(1., wet * 1.1) * .82);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

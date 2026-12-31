@@ -16,6 +16,7 @@ The room is fictional. It is not a picture of his studio, and nothing in it says
 | Desk and television as real products | modelled in `desk/` from published measurements and by looking at the makers' pages, manuals and photographs: Genelec 8040B, Sony PVM (M4 front), Novation Launchkey 49 MK3, Apple Pro Display XDR, Magic Keyboard and Mouse, Universal Audio 1176LN, Teletronix LA-2A and Apollo Twin X, Anglepoise 1227, Sennheiser HD 25. No photograph, logo file, texture or model of theirs is used; every marking is drawn by the scripts from the site's own typeface or by hand |
 | Picture on the computer screen | `desk/screen.webp`, drawn by `desk/screen.mjs`: a music program of our own, no maker's interface |
 | Writing in the notebook | `public/studio/ink.webp`, drawn by `desk/pages.py` with the typeface Reenie Beanie by James Grieshaber (SIL Open Font License 1.1, from github.com/google/fonts, not copied here), every letter shifted; titles from `lib/after-hours/books/content.ts`. Not his handwriting |
+| Rain on the window | `public/studio/drops.avif`, simulated by `drops.py`; no picture, no borrowed shader |
 | Helpers | copied from `codex/ah-bedroom` 9bd01d1, see `common.py` |
 
 Pictures, all from this repository: `public/site/press/stoley-pinnacle-bw.jpg` (main piece), `public/site/tv/brooklyn.webp` (on the CRT, cropped, brighter), `public/site/covers/*.webp` (crate, bag). The photograph `stoley-gunnersbury-park.jpg` is no longer used.
