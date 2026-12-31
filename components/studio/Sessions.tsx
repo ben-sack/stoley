@@ -65,11 +65,7 @@ export default function Sessions({ audio }: { audio: boolean }) {
     // Don't let it read the place from before this jump and skip the hands.
     live.current?.sync?.()
   }, [stop])
-  const toggle = () => {
-    // His hand takes the needle off, and the music ends as it leaves the
-    // record. Pressed again, or with nothing to be seen, it ends at once.
-    if (open) return !calm && live.current?.lift?.() ? undefined : stop()
-    if (!release) choose(releases[0])
+  const play = () => {
     // Removing the embed synchronously ends its audio before the groove
     // transport is created, including a player still waiting on its API.
     sound.claim('record', () => flushSync(stop))
@@ -77,8 +73,17 @@ export default function Sessions({ audio }: { audio: boolean }) {
     if (!live.current?.change || failed) needle.current.lowered()
     setOpen(true)
   }
-  const play = useRef(toggle)
-  play.current = toggle
+  // A record that is taken off the shelf is played.
+  const pick = (r: Release) => { choose(r); play() }
+  const toggle = () => {
+    // His hand takes the needle off, and the music ends as it leaves the
+    // record. Pressed again, or with nothing to be seen, it ends at once.
+    if (open) return !calm && live.current?.lift?.() ? undefined : stop()
+    if (!release) choose(releases[0])
+    play()
+  }
+  const latest = useRef({ toggle, pick })
+  latest.current = { toggle, pick }
   useEffect(() => {
     const quiet = () => { stop(); filmSound.stop() }
     const hide = () => { if (document.hidden) quiet() }
@@ -115,8 +120,8 @@ export default function Sessions({ audio }: { audio: boolean }) {
         scene, path: { pull: 0, room: 0, listen: 0, keys: 0, make: 0, look: 0 }, look: createLook(scene.cameras), octave: 0, video: video.current!,
         transport: transport.current, panel: el.querySelector('.catalog')!, tool: el.querySelector('.tool')!,
         card: el.querySelector('.keys-card')!, setMaking, setPlaying: setAtKeys, setLooking,
-        select: choose, halt: stop, setBusy, ready: () => { setReady(true); requestAnimationFrame(() => live.current?.sync?.()) },
-        toggle: () => play.current(), lowered: () => needle.current.lowered(), progress: n => el.style.setProperty('--load', String(n)),
+        select: r => latest.current.pick(r), halt: stop, setBusy, ready: () => { setReady(true); requestAnimationFrame(() => live.current?.sync?.()) },
+        toggle: () => latest.current.toggle(), lowered: () => needle.current.lowered(), progress: n => el.style.setProperty('--load', String(n)),
         fail: () => { needle.current.lowered(); setFailed(true); setReady(false); setBusy(false) },
       }
       live.current = s
@@ -235,7 +240,7 @@ export default function Sessions({ audio }: { audio: boolean }) {
             </div>
             {open && <Player release={current} onState={state} when={() => needle.current.down} />}
             <ol aria-label="Releases">{releases.map(r => <li key={r.id}>
-              <button onClick={() => choose(r)} aria-pressed={release === r}>
+              <button onClick={() => pick(r)} aria-pressed={release === r}>
                 {r.cover ? <img src={r.cover.replace('/site/', '/studio/')} srcSet={`${r.cover.replace('/site/', '/studio/')} 128w, ${r.cover.replace('/site/', '/studio/').replace('.webp', '-288.webp')} 288w`} sizes="(max-width: 899px) 92px, 40px" width={40} height={40} alt="" loading="lazy" /> : <span className="plain" />}
                 <b>{r.title}</b><span>{r.year}</span>
               </button>

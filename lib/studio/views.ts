@@ -77,21 +77,21 @@ export function playing(v: View, shape: Shape, t: number): View {
 
 // At the ends of the shelf the live gaze follows the chosen record. Back
 // away just during extraction to make room across a portrait screen.
-export function frameHands(eyes: View, step: string | null, time: number, aspect: number): View {
+export function frameHands(eyes: View, step: string | null, time: number, aspect: number, away = 2.6, takes = .24): View {
   // Seconds since extraction started, even when there was a previous
   // record. Ease back further as jacket and disc move apart, then return
-  // to the fitted view before the hands change grips below the picture.
-  const spread = step === 'sleeve-and-record-out'
-    ? soft(unit((time - 2.08) / .39)) * soft(unit((2.84 - time) / .24)) : 0
+  // to the fitted view while the record is carried over to the platter.
+  const spread = step === 'sleeve-and-record-out' || step === 'carry'
+    ? soft(unit((time - 2.08) / .39)) * soft(unit((away + takes - time) / takes)) : 0
   if (aspect >= .9) {
     if (!spread) return eyes
-    return mix(eyes, { position: [-.55, 1.65, -1.06], target: [-.55, 1.04, -1.83], fov: 53 }, spread)
+    return mix(eyes, { position: [-.5, 1.66, -1.04], target: [-.485, 1.05, -1.81], fov: 56 }, spread)
   }
   if (step === 'tonearm-on') {
     return mix(eyes, { position: [-.87, 1.24, -1.24], target: [-.56, .85, -1.6], fov: 55 }, soft(unit(time / .46)))
   }
   if (step === 'lift') return mix(eyes, { position: [-.87, 1.24, -1.24], target: [-.56, .85, -1.6], fov: 55 }, soft(unit((1.7 - time) / .46)))
-  if (step !== 'sleeve-and-record-out' && step !== 'record-down') return eyes
+  if (step !== 'sleeve-and-record-out' && step !== 'carry' && step !== 'record-down') return eyes
   const k = soft(unit((eyes.position[2] + 1.16) / .03))
   const offset = (p: V3): V3 => [p[0] - .064 * k, p[1] + .07 * k, p[2] + .105 * k]
   const target = offset(eyes.target)

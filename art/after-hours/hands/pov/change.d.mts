@@ -9,7 +9,9 @@ export interface Change { at: (time: number) => ChangeFrame; duration: number; b
 /** pov.json: bones, grips and poses. Only the hands need it. */
 export type HandData = { bones: { name: string; parent: string | null; head: V3 }[]; shapes: Record<'left' | 'right', [number, number]>; skinTile: [number, number] } & Record<string, unknown>
 export interface Slot { id: string; slotX: number | null }
-export function buildChange(o: { from: Slot | null; to: Slot; needle?: number | null; play?: boolean; aspect?: number }, data?: HandData | null): Change
+export function buildChange(o: { from: Slot | null; to: Slot; needle?: number | null; play?: boolean; carry?: boolean; aspect?: number }, data?: HandData | null): Change & { carry: { start: number; takes: number } | null }
+/** The angle at which a carried record comes to lie. */
+export const LAID: number
 export function buildNeedle(o?: { aspect?: number }, data?: HandData | null): Change & { down: number }
 /** The hand takes the needle off again: `up` is when it leaves the record at angle `needle`. */
 export function buildLift(o: { needle: number; aspect?: number }, data?: HandData | null): Change & { up: number }

@@ -15,18 +15,36 @@ const STEPS = {
   'sleeve-and-record-out': { track: fetch_, plan: pov.FETCH, in: 0.1, out: 3.84, rate: 1.34 }, 'record-down': { track: down, plan: pov.MOTION, in: 0.05, out: 4.0, rate: 1 },
   'sleeve-home': { track: home, plan: pov.HOME, in: 0.38, out: 2.3, rate: 1.36 }, 'tonearm-on': { track: arm, plan: pov.ARM, in: 0.34, out: 3.1, rate: 1.48 },
 }
+/** With `carry` the record goes from the sleeve to the platter in one movement, in the picture all the way. The step before it comes to rest `slow` seconds
+ *  after `from`, both held up for `beat`; then `takes` seconds to `join`, where record-down has it over the spindle. `aside`: the sleeve's share of that. */
+const CARRY = { from: 3.12, slow: 0.34, beat: 0.3, takes: 1.55, join: 1.25, aside: 0.72 }
 /** Where a sleeve lives, as in ritual/paths.ts. */
 export const shelved = (slotX) => ({ position: [slotX, 1.212, -1.937], rotation: [Math.sin(LEAN / 2), 0, 0, Math.cos(LEAN / 2)], visible: true })
 /** from, to: { id, slotX }, where slotX is null for a test pressing; from may be null: an empty platter. needle: the arm's angle if it is on the old record, else null.
  *  play: put the needle down at the end, which the site does only once the music has started. */
-export function buildChange({ from, to, needle = null, play = true, aspect = 1.6 }, data = null) {
+export function buildChange({ from, to, needle = null, play = true, carry = false, aspect = 1.6 }, data = null) {
   const names = [...(from && needle !== null ? ['tonearm-off'] : []), ...(from ? ['old-record-off'] : []), ...(to.slotX === null ? [] : ['sleeve-and-record-out']), 'record-down', ...(to.slotX === null ? [] : ['sleeve-home']), ...(play ? ['tonearm-on'] : [])]
   const steps = []; let gone = 0
+  let way = null
   for (const name of names) {
+    if (carry && name === 'record-down' && to.slotX !== null) {
+      const g = steps.at(-1), still = g.start + CARRY.from / g.rate, start = still + CARRY.slow + CARRY.beat, end = start + CARRY.takes, rest = CARRY.from + g.rate * CARRY.slow / 2
+      way = { still, start, end, rest, last: fetch_.duration - 0.1 }
+      steps.push({ name: 'carry', track: { duration: CARRY.takes }, rate: 1, start, takes: start, hands: data && pov.createCarry(data, g.hands, { gone: CARRY.aside * 0.72, there: 0.95 }) })
+      steps.push({ name, ...STEPS[name], start: end - CARRY.join, takes: end, hands: data && pov.createPov(data, down, pov.MOTION, { slotX: to.slotX, aspect }) }); gone = end - CARRY.join + STEPS[name].out
+      continue
+    }
     const s = STEPS[name], start = Math.max(steps.length ? steps.at(-1).start : 0, gone - s.in / s.rate), how = name === 'tonearm-off' ? { reverse: true, needle } : name === 'tonearm-on' ? {} : { slotX: to.slotX, aspect }
     steps.push({ name, ...s, start, takes: gone, hands: data && pov.createPov(data, s.track, s.plan, how) }); gone = start + s.out / s.rate
   }
-  const duration = gone + 0.05, local = (s, t) => (t - s.start) * s.rate, find = (n) => steps.find((s) => s.name === n), beats = steps.map((s) => ({ name: 'pov-' + s.name, start: +s.start.toFixed(3), duration: +(s.track.duration / s.rate).toFixed(3) }))
+  const duration = gone + 0.05, local = (s, t) => (s.name === 'sleeve-and-record-out' ? fetched(s, t) : (t - s.start) * s.rate), find = (n) => steps.find((s) => s.name === n), beats = steps.map((s) => ({ name: 'pov-' + s.name, start: +s.start.toFixed(3), duration: +(s.track.duration / s.rate).toFixed(3) }))
+  // the time of the step with the sleeve: as authored until the record is out, then to rest, and on while the sleeve is put down
+  function fetched(s, t) {
+    if (!way || t <= way.still) return (t - s.start) * s.rate
+    const x = Math.min(1, (t - way.still) / CARRY.slow), k = Math.min(1, Math.max(0, (t - way.start) / (CARRY.takes * CARRY.aside)))
+    return CARRY.from + s.rate * CARRY.slow * (x - x * x / 2) + (way.last - way.rest) * k * k * (3 - 2 * k)
+  }
+  const share = (t) => (t - way.start) / CARRY.takes, bring = (t) => pov.carried(T.sleeveAt(fetch_, way.rest, to.slotX).record, T.recordAt(down, CARRY.join), share(t))
   function nodes(t) {
     const out = {}, seated = { position: [0, 0, 0], rotation: [0, 0, 0, 1], visible: true }, before = find('tonearm-off'), after = find('tonearm-on'), lift = find('old-record-off'), get = find('sleeve-and-record-out'), lay = find('record-down'), put = find('sleeve-home')
     // the tonearm
@@ -40,7 +58,9 @@ export function buildChange({ from, to, needle = null, play = true, aspect = 1.6
     // the new one and its sleeve
     const d = local(lay, t); let sleeve = null, record = { ...seated, visible: false }
     if (get) { const s = T.sleeveAt(fetch_, Math.max(0, local(get, t)), to.slotX); sleeve = s.sleeve; record = s.record }
-    if (d >= 0) record = { ...T.recordAt(down, d), visible: true }
+    if (way && t < way.start) record = { ...pov.carried(record, record, 0), visible: record.visible }
+    if (way && t >= way.start && t < way.end) record = { ...bring(t), visible: true }
+    if (way ? t >= way.end : d >= 0) record = { ...T.recordAt(down, d), visible: true }
     if (put && t >= put.start) sleeve = T.sleeveAt(home, local(put, t), to.slotX).sleeve
     if (t >= duration) { record = seated; if (get) sleeve = shelved(to.slotX) }
     out['record_' + to.id] = record; if (sleeve) out['sleeve_' + to.id] = { ...sleeve, visible: true }
@@ -55,13 +75,15 @@ export function buildChange({ from, to, needle = null, play = true, aspect = 1.6
     const t = Math.min(duration, Math.max(0, time)), out = { time: t, nodes: nodes(t), eyes: eyes(t), left: null, right: null, step: null }
     if (data && t < duration) {
       // a step has the hands from the moment the ones before it have left the picture
-      const s = steps.findLast((x) => t >= x.takes) ?? steps[0], l = local(s, t), f = l > 0 && l < s.track.duration ? s.hands.at(l) : null
+      const s = steps.findLast((x) => t >= x.takes) ?? steps[0], l = local(s, t), f = s.name === 'carry' ? s.hands.at(share(t), bring(t), local(find('sleeve-and-record-out'), t), out.eyes.position) : l > 0 && l < s.track.duration ? s.hands.at(l) : null
       out.step = s.name; if (f && f.visible !== false) { out.left = f.left ?? null; out.right = f.right ?? null; out.held = f.held }
     }
     return out
   }
-  return { at, duration, beats, steps: steps.map(({ name, start, takes, rate }) => ({ name, start, takes, rate })) }
+  return { at, duration, beats, carry: way && { start: way.start, takes: CARRY.takes }, steps: steps.map(({ name, start, takes, rate }) => ({ name, start, takes, rate })) }
 }
+/** With `carry` the new record lies turned by this much: start its own angle there. */
+export const LAID = -pov.TURN
 /** Only the last step, for a record that already lies there: the needle goes down when the visitor presses Play. Starts where the hand comes into the picture.
  *  `down` is when the needle is on the record. Same shape as buildChange(). */
 export function buildNeedle({ aspect = 1.6 } = {}, data = null) {

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as T from 'three'
-import { buildChange, buildLift, buildNeedle, shelved } from '@/art/after-hours/hands/pov/change.mjs'
+import { buildChange, buildLift, LAID, buildNeedle, shelved } from '@/art/after-hours/hands/pov/change.mjs'
 import { ChangePlayer } from '@/lib/after-hours/ritual/pov/player'
 import { SLEEVE_IDS } from '@/lib/after-hours/content'
 import { PLATTER_RPM, TONEARM } from '@/lib/after-hours/scene-manifest'
@@ -18,11 +18,11 @@ const createChange = () => new ChangePlayer({
   buildLift,
   buildChange: (o, d) => {
     const place = (s: { id: string; slotX: number | null }) => ({ ...s, slotX: s.slotX === null ? null : s.slotX + station.shelf })
-    const change = buildChange({ ...o, from: o.from?.id ? place(o.from) : null, to: place(o.to) }, d)
+    const change = buildChange({ ...o, from: o.from?.id ? place(o.from) : null, to: place(o.to), carry: true }, d), { carry } = change
     const start = change.steps.find(s => s.name === 'sleeve-and-record-out')!.start
     return { ...change, at(time) {
       const frame = change.at(time)
-      frame.eyes = frameHands(frame.eyes, frame.step, time - start, o.aspect ?? 1.6)
+      frame.eyes = frameHands(frame.eyes, frame.step, time - start, o.aspect ?? 1.6, carry ? carry.start - start : undefined, carry ? carry.takes * .95 : undefined)
       return frame
     } }
   },
@@ -127,7 +127,7 @@ function bind(root: T.Group, panel: HTMLElement, invalidate: () => void) {
       if (animate) change.start(next.id, { from: current?.id ?? empty, yaw, arm: { x: arm.rotation.x, y: arm.rotation.y } })
       else change.skip()
       current = next
-      yaw = 0
+      yaw = LAID
     },
     /** `cued`: the platter turns already, the music is about to start. `up`: how far each sleeve comes out towards one. `gone`: how far one has left the shelf. */
     draw(change: ChangePlayer, dt: number, playing: boolean, cued: boolean, progress: number, up: number[], gone: number) {

@@ -120,6 +120,39 @@ function withHolds(data, track, m, slotX, aspect) {
   }
   return { at, beats: track.beats, duration: m.end }
 }
+/** How far the disc is turned in his right hand between the sleeve and the platter. The record is laid down turned back by this. */
+export const TURN = FETCH.holds.right[1].turn * RAD
+const whole = (r) => ({ p: Va(r.position).add(SPINDLE), q: Qa(r.rotation) })
+/** The way from the sleeve to the platter in one movement: k from 0, beside the sleeve, to 1, over the platter. As a node pose, in the frame of record-down. */
+export function carried(from, to, k) {
+  const a = whole(from), b = whole(to), u = mj(k, 0, 1); a.q.multiply(new THREE.Quaternion().setFromAxisAngle(Y, TURN))
+  const p = a.p.lerp(b.p, u).sub(SPINDLE); p.y += 0.035 * Math.sin(Math.PI * u) ** 2
+  return { position: p.toArray(), rotation: a.q.slerp(b.q, u).toArray() }
+}
+/** The hands on that way. The right one keeps its hold on the rim, the left one puts the sleeve down (`fetch`, the hands of that step) and comes to the other side. */
+export function createCarry(data, fetch, share = { gone: 0.5, there: 0.93 }) {
+  const near = body_(data, FETCH), over = body_(data, MOTION), names = Object.keys(data.hands.right.poses.hold), hold = FETCH.holds.right[1]
+  const pose = Object.fromEntries(['left', 'right'].map((s) => [s, Object.fromEntries(Object.entries(data.hands[s].poses).map(([k, p]) => [k, Object.fromEntries(names.map((n) => [n, Qa(p[n])]))]))]))
+  const mirrored = (bones) => { for (const b of Object.values(bones)) { if (b.p) flipP(b.p); flipQ(b.q) } return bones }
+  function at(k, record, local, eyes) {
+    const r = whole(record), u = mj(k, 0, 1), on = (s) => { const g = data.hands[s].grip, p = r.p.clone(), q = r.q.clone(); if (s === 'left') { flipP(p); flipQ(q) } return { wrist: Va(g.position).applyQuaternion(q).add(p), q: q.clone().multiply(Qa(g.rotation)) } }
+    // right: the same hold all the way, while the arm behind it goes over from holding something up to reaching out
+    const h = on('right'), a = near.limb({ ...h, fore: hold.fore, behind: hold.behind }, 'right', [eyes[0], 1.3, eyes[2] + 0.03]), b = over.limb(h, 'right'), right = a.bones
+    for (const n of Object.keys(right)) { right[n].p.lerp(b.bones[n].p, u); right[n].q.slerp(b.bones[n].q, u) }
+    for (const n of names) right[n] = { q: pose.right.hold[n].clone() }
+    const out = { right: { bones: right, open: 0, angles: over.angles_(h, b.r, b.cuff, b.fore) } }
+    if (k < share.gone) out.left = fetch.at(local).left
+    else {
+      const c = 1 - Math.min(1, (k - share.gone) / (share.there - share.gone)), g = on('left'), far = mj(c, 0, 1), open = mj(c, 0, 0.3)
+      g.wrist.add(V(0.07 * mj(c, 0, 0.5) + 0.05 * far, -0.42 * mj(c, 0.12, 0.88), 0.5 * mj(c, 0.05, 0.95))); g.q.premultiply(turned(24 * far, 0, 0))
+      const { bones, r: arm, cuff, fore } = over.limb(g, 'left')
+      for (const n of names) bones[n] = { q: pose.left.hold[n].clone().slerp(pose.left.open[n], open).slerp(pose.left.rest[n], 0.8 * mj(c, 0.35, 0.5)) }
+      const angles = over.angles_(g, arm, cuff, fore); out.left = { bones: mirrored(bones), open, angles }
+    }
+    return out
+  }
+  return { at }
+}
 /** `track` is the record's own path. The hands follow it; it knows nothing of them. */
 export function createPov(data, track, m = MOTION, { needle = NEEDLE.outer, reverse = false, slotX = -0.5, aspect = 1.6 } = {}) {
   if (m.holds) return withHolds(data, track, m, slotX, aspect)
