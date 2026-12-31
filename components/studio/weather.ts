@@ -8,21 +8,29 @@ const NOISE = `
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `
 
-type Layers = { plants: T.Texture; move: T.Texture }
+type Layers = { back: T.Texture; plants: T.Texture; move: T.Texture }
 
-export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r: A) => A, water: T.Texture, layers?: Layers) {
+export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r: A) => A, water: T.Texture, { back, plants, move }: Layers) {
   const street = root.getObjectByName('outside') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
   const panes = root.getObjectByName('glass') as T.Mesh
-  const picture = street.material.emissiveMap!
+  // The file's own picture is the older street; these layers hang the same way.
+  const { wrapS, wrapT, channel, offset, repeat } = street.material.emissiveMap!
+  for (const t of [back, plants, move]) {
+    Object.assign(t, { flipY: false, wrapS, wrapT, channel, anisotropy: 4 })
+    t.offset.copy(offset)
+    t.repeat.copy(repeat)
+    if (t !== move) t.colorSpace = T.SRGBColorSpace
+  }
+  const picture = back
   const time = { value: 40 }, falling = { value: 1 }
 
   const view = own(new T.MeshBasicMaterial({ map: picture }))
   view.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { time, falling, plants: { value: layers?.plants }, moves: { value: layers?.move } })
+    Object.assign(shader.uniforms, { time, falling, plants: { value: plants }, moves: { value: move } })
     shader.vertexShader = 'varying vec3 place;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplace = (modelMatrix * vec4(position, 1.)).xyz;')
     shader.fragmentShader = `uniform float time, falling; varying vec3 place;
-      ${layers ? 'uniform sampler2D plants, moves;' : ''}
+      uniform sampler2D plants, moves;
       ${NOISE}
       // One sheet of rain: columns, in each a short streak now and then.
       float sheet(vec2 p, float wide, float tall, float speed, float seed) {
@@ -38,22 +46,22 @@ export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r
       }
       ` + shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 at = vMapUv;
-      ${layers ? `
       vec4 still = texture2D(moves, at);
-      float gust = .55 + .45 * sin(time * .37 + 1.7 * sin(time * .13));
-      at.x += still.b * .0012 * sin(at.y * 900. + time * 5.);
+      // Gusts come and go. The wet road shivers under the drops.
+      float gust = .5 + .5 * sin(time * .37 + 1.7 * sin(time * .13));
+      at += still.b * vec2(.0007 * sin(at.y * 700. + time * 4.), .0011 * sin(at.y * 420. - time * 3. + 9. * at.x));
       vec3 seen = texture2D(map, at).rgb;
       float phase = still.g * 40.;
-      vec2 bend = still.r * vec2(gust * .011 + .005 * sin(time * 1.9 + phase) + .0022 * sin(time * 4.7 + phase * 2.3 + at.y * 60.), .003 * sin(time * 2.6 + phase));
+      vec2 bend = still.r * vec2(.0015 + gust * .0075 + (.0012 + .0022 * gust) * sin(time * 1.7 + phase) + .0011 * sin(time * 4.3 + phase * 2.3 + at.y * 70.), .0016 * sin(time * 2.3 + phase + at.x * 50.));
       vec4 plant = texture2D(plants, vMapUv + bend);
-      seen = mix(seen, plant.rgb, plant.a);` : 'vec3 seen = texture2D(map, at).rgb;'}
+      seen = mix(seen, plant.rgb, plant.a);
       // Rain shows where there is light behind it.
-      vec3 glow = texture2D(map, vMapUv, 5.).rgb;
+      vec3 glow = texture2D(map, vMapUv, 6.).rgb;
       float rain = sheet(place.xy, .07, .8, 6.5, 1.) * .35 + sheet(place.xy, .13, 1.3, 8.5, 2.) * .4 + sheet(place.xy, .31, 2.2, 11., 3.) * .45;
       seen += (glow * .6 + vec3(.008, .009, .012)) * rain * falling;
       diffuseColor.rgb *= seen;`)
   }
-  view.customProgramCacheKey = () => 'studio-street' + (layers ? '-wind' : '')
+  view.customProgramCacheKey = () => 'studio-street'
   street.material = view as unknown as T.MeshStandardMaterial
 
   const wet = own(new T.ShaderMaterial({
@@ -107,7 +115,9 @@ export function weather(root: T.Object3D, own: <A extends { dispose(): void }>(r
         // that the whole street, upside down, goes into it.
         vec3 ray = normalize(place - cameraPosition);
         float steep = length(lean);
-        vec3 seen = mix(out_(normalize(ray + vec3(lean * .95, 0.)), 4.), texture2D(map, vec2(.5, .4), 8.).rgb, .3);
+        vec3 seen = out_(normalize(ray + vec3(lean * .95, 0.)), 5.);
+        // Much of the light in it is the sky's; without that it looks like dirt.
+        seen = mix(mix(seen, vec3(dot(seen, vec3(.3, .6, .1))), .55), texture2D(map, vec2(.5, .22), 8.).rgb, .3);
         // Past a certain lean nothing of outside comes through.
         seen *= 1. - .6 * smoothstep(.95, 1.5, steep);
         gl_FragColor = vec4(seen, min(1., wet * 1.1) * .82);

@@ -8,7 +8,8 @@ The room is fictional. It is not a picture of his studio, and nothing in it says
 | Neon sign | `art/after-hours/neon_stoley.json`, tube from `wall_games.py`, a third thicker |
 | CRT | tube, glass, dials and `tv_screen` from `tv.py`; case and plate recoloured here |
 | STOLEY-01 | `codex/ss-instrument` efaa381, unchanged, chassis `alu`, step 5 sounding |
-| Street outside | modelled and lit in `street.py`, photographed by it into `plates/street-day.jpg` and `street-night.jpg`; no scan, no borrowed photograph |
+| Street outside, dusk and rain | modelled and lit in `street.py`, its cloud in `street_sky.py`, put together by `street_mix.py` into `plates/street-*.png` and `street-night.jpg`. No place in particular, no borrowed photograph. Brick and stucco of the houses are the scans `red_brick_03` and `white_plaster_02` below; stains, cracks, wet patches, cars, plants, cloud and everything else are made by the scripts |
+| Street outside by day | `plates/street-day.jpg`, from `street.py` as it was in d6f6f8a; no scan |
 | Arms in the hand pictures | the site's own, read from `codex/ah-bedroom`'s data by `hands.py`, not copied here |
 | `export/*.glb` | made from the above by `export.py` and `pack.mjs`; only `walnut` (`walnut_veneer`, CC0) and the live `vinyl` carry pictures |
 | `public/studio/` | made from the same sources by `web.py`, `pack.mjs`, `light.mjs`, `stills.py`, `manifest.py`; its pictures are the scans named below, smaller, and what the scripts draw |
@@ -34,6 +35,7 @@ In `AH_ASSETS/tex/studio/<id>/`, by `fetch_textures.py`. Each page is `https://p
 | `hessian_380` | colormass, Rico Cilliers | canvas of the record bag |
 | `oak_veneer_01` | Jenelle van Heerden | floor boards, stained dark in the material; worktop, comparison only |
 | `concrete_wall_007` | Dario Barresi, Rico Cilliers, Charlotte Baglioni | wall, comparison only |
-| `black_walnut_veneer_02`, `beige_wall_001`, `caban`, `wool_boucle`, `white_plaster_02` | see page | fetched, not used |
+| `black_walnut_veneer_02`, `beige_wall_001`, `caban`, `wool_boucle` | see page | fetched, not used |
+| `white_plaster_02` | see page | stucco of the houses in the street |
 
-Already in the shared folder and reused: `walnut_veneer`, `fabric_leather_02`.
+Already in the shared folder and reused: `walnut_veneer`, `fabric_leather_02`; `red_brick_03` (Rob Tuytel, `https://polyhaven.com/a/red_brick_03`, CC0, see `docs/after-hours/asset-manifest.csv`) for the brick houses in the street.
