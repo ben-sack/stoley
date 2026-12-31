@@ -1205,81 +1205,81 @@
   "room-tall-780": {
    "avif": {
     "url": "/studio/stills/room-tall-780.avif",
-    "bytes": 55354
+    "bytes": 59102
    },
    "webp": {
     "url": "/studio/stills/room-tall-780.webp",
-    "bytes": 85820
+    "bytes": 90480
    }
   },
   "room-tall": {
    "avif": {
     "url": "/studio/stills/room-tall.avif",
-    "bytes": 96855
+    "bytes": 104198
    },
    "webp": {
     "url": "/studio/stills/room-tall.webp",
-    "bytes": 154178
+    "bytes": 158860
    }
   },
   "room-wide-1600": {
    "avif": {
     "url": "/studio/stills/room-wide-1600.avif",
-    "bytes": 84403
+    "bytes": 71202
    },
    "webp": {
     "url": "/studio/stills/room-wide-1600.webp",
-    "bytes": 141048
+    "bytes": 108808
    }
   },
   "room-wide": {
    "avif": {
     "url": "/studio/stills/room-wide.avif",
-    "bytes": 196113
+    "bytes": 147640
    },
    "webp": {
     "url": "/studio/stills/room-wide.webp",
-    "bytes": 338204
+    "bytes": 213788
    }
   },
   "start-tall-780": {
    "avif": {
     "url": "/studio/stills/start-tall-780.avif",
-    "bytes": 40671
+    "bytes": 54435
    },
    "webp": {
     "url": "/studio/stills/start-tall-780.webp",
-    "bytes": 58564
+    "bytes": 68478
    }
   },
   "start-tall": {
    "avif": {
     "url": "/studio/stills/start-tall.avif",
-    "bytes": 64006
+    "bytes": 92910
    },
    "webp": {
     "url": "/studio/stills/start-tall.webp",
-    "bytes": 94480
+    "bytes": 117872
    }
   },
   "start-wide-1600": {
    "avif": {
     "url": "/studio/stills/start-wide-1600.avif",
-    "bytes": 60516
+    "bytes": 70430
    },
    "webp": {
     "url": "/studio/stills/start-wide-1600.webp",
-    "bytes": 105684
+    "bytes": 116592
    }
   },
   "start-wide": {
    "avif": {
     "url": "/studio/stills/start-wide.avif",
-    "bytes": 125112
+    "bytes": 158230
    },
    "webp": {
     "url": "/studio/stills/start-wide.webp",
-    "bytes": 226182
+    "bytes": 260148
    }
   }
  },

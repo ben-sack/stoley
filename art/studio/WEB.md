@@ -7,7 +7,7 @@ What the page loads is in `public/studio/`; `scene.json` says everything about i
     STUDIO_LITE=1 B art/studio/web.py -- <raw> night|neon 2048 384      two bakes, may run side by side
     the desk's own files, see below, in <mine>
     N art/studio/table/publish.mjs <raw> <raw>/pack public/studio && N art/studio/desk/pack.mjs <mine> public/studio      models and maps, night only (`light.mjs` is the older way, with day)
-    B art/studio/stills.py -- <png folder> start-wide,... && N art/studio/encode.mjs <png folder> public/studio/stills
+    N art/studio/stills.mjs <address of the page> <png folder> (from the live room; stills.py renders in Blender) && N art/studio/encode.mjs <png folder> public/studio/stills
     B art/studio/manifest.py -- <raw>/light.json                   scene.json, last: it reads all of the above
     N art/studio/proof.mjs public/studio/scene.json public/studio <out> night:room:wide,...      the room in a headless Chrome
 
