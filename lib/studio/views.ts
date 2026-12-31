@@ -69,6 +69,10 @@ export function turn(a: View, b: View, t: number, into: View, lean = t): View {
   return into
 }
 
+// What he or a visitor plays fades as Shows comes up over the room. `end` is
+// where the room ends on the page, `h` the height of the picture.
+export const heard = (y: number, end: number, h: number) => 1 - soft(unit((y - end + h * .9) / (h * .65)))
+
 // He plays with his hands two octaves apart: lean back until both are seen.
 export function playing(v: View, shape: Shape, t: number): View {
   const wide = shape === 'wide'

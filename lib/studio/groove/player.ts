@@ -9,6 +9,7 @@ export function createGroove() {
   let snapshot = { settings: initial(), playing: false, error: '' }
   let tick: Tick | null = null
   let run: ReturnType<typeof transport> | undefined
+  let heard = 1
   const listeners = new Set<Listener>()
   const lights = new Set<Listener>()
   const presses = new Set<(name: string) => void>()
@@ -22,6 +23,7 @@ export function createGroove() {
 
   function transport(ctx: AudioContext) {
     const kit = synth(ctx, snapshot.settings)
+    kit.fade(heard, true)
     let clock = start(ctx.currentTime, snapshot.settings.values)
     let frame = 0
     const queue: Tick[] = []
@@ -44,6 +46,7 @@ export function createGroove() {
     display()
     const timer = window.setInterval(pump, 20)
     return {
+      fade: kit.fade,
       update(action: Edit) {
         if ('knob' in action && (action.knob === 'tempo' || action.knob === 'swing')) {
           clock = retime(clock, ctx.currentTime, snapshot.settings.values)
@@ -120,6 +123,12 @@ export function createGroove() {
     onAim(fn: (name: string | null) => void) { aims.add(fn); return () => { aims.delete(fn) } },
     change, play: () => button('play'), stop: () => button('stop'),
     toggle: () => button(run ? 'stop' : 'play'),
+    /** Further down the page the beat goes on unheard, and is there again on the way back. */
+    fade(share: number) {
+      if (share === heard) return
+      heard = share
+      run?.fade(share)
+    },
     dragging: { current: false },
     mount() {
       const hide = () => { if (document.hidden) stop() }

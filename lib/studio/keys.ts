@@ -28,6 +28,7 @@ export function piano(ctx: BaseAudioContext) {
   limit.attack.value = .002
   out.connect(warm).connect(limit).connect(ctx.destination)
   return {
+    fade(share: number) { out.gain.setTargetAtTime(.8 * share, ctx.currentTime, .18) },
     on(note: number, force = .8, at = ctx.currentTime) {
       const hz = 440 * 2 ** ((note - 69) / 12)
       const length = Math.min(5, 3.2 * (220 / hz) ** .35)
@@ -83,7 +84,7 @@ export async function piece(url: string): Promise<Piece> {
 
 // Keys are held by whoever pressed them: a finger, a letter or a chord.
 export function createKeys() {
-  let ctx: AudioContext | undefined, sound: ReturnType<typeof piano> | undefined
+  let ctx: AudioContext | undefined, sound: ReturnType<typeof piano> | undefined, heard = 1
   const held = new Map<number, { by: Set<string>; off?: () => void }>()
   const listeners = new Set<Listener>()
   const tell = (note: number, down: boolean, by?: string) => listeners.forEach(fn => fn(note, down, by))
@@ -95,6 +96,7 @@ export function createKeys() {
     try {
       ctx = new AudioContext({ latencyHint: 'interactive' })
       sound = piano(ctx)
+      if (heard < 1) sound.fade(heard)
       void ctx.suspend()
     } catch { ctx = undefined }
   }
@@ -146,6 +148,11 @@ export function createKeys() {
   }
   return {
     ready, stop, lift, perform, rest,
+    fade(share: number) {
+      if (share === heard) return
+      heard = share
+      sound?.fade(share)
+    },
     /** The piece he plays and where in it what one hears now is, in seconds. */
     get playing() { return show && ctx ? { piece: show.piece, at: ctx.currentTime - (ctx.outputLatency || 0) - show.at } : null },
     performing: () => Boolean(show),

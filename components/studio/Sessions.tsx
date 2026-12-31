@@ -120,6 +120,7 @@ export default function Sessions({ audio }: { audio: boolean }) {
         scene, path: { pull: 0, room: 0, listen: 0, keys: 0, make: 0, look: 0 }, look: createLook(scene.cameras), octave: 0, video: video.current!,
         transport: transport.current, panel: el.querySelector('.catalog')!, tool: el.querySelector('.tool')!,
         card: el.querySelector('.keys-card')!, setMaking, setPlaying: setAtKeys, setLooking,
+        hear: share => { groove.fade(share); keys.fade(share) },
         select: r => latest.current.pick(r), halt: stop, setBusy, ready: () => { setReady(true); requestAnimationFrame(() => live.current?.sync?.()) },
         toggle: () => latest.current.toggle(), lowered: () => needle.current.lowered(), progress: n => el.style.setProperty('--load', String(n)),
         fail: () => { needle.current.lowered(); setFailed(true); setReady(false); setBusy(false) },
@@ -129,7 +130,7 @@ export default function Sessions({ audio }: { audio: boolean }) {
       off = follow(el, s, () => setNear(true), setActive, setCalm)
     }).catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => { controller.abort(); off?.(); unpage?.() }
-  }, [choose])
+  }, [choose, groove, keys])
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return

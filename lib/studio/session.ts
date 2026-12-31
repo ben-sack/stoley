@@ -52,6 +52,8 @@ export type Session = {
   /** Lifts the needle by hand and then stops the music. False: there is none to lift. */
   lift?: () => boolean
   /** Stops the music at once. */
+  /** How much of the beat and the piano is heard from here, 0 to 1. */
+  hear: (share: number) => void
   halt: () => void
   /** Plays or stops the record that lies there. */
   toggle: () => void

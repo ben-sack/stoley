@@ -54,7 +54,7 @@ export function synth(ctx: BaseAudioContext, state: Settings) {
   const open = sample(ctx, 1, 55, true)
   const octave = sample(ctx, 3, 110)
   const fifth = sample(ctx, 3, 82.407)
-  const mix = ctx.createGain(), limit = ctx.createWaveShaper(), out = ctx.createGain()
+  const mix = ctx.createGain(), limit = ctx.createWaveShaper(), out = ctx.createGain(), far = ctx.createGain()
   // Reserve input headroom for all four rows retriggered at maximum
   // swing. Linear through .55, then a soft knee bounded at .84.
   const curve = new Float32Array(4097)
@@ -64,7 +64,7 @@ export function synth(ctx: BaseAudioContext, state: Settings) {
     curve[i] = a <= .55 ? x : Math.sign(x) * (.55 + .29 * Math.tanh((a - .55) / .29))
   }
   limit.curve = curve
-  mix.connect(limit).connect(out).connect(ctx.destination)
+  mix.connect(limit).connect(out).connect(far).connect(ctx.destination)
   const buses = tracks.map(() => {
     const bus = ctx.createGain()
     bus.connect(mix)
@@ -108,6 +108,12 @@ export function synth(ctx: BaseAudioContext, state: Settings) {
     })
   }
 
+  /** How much of it is heard from where the page stands, 0 to 1. */
+  function fade(share: number, immediate = false) {
+    if (immediate) far.gain.value = share
+    else far.gain.setTargetAtTime(share, ctx.currentTime, .18)
+  }
+
   function dispose() {
     const time = ctx.currentTime
     const end = ctx.state === 'running' ? time + .009 : time
@@ -120,9 +126,10 @@ export function synth(ctx: BaseAudioContext, state: Settings) {
       mix.disconnect()
       limit.disconnect()
       out.disconnect()
+      far.disconnect()
     }
     if (end === time) disconnect()
     else window.setTimeout(disconnect, 30)
   }
-  return { play, levels, dispose }
+  return { play, levels, fade, dispose }
 }

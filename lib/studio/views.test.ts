@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mix, turn, opening, path, frameHands, above, resolution, laid, left, type Path, type Quad } from './views'
+import { mix, turn, opening, path, frameHands, above, resolution, laid, left, type Path, type Quad, heard } from './views'
 import type { View, V3 } from '../after-hours/scene-manifest'
 
 test('camera blends can reuse the preceding shot without changing the exported poses', () => {
@@ -112,4 +112,11 @@ test('his hands are gone before the eyes are far from where they worked', () => 
   assert.equal(left.desk(at({ keys: 1, make: 1, look: .12 })), 1)
   assert.equal(left.deck(at({})), 0)
   assert.equal(left.deck(at({ keys: .1 })), 1)
+})
+
+test('the beat is whole in the room and gone once Shows fills the picture', () => {
+  assert.equal(heard(4000, 5000, 900), 1)
+  assert.ok(heard(4450, 5000, 900) > 0 && heard(4450, 5000, 900) < 1)
+  assert.equal(heard(4800, 5000, 900), 0)
+  assert.equal(heard(9000, 5000, 900), 0)
 })

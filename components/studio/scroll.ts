@@ -1,4 +1,4 @@
-import { laid, opening, path, type Quad } from '@/lib/studio/views'
+import { heard, laid, opening, path, type Quad } from '@/lib/studio/views'
 import type { SceneData, Session } from '@/lib/studio/session'
 import * as filmSound from '@/lib/studio/film'
 
@@ -20,6 +20,7 @@ export function follow(root: HTMLElement, session: Session, setNear: () => void,
     const y = -root.getBoundingClientRect().top
     const p = session.path = path(y, music.offsetTop, keys.offsetTop, make.offsetTop, look.offsetTop, calm.matches)
     if (first) filmSound.follow(p)
+    session.hear(heard(y, root.offsetHeight, h))
     if (!near && y > 4 && y < root.offsetHeight) { near = true; setNear() }
     const next = near && y < look.offsetTop + h && !document.hidden
     const at = p.keys > .95 && p.make < .5
