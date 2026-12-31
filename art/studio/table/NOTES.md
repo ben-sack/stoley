@@ -92,3 +92,28 @@ Hand and record touch the live platter, and the hand its arm, at the same places
 **Places.** `lib/studio/views.ts` has the two numbers the page needs: `station.x`, how far deck, hands and eyes went (`GROUP`), and `station.shelf`, how far the shelf moved within the hands' own frame (`HUNG - GROUP`). The cameras in `../cams.py` stand at the new places already.
 
 **Label.** `components/studio/label.ts` draws it from the cover and the catalogue row whenever a sleeve is printed. Its small lines are 2.7 mm high, not 2.0 as in the stills, or nobody could read them on a screen.
+
+## The backpack
+
+- `sew.py` sews it from pattern pieces (front, back, the band between them, pocket, two straps) and drops it with Blender's cloth: contents to three quarters of its height, floor, and the shelf 6 degrees askew. Coarse triangles of 13 mm on purpose: they fold as coated 600D does, fine ones fold like silk. It writes `bag.npz` (90 KB). Run it again only to change the shape, with the output in a folder of its own; then copy `bag.npz` here.
+- `bag.py` gives that net a smooth surface and sews on everything else by pattern coordinates: piping, zips, label, webbing. `gear.record_bag` calls it and draws as many random numbers as the old bag did, so nothing built after it moves.
+- Shape keys start at 1 in Blender 5: the pattern key has to be set to 0, or the cloth is pulled back into the flat pattern.
+- The label is on the main panel, just above the pocket, as on the real one.
+
+### The backpack on the page
+
+`bagweb.py` and `bagweb.mjs` exchange the bag inside `table.glb` and touch nothing else in it: the 19,209 other triangles of the console's part, the crate, the photo, all nodes and their places are the same numbers as before. The commands stand at the top of `bagweb.py`.
+
+| | Bag before | Bag now | File before | File now |
+| --- | ---: | ---: | ---: | ---: |
+| `table.glb` | 2,089 triangles | 7,292 | 998,164 bytes | 1,022,044 |
+| `table-small.glb` | 2,089 | 5,312 | 593,948 | 642,156 |
+| `light/table-night.avif` | | | 66,903 | 76,084 |
+
+- Draw calls as before: the material `room_bag` stands in the place of `room_canvas`. Label, pulls and buckles are in the console's picture, in the empty rows under the single colours.
+- `room_bag`: a weave of 256 px that repeats, and relief and shade of 1024 and 512 px, once for the whole bag. The three share one set of coordinates; the weave takes it 18.5 times as large (KHR_texture_transform).
+- The page has no sheen of cloth: the baked light takes the soft light of the room away before three.js would use it for sheen. So it is in the colour of the material (.106 times the weave's .42). Without it the front was a black hole at night.
+- Light: old and new bag are baked in the same room, and only the difference is added to the last map. Where nothing changed the map keeps its points. The bag has 625 points a metre there, wood and crate about 70.
+- What is sewn on takes the light of the cloth beneath it and is left out while that is baked. Otherwise the label stands in its own shadow.
+- The bag's shadow on floor and rug is in the room's maps, `shell-night.avif` and `rest-night.avif`, not in the console's.
+- Nothing of the bag may lie below the floor, not by half a millimetre: the file's box grows, and all its places are rounded anew.

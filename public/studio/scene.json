@@ -1155,8 +1155,8 @@
   },
   "table": {
    "url": "/studio/table.glb",
-   "bytes": 998164,
-   "triangles": 22889,
+   "bytes": 1022044,
+   "triangles": 28092,
    "drawCalls": 10,
    "nodes": [
     "glow_picture",
@@ -1171,13 +1171,13 @@
    "materials": [
     "lamp_picture",
     "table_atlas",
-    "room_canvas",
+    "room_bag",
     "room_photo",
     "table_light"
    ],
    "small": {
     "url": "/studio/table-small.glb",
-    "bytes": 593948
+    "bytes": 642156
    }
   }
  },
@@ -1604,7 +1604,7 @@
   "shell": {
    "night": {
     "url": "/studio/light/shell-night.avif",
-    "bytes": 222879,
+    "bytes": 225124,
     "scale": 0.9503
    },
    "neon": {
@@ -1628,7 +1628,7 @@
   "rest": {
    "night": {
     "url": "/studio/light/rest-night.avif",
-    "bytes": 67055,
+    "bytes": 68745,
     "scale": 0.9558
    },
    "neon": {
@@ -1675,7 +1675,7 @@
   "table": {
    "night": {
     "url": "/studio/light/table-night.avif",
-    "bytes": 66903,
+    "bytes": 76084,
     "scale": 1.9201
    }
   },
