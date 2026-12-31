@@ -1,0 +1,112 @@
+{
+ "crt": {
+  "triangles": 8324,
+  "draws": 6,
+  "bytes": 59276,
+  "materials": [
+   "crt_palette",
+   "tv_glass",
+   "tv_screen"
+  ],
+  "textures": [
+   "crt_color 32x32 116",
+   "crt_orm 32x32 90"
+  ],
+  "nodes": [
+   "tv @ 0 0.012 0.15",
+   "  static_tv 4892 @ 0 0.224 -0.049",
+   "  tv_knob_channel @ 0.2456 0.3776 0.1455",
+   "    tv_knob_channel_mesh 944 @ 0.2456 0.3776 0.1548",
+   "  tv_knob_power @ 0.2456 0.2216 0.1455",
+   "    tv_knob_power_mesh 944 @ 0.2456 0.2216 0.1535",
+   "  tv_knob_volume @ 0.2456 0.2996 0.1455",
+   "    tv_knob_volume_mesh 944 @ 0.2456 0.2996 0.1548",
+   "  tv_screen 600 @ -0.078 0.23 0.1208"
+  ]
+ },
+ "deck": {
+  "triangles": 30384,
+  "draws": 18,
+  "bytes": 260884,
+  "materials": [
+   "deck_palette",
+   "walnut",
+   "vinyl"
+  ],
+  "textures": [
+   "deck_glow 32x32 50",
+   "deck_color 32x32 118",
+   "deck_orm 32x32 88",
+   "nor_gl 1024x1024 13726",
+   "diffuse 1024x1024 47262",
+   "arm 1024x1024 54044",
+   "vinyl_col 1024x1024 4272",
+   "vinyl_rough 1024x1024 25852"
+  ],
+  "nodes": [
+   "turntable @ -0.6 0.72 -1.7",
+   "  static_deck 3616 @ -0.6 0.7905 -1.7",
+   "  tt_platter @ -0.655 0.82 -1.7",
+   "    tt_platter_mesh 5444 @ -0.655 0.8387 -1.7",
+   "    tt_record @ -0.655 0.8463 -1.7",
+   "      record_annie @ -0.845 1.3678 -1.96",
+   "        disc_annie 2304 @ -0.845 1.368 -1.959",
+   "        label_annie 256 @ -0.845 1.3681 -1.9579",
+   "      record_kilimanjaro @ -1.19 1.3678 -1.96",
+   "        disc_kilimanjaro 2304 @ -1.19 1.368 -1.959",
+   "        label_kilimanjaro 256 @ -1.19 1.3681 -1.9579",
+   "      record_push-that @ -0.155 1.3678 -1.96",
+   "        disc_push-that 2304 @ -0.155 1.368 -1.959",
+   "        label_push-that 256 @ -0.155 1.3681 -1.9579",
+   "      record_seeking-pleasure @ -0.5 1.3678 -1.96",
+   "        disc_seeking-pleasure 2304 @ -0.5 1.368 -1.959",
+   "        label_seeking-pleasure 256 @ -0.5 1.3681 -1.9579",
+   "      record_test-loop-a @ -0.655 0.8463 -1.7",
+   "        disc_test-loop-a 2304 @ -0.655 0.8473 -1.7",
+   "        label_test-loop-a 256 @ -0.655 0.8484 -1.7",
+   "      record_test-loop-b @ -0.1 0.18 -1.32",
+   "        disc_test-loop-b 2304 @ -0.1 0.18 -1.319",
+   "        label_test-loop-b 256 @ -0.1 0.18 -1.318",
+   "      record_yesu @ 0.19 1.3678 -1.96",
+   "        disc_yesu 2304 @ 0.19 1.368 -1.959",
+   "        label_yesu 256 @ 0.19 1.3681 -1.9579",
+   "  tt_tonearm @ -0.44 0.8675 -1.785",
+   "    tt_tonearm_mesh 3404 @ -0.4377 0.867 -1.6956"
+  ]
+ },
+ "monitor": {
+  "triangles": 3634,
+  "draws": 1,
+  "bytes": 23956,
+  "materials": [
+   "monitor_palette"
+  ],
+  "textures": [
+   "monitor_glow 32x32 50",
+   "monitor_color 32x32 120",
+   "monitor_orm 32x32 96"
+  ],
+  "nodes": [
+   "monitor 3634 @ 0 0.185 0.0036"
+  ]
+ },
+ "neon": {
+  "triangles": 6420,
+  "draws": 3,
+  "bytes": 54912,
+  "materials": [
+   "neon_glass",
+   "neon_palette"
+  ],
+  "textures": [
+   "neon_color 32x32 126",
+   "neon_orm 32x32 64"
+  ],
+  "nodes": [
+   "neon @ 0 0 0",
+   "  neon_glass_mesh 5180 @ 0.4621 0.1967 0.0515",
+   "  neon_lead 584 @ -0.1416 0.0088 0.0225",
+   "  neon_mounts 656 @ 0.4598 0.1943 0.029"
+  ]
+ }
+}

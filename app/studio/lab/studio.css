@@ -1,0 +1,227 @@
+html:has(.studio) { scroll-padding-top: 0; scroll-behavior: auto }
+/* Keep the camera still when the provider iframe replaces the heading,
+   and when focus moves between the sticky skip button and the list. */
+.studio .studio-film { height: auto; background: #201814; isolation: isolate; overflow-anchor: none }
+.studio-film .entry-win { height: 100dvh }
+.studio-film .entry-room { width: 100%; height: 100%; object-fit: cover }
+.studio-film .entry-pic { pointer-events: none; background: #07061a }
+.studio-film .entry-pic video:not([data-loaded]) { opacity: 0 }
+/* The clip shows from the start, first as its own first frame. The tall one fills a phone,
+   then settles into the television's 4:3 with the name still in view. */
+.studio-film[data-open=video] .entry-pic video[data-loaded] { opacity: 1; transition: opacity .4s }
+.studio .film-tools { pointer-events: none; position: absolute; right: var(--pad); bottom: calc(100lvh - 100svh + 24px); display: flex; gap: 8px }
+.studio .film-tools .entry-tap { pointer-events: auto; position: static; min-width: 112px; text-align: center }
+.studio-film[data-open=video] .film-tools { z-index: 2 }
+.studio-film[data-open=video]:not(:is([data-view=listen], [data-view=keys], [data-view=make], [data-view=look])) .entry-tap { visibility: visible }
+.studio-film[data-open=video]:not([data-tv=true]) .film-tools { bottom: auto; top: 74px }
+@media (max-width: 899px) {
+  .studio .film-tools { right: auto; left: 20px; bottom: calc(100lvh - 100svh + 56px + env(safe-area-inset-bottom) + 18px) }
+  .studio-film[data-open=video]:not([data-tv=true]) .film-tools { top: 16px }
+}
+@media (max-aspect-ratio: 7/10) {
+  .studio-film[data-open=video] .entry-pic :is(video, img) { height: 166.67%; bottom: auto; transform-origin: 0 0; transform: translate(calc((1 - var(--pull, 0)) * 23.06%), calc(var(--pull, 0) * -5.19%)) scale(calc(.6 + .4 * var(--pull, 0))) }
+}
+/* The room stands behind the clip as soon as it is there. The clip shrinks
+   with it onto the glass and hands over to the live television's picture. */
+.studio-film .world { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .32s }
+.studio-film[data-ready=true] .world { opacity: 1 }
+.studio-film[data-ready=true][data-live=true] .world { pointer-events: auto }
+.studio-film .entry-pic { transform-origin: 0 0 }
+.studio-film[data-ready=true] .entry-pic { z-index: 1; opacity: calc((1 - var(--pull, 0)) * 16) }
+.studio-film[data-ready=true][data-live=true] .entry-pic { visibility: hidden }
+.studio-film {
+  --cur-press: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22%2317100c%22%20fill-opacity%3D%22.25%22%20stroke%3D%22%2317100c%22%20stroke-width%3D%224.500%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2212%22%20fill%3D%22none%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%223%22%20fill%3D%22%23f4ead9%22%20stroke%3D%22%2317100c%22%2F%3E%3C%2Fsvg%3E') 16 16, pointer;
+  --cur-knob: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2217%22%20fill%3D%22%2317100c%22%20fill-opacity%3D%22.72%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%221.500%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%222.200%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%209v22M15.500%2013.500%2020%209l4.500%204.500M15.500%2026.500%2020%2031l4.500-4.500%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E') 20 20, ns-resize;
+  --cur-turn: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2217%22%20fill%3D%22%2317100c%22%20fill-opacity%3D%22.72%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%221.500%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%222.200%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8.500%2020h23M13%2015.500%208.500%2020l4.500%204.500M27%2015.500l4.500%204.500-4.500%204.500%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E') 20 20, grab;
+  --cur-turning: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2211%22%20fill%3D%22%2317100c%22%20stroke%3D%22%23f4ead9%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%223%22%20fill%3D%22%23f4ead9%22%2F%3E%3C%2Fsvg%3E') 20 20, grabbing;
+}
+.studio-film .names { position: absolute; left: 22px; top: 22px; z-index: 2; background: var(--cream); color: var(--ink); font-weight: 650; font-size: 16px; line-height: 1; padding: 9px 13px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s }
+.studio-film .world[data-name]:not([data-name='']) + .names { opacity: 1 }
+/* Only seen when the room is slower than the visitor: his name warms up
+   like the neon on the wall, as far as the room has come. */
+.studio-film .tuning { position: absolute; z-index: 2; left: 50%; bottom: calc(100lvh - 100svh + 13svh); transform: translateX(-50%); display: grid; justify-items: center; gap: 14px; color: var(--cream); font-size: 16px; opacity: calc((var(--pull, 0) - .55) * 5); visibility: hidden; animation: tuning 0s .9s forwards; pointer-events: none }
+.studio-film .tuning i { width: min(46vw, 250px); aspect-ratio: 1000/468; background: linear-gradient(90deg, #ffe3d6 calc(var(--load, 0) * 100% - 6%), #ff5a3c calc(var(--load, 0) * 100%), #f4ead92e calc(var(--load, 0) * 100% + 3%)); -webkit-mask: url(/site/photos/logo-cream.webp) center / contain no-repeat; mask: url(/site/photos/logo-cream.webp) center / contain no-repeat; animation: neon 2.6s steps(1) infinite }
+.studio-film .tuning span { background: var(--ink); padding: 5px 11px }
+@keyframes tuning { to { visibility: visible } }
+@keyframes neon { 0%, 100% { opacity: 1 } 7% { opacity: .55 } 9% { opacity: 1 } 46% { opacity: .8 } 48% { opacity: 1 } 51% { opacity: .5 } 53% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .studio-film .tuning i { animation: none } }
+.studio-film .world canvas { touch-action: pan-y !important }
+.studio-film .bypass { position: absolute; left: var(--pad); top: 74px; background: var(--ink); color: var(--cream); padding: 10px 18px; min-height: 44px; font-weight: 600 }
+.studio-film .bypass { background: var(--cream); color: var(--ink) }
+.studio-film .listen, .studio-film :is(#keys, #make, #look) { height: 100dvh; position: relative; pointer-events: none }
+.studio-film .listen { margin-top: 110dvh }
+.studio-film .catalog { position: absolute; inset: 52px 0 0 auto; width: clamp(330px, 26vw, 420px); padding: clamp(22px, 2.5vw, 40px); background: var(--paper); color: var(--ink); pointer-events: auto; display: flex; flex-direction: column; gap: 16px; overflow-y: auto }
+.studio-film[data-busy=true] .catalog { visibility: hidden }
+.studio-film .catalog { transform: translateY(calc((1 - var(--listen, 1)) * 42dvh)) }
+.studio-film .catalog:focus-within { transform: none }
+/* The room is what one sees while the head turns: one panel leaves before the
+   other comes. Keyboard focus always brings its panel back. */
+.studio-film .catalog { opacity: min(var(--listen, 1) * 8, 1 - var(--keys, 0) * 7) }
+.studio-film .tool { opacity: min((var(--make, 1) - .8) * 6, 1 - var(--look, 0) * 7) }
+.studio-film :is(.catalog, .tool, .keys-card):focus-within { opacity: 1 }
+.studio-film:not([data-view=listen]) .catalog:not(:focus-within), .studio-film:not([data-view=make]) .tool:not(:focus-within), .studio-film:not([data-view=keys]) .keys-card:not(:focus-within) { pointer-events: none }
+.studio-film .keys-card { position: absolute; right: var(--pad); bottom: 32px; width: 330px; padding: 20px; background: var(--paper); color: var(--ink); pointer-events: auto; display: grid; gap: 12px; opacity: min((var(--keys, 1) - .8) * 6, 1 - var(--make, 0) * 7) }
+.studio-film .keys-card h2 { font-size: 44px }
+.studio-film .keys-card p { font-size: 14px; margin: 0 }
+.studio-film .keys-card .chords { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.studio-film .keys-card button { text-align: center; justify-content: center; min-height: 52px; font-weight: 650; border: 1px solid var(--ink); touch-action: none; user-select: none; -webkit-user-select: none }
+.studio-film .keys-card button:is([data-on=true], [aria-pressed=true]) { background: var(--ink); color: var(--paper) }
+/* The visitor's own keyboard: one letter for each of his ten fingers. */
+.studio-film .letters p { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px }
+.studio-film .letters p span { display: flex; gap: 4px }
+.studio-film .keys-card .letters button { min-height: 28px; padding: 0 8px; font-size: 14px; touch-action: manipulation }
+.studio-film .letters button:disabled { opacity: .35 }
+.studio-film .letters div { position: relative; height: 78px }
+.studio-film .letters i { position: absolute; bottom: 0; width: 10%; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 7px; font: 650 15px/1 var(--text), sans-serif; background: #fffaf0; border: 1px solid var(--ink); border-left-width: 0; cursor: var(--cur-press); user-select: none; -webkit-user-select: none }
+.studio-film .letters i[data-i='0'] { border-left-width: 1px }
+.studio-film .letters i[data-black] { bottom: auto; top: 0; width: 6.4%; height: 56%; z-index: 1; background: var(--ink); color: var(--paper); font-size: 13px; padding-bottom: 6px }
+.studio-film .letters i[data-down] { background: var(--red); color: var(--cream) }
+@media (hover: none), (max-width: 899px) { .studio-film .letters { display: none } }
+.studio-film .keys-card .along { min-height: 48px; touch-action: manipulation }
+.studio-film h2 { font-size: clamp(52px, 6vw, 96px) }
+.studio-film .choice { display: flex; align-items: center; gap: 16px }
+.studio-film .choice img { width: clamp(60px, 6vw, 92px) }
+.studio-film .choice h3 { font-size: clamp(20px, 2vw, 32px); overflow-wrap: anywhere }
+.studio-film .catalog .acts { font-size: 16px; gap: 12px }
+.studio .studio-film .catalog .act { color: var(--cream); background: var(--red); border-color: var(--red); padding: 10px 18px; min-height: 44px }
+.studio .studio-film .catalog .act:hover { background: var(--ink) }
+.studio-film .catalog ol { overflow-y: auto; min-height: 112px; scrollbar-width: thin }
+.studio-film li button { display: flex; align-items: center; gap: 14px; text-align: left; width: 100%; border-top: 1px solid #17100c44; padding: 8px 6px; outline-offset: -3px }
+.studio-film li span:last-child { margin-left: auto; font-size: 15px }
+.studio-film li button:is(:hover, [aria-pressed=true]) { background: var(--ink); color: var(--cream) }
+.studio-film li .plain { width: 40px; height: 40px; background: #ddc9ae }
+.studio-film .player { width: 100%; margin: 0 }
+.studio-film .tool { position: absolute; inset: 52px 0 0 auto; background: var(--paper); color: var(--ink); width: clamp(430px, 46vw, 800px); padding: 28px 24px; pointer-events: auto; overflow: auto }
+.studio-film .tool h2 { margin-bottom: 20px }
+.studio-film .tool button:not([data-pad], [data-quiet]) { border: 1px solid currentColor }
+.studio-film .tool button[aria-pressed=true]:not([data-pad], [data-quiet]) { background-color: var(--ink); color: var(--paper) }
+.studio-film .tool button[data-pad]:not([aria-pressed=true]) { background: #ded2c0 }
+.studio-film .tool button[data-pad]:nth-child(4n+1):not([aria-pressed=true]) { background: #c6b8a5 }
+.studio-film .tool button:focus-visible { outline-offset: -4px }
+.studio-film .tool section { padding-bottom: 8px }
+.studio-film .still, .studio-film .still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+.studio-film .still { opacity: var(--studio, 0) }
+.studio-film .machine { width: calc(100% - clamp(430px, 46vw, 800px)); object-fit: contain; background: var(--ink) }
+.studio-film:has(.entry-say :focus-visible) .entry-say { opacity: 1 }
+.studio-film .entry-say .act:not(.line):hover { color: var(--cream) }
+.studio-film .catalog .act:focus-visible, .studio-film .bypass:focus-visible { outline: 3px solid var(--blue); outline-offset: -5px }
+.studio :is(a,button,input,textarea,summary) { scroll-margin-block: 76px }
+.studio-film .entry-win button { scroll-margin: 0 }
+.studio .tour { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--pad); margin: 42px var(--pad) 64px }
+.studio .tour .loop { background: var(--ink); aspect-ratio: 4/3 }
+.studio .tour .loop video { height: 100%; object-fit: cover }
+.studio .tour p { margin-top: 10px }
+.studio .stops button { width: 100%; min-height: 56px; padding: 10px; border-top: 1px solid; display: flex; justify-content: space-between; gap: 14px; align-items: center; font: 400 clamp(26px, 2.55vw, 44px)/1 var(--condensed),sans-serif }
+.studio .stops button:is([aria-pressed=true],:hover) { color: var(--blue); background: var(--cream) }
+.studio .stops small { font: 500 16px var(--text),sans-serif }
+.studio .press img.press-book { width: 92%; margin: 0; justify-self: end }
+.studio .sets { padding-top: 48px }
+html:has(.studio dialog[open]) { overflow: hidden }
+html[data-snap=''] { scroll-snap-type: y mandatory }
+html[data-snap] .studio-film, html[data-snap] .studio-film .world canvas { touch-action: pan-x pinch-zoom !important }
+html[data-snap] .studio-film[data-view=look] .world canvas { touch-action: none !important }
+html[data-snap] .studio-film :is(a, button, input) { scroll-margin: 0 }
+html[data-snap] .studio-film input { touch-action: none }
+html[data-snap] .catalog ol { touch-action: pan-x }
+html[data-snap] :is(#top, .stop, #music, #keys, #make, #look, .road) { scroll-snap-align: start; scroll-snap-stop: always }
+/* Out of the chair: names on the things in the room, and a card at each. */
+.studio-film .look { position: absolute; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; color: var(--ink) }
+.studio-film[data-ready=true] .look[data-on=true] { opacity: 1; visibility: visible; transition-delay: 0s }
+.studio-film .look-mark { position: absolute; left: 0; top: 0; min-width: 44px; min-height: 44px; display: grid; place-items: center; pointer-events: auto; opacity: 0; visibility: hidden; transition: opacity .25s }
+.studio-film .look:not([data-visit=true]) .look-mark:is([data-seen], [data-aside$=t]) { opacity: 1; visibility: inherit }
+.studio-film .look-mark span { background: var(--cream); color: var(--ink); font-weight: 650; font-size: 16px; line-height: 1; padding: 9px 13px; white-space: nowrap }
+.studio-film .look-mark[data-aside=left] span::before { content: '← ' }
+.studio-film .look-mark[data-aside=right] span::after { content: ' →' }
+.studio-film .look-mark[data-main=false] span { opacity: 0; transition: opacity .15s }
+.studio-film .look-mark[data-main=false]::before { content: ''; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 4px #17100c66 }
+.studio-film .look-mark[data-main=false]:is(:hover, :focus-visible, [data-over]) span { opacity: 1 }
+.studio-film .look-mark[data-main=false]:is(:hover, :focus-visible, [data-over])::before { opacity: 0 }
+.studio-film .look-mark:is(:hover, :focus-visible, [data-over]) span { background: var(--red); color: var(--cream) }
+.studio-film .look-hint { position: absolute; left: var(--pad); bottom: 28px; margin: 0; color: var(--cream); font-size: 16px; transition: opacity .25s }
+.studio-film .look[data-visit=true] .look-hint { opacity: 0 }
+.studio-film .look-card { position: absolute; right: var(--pad); bottom: 32px; width: 330px; padding: 20px; background: var(--paper); display: grid; gap: 12px; opacity: 0; visibility: hidden; transform: translateY(12px); transition: opacity .3s, transform .3s, visibility 0s .3s }
+.studio-film .look[data-visit=true] .look-card { opacity: 1; visibility: inherit; transform: none; pointer-events: auto; transition-delay: .35s, .35s, .35s }
+.studio-film .look-card h2 { font-size: 40px }
+.studio-film .look-card p { margin: 0; font-size: 16px }
+.studio .studio-film .look-card .act { min-height: 48px; justify-content: center; text-align: center }
+.studio .studio-film .look-card .act:not(.line) { background: var(--red); border-color: var(--red); color: var(--cream) }
+.studio .studio-film .look-card .act:not(.line):hover { background: var(--ink) }
+.studio-film .look-back { min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px }
+.studio-film .look-clips button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 8px; border-top: 1px solid #17100c44; text-align: left; font-weight: 600 }
+.studio-film .look-clips button:is(:hover, [aria-pressed=true]) { background: var(--ink); color: var(--cream) }
+.studio-film .look-clips small { font: 500 14px var(--text), sans-serif }
+/* Where he sits and watches the television. */
+.studio-film .stop { position: absolute; top: 117lvh; width: 1px; height: 1px; pointer-events: none }
+@media(max-width: 899px) {
+  /* Fixed heights: the stage mustn't resize while Safari's bars come and go.
+     Panels run on below the fold, their controls stay above it. */
+  .studio-film { --under: calc(100lvh - 100svh + 56px + env(safe-area-inset-bottom)) }
+  .studio-film .entry-win, .studio-film :is(.listen, #keys, #make, #look) { height: 100lvh }
+  .studio-film .listen { margin-top: 110lvh }
+  .studio-film .tool { inset: auto 0 0; width: 100%; padding: 14px 20px calc(var(--under) + 14px); overflow: visible }
+  .studio-film .tool h2 { font-size: 30px; margin-bottom: 12px }
+  .studio-film .keys-card { right: 0; bottom: 0; width: 100%; padding: 14px 20px calc(var(--under) + 14px); gap: 10px }
+  .studio-film .keys-card h2 { font-size: 30px }
+  .studio-film .tuning { bottom: auto; top: 17svh }
+  .studio-film .look-hint { left: 0; right: 0; text-align: center; bottom: calc(var(--under) + 14px) }
+  .studio-film .look-hint span { display: none }
+  .studio-film .look-mark span { font-size: 14px; padding: 7px 10px }
+  .studio-film .look-card { right: 0; bottom: 0; width: 100%; padding: 14px 20px calc(var(--under) + 6px); gap: 10px }
+  .studio-film .look-card h2 { font-size: 30px }
+  .studio-film .look-clips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none }
+  .studio-film .look-clips button { flex: none; width: auto; border: 1px solid var(--ink); padding: 6px 12px }
+  .studio-film .look-clips small { display: none }
+  .studio-film .machine { width: 100%; height: 40svh }
+  .studio .tour { grid-template-columns: 1fr; gap: 16px; margin-top: 24px }
+  .studio .press img.press-book { width: 100%; margin-bottom: 16px }
+  .studio-film .catalog { inset: auto 0 0; width: 100%; padding: 16px 20px calc(var(--under) + 8px); transform: none; display: grid; grid-template-columns: 1fr auto; gap: 12px 16px; overflow: visible }
+  .studio-film .catalog h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .studio-film .choice img { display: none }
+  .studio-film .choice h3 { font-size: 22px; margin: 0 }
+  .studio-film .catalog .acts { display: contents }
+  .studio .studio-film .catalog .act { min-width: 96px; min-height: 50px; font-size: 18px; justify-content: center; text-align: center }
+  .studio-film .acts a { grid-row: 4; font-size: 15px; padding: 12px 0 }
+  .studio-film .acts a:last-child { text-align: right }
+  .studio-film .catalog:has(.player) .acts a { display: none }
+  .studio-film .catalog :is(ol, .player) { grid-column: 1 / -1 }
+  .studio-film .catalog ol { grid-row: 3; display: flex; gap: 12px; margin: 0 -20px; padding: 3px 20px; min-height: 0; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 20px; scrollbar-width: none }
+  .studio-film li { flex: 0 0 92px; min-width: 0; scroll-snap-align: start }
+  .studio-film li button { display: block; border: none; padding: 0; scroll-margin: 0; outline-offset: 0 }
+  .studio-film li :is(img, .plain) { display: block; width: 92px; height: 92px }
+  .studio-film li b { display: block; font-size: 13.5px; line-height: 20px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .studio-film li button > span:last-child { display: none }
+  .studio-film li button:is(:hover, [aria-pressed=true]) { background: none; color: inherit }
+  .studio-film li button[aria-pressed=true] :is(img, .plain) { outline: 3px solid var(--red) }
+  .studio-film .bypass { top: calc(16px + env(safe-area-inset-top)) }
+}
+/* A sleeve or the turntable under the mouse: a hand that closes on it. */
+.studio-film .world[data-name]:not([data-name='']) canvas { cursor: grab }
+.studio-film .world[data-name]:not([data-name='']):active canvas { cursor: grabbing }
+
+/* The last screen: the whole request and one line under it. */
+.studio-film .entry-say h1 { font: 400 clamp(26px, 2.5vw, 42px)/1.1 var(--condensed), sans-serif; letter-spacing: 0; margin-bottom: 18px }
+.studio .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.studio .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 32px; min-height: 60px; padding: 8px var(--pad); font-size: 17px }
+.studio .foot ul { gap: 0 24px }
+.studio .foot li a { display: inline-block; padding: 8px 0; font: inherit }
+.studio .foot p { margin: 0 }
+@media (min-width: 900px) {
+  .studio .book { min-height: calc(100svh - 112px); padding-block: clamp(20px, 5svh, 72px); display: flex; flex-direction: column; justify-content: center }
+  .studio .book h2 { font-size: clamp(48px, min(7.4vw, 12svh), 128px); margin-bottom: clamp(16px, 4.4svh, 60px) }
+  .studio .ask { row-gap: clamp(10px, 2.5svh, 32px) }
+  .studio .ask label input, .studio .ask textarea { font-size: clamp(22px, min(2.3vw, 3.4svh), 36px) }
+  /* the lamp is drawn to the width and centred, so its switch follows it */
+  .studio .book-switch { top: calc(50% - 1.25vw); height: 26vw }
+}
+@media (max-width: 899px) {
+  .studio .book { padding: clamp(12px, 3svh, 28px) 20px; min-height: calc(100svh - 56px - env(safe-area-inset-bottom) - 108px); display: flex; flex-direction: column; justify-content: center }
+  .studio .book h2 { font-size: min(13vw, 60px); margin-bottom: clamp(8px, 2.2svh, 20px) }
+  .studio .ask { row-gap: clamp(7px, 1.9svh, 20px) }
+  .studio .ask label input, .studio .ask textarea { font-size: 23px; padding: 2px 0 5px }
+  .studio .ask-end { flex-wrap: nowrap; gap: 16px } .studio .ask-end .act { flex: none } .studio .ask-end p { flex: 1 1 0; line-height: 1.25 }
+  .studio .foot { display: block; min-height: 108px; padding: 6px 20px }
+  .studio .foot ul { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0; max-width: 460px }
+  .studio .foot li a { padding: 6px 0 }
+  .studio .foot p { font-size: 14px; padding: 2px 0 } .studio .foot p a { padding: 0 }
+}
+@media (max-width: 899px) and (max-height: 700px) { .studio .foot { min-height: 80px } .studio .foot p { display: none } }

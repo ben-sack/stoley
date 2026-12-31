@@ -1,0 +1,121 @@
+.panel {
+  --paper: #f5eada;
+  --ink: #17100c;
+  --red: #c92e1b;
+  --amber: #f2a33a;
+  container-type: inline-size;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 16px/1.25 var(--text, sans-serif), sans-serif;
+  font-variant-numeric: tabular-nums;
+  border-block: 2px solid;
+  width: 100%;
+  min-width: 0;
+}
+.panel *, .panel { box-sizing: border-box }
+.panel p { margin: 0; padding: 12px 0 }
+.panel .help { font-size: 14px }
+.panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.panel button[aria-pressed="true"] { background: var(--ink); color: var(--paper) }
+.panel .show { width: 100%; margin-top: 8px; font-weight: 650 }
+@media (prefers-reduced-motion: reduce) { .panel .show { display: none } }
+.panel .transport { display: flex; gap: 5px }
+.transport button { flex: 1; font-weight: 650 }
+.transport div { display: flex; gap: 2px; margin-left: 3% }
+.transport i { width: 11px; height: 11px; background: currentColor }
+.transport .play i { width: 12px; height: 14px; clip-path: polygon(0 0, 100% 50%, 0 100%) }
+.transport .play[aria-pressed="true"], .channel button[aria-pressed="true"] {
+  background: var(--red);
+  color: white;
+  border-color: var(--red);
+}
+.master, .track { display: grid; gap: 12px; padding: 10px 0; border-bottom: 1px solid #17100c55 }
+.master { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 4cqw, 42px); margin-top: 4px; border-bottom: 2px solid }
+.slider { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 15px }
+.slider b { font-weight: 600; min-width: 4ch; text-align: right }
+.slider input { width: 100%; height: 44px; min-width: 0; margin: 0; accent-color: var(--ink); cursor: pointer }
+.master .slider { display: grid; grid-template-columns: 1fr auto; gap: 0 }
+.master input { grid-column: 1 / -1 }
+.channel { display: flex; align-items: center; gap: 12px }
+.channel label { flex: 1 }
+.channel span { min-width: 4ch; font-weight: 700 }
+.channel button { width: 64px; font-size: 15px }
+.pads { display: grid; grid-template-columns: repeat(8, 1fr); align-items: stretch }
+.pads button {
+  position: relative;
+  border: none;
+  box-shadow: inset 0 0 0 2px var(--paper);
+  background: #ded2c0;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 5px;
+}
+.pads button:nth-child(4n+1) { background: #c6b8a5 }
+.pads button[aria-pressed="true"] { background: var(--amber); color: var(--ink) }
+.pads button[aria-pressed="true"]::before {
+  content: ''; position: absolute; top: 6px; background: currentColor; height: 3px; width: 9px;
+}
+.pads button[data-here]::after {
+  content: ''; position: absolute; bottom: 4px; width: 65%; height: 4px; background: var(--red);
+}
+.pads button[data-hit][aria-pressed="true"] { background: var(--ink); color: var(--amber) }
+@media (hover: hover) { .panel button:hover { outline: 2px solid currentColor; outline-offset: -3px } }
+.panel :is(button, input):focus-visible { outline: 3px solid #1b3799; outline-offset: -3px; z-index: 1 }
+.panel :is(.transport, .channel) button[aria-pressed="true"]:focus-visible,
+.panel .pads button[data-hit]:focus-visible { outline-color: white; outline-offset: -5px }
+@container (width < 590px) {
+  .track { gap: 4px; padding: 6px 0 }
+  .master { padding: 7px 0 1px }
+  .panel p { padding-block: 8px }
+}
+@container (width < 352px) { .pads { grid-template-columns: repeat(4, 1fr) } }
+@container (width < 290px) { .slider { font-size: 13px } .master { gap: 5px } }
+@container (width >= 590px) {
+  .track { grid-template-columns: 200px 1fr; align-items: center }
+  .channel label { display: grid; grid-template-columns: 1fr auto }
+  .channel input { grid-column: 1 / -1 }
+}
+@container (width >= 928px) {
+  .pads { grid-template-columns: repeat(16, 1fr) }
+  .track { padding: 3px 0 }
+  .channel { align-self: stretch }
+}
+.panel .pick, .panel .more { display: none }
+@media (max-width: 899px) {
+  .panel { display: flex; flex-direction: column; gap: 8px; border: none }
+  .panel .help, .panel [role=status]:empty, .track[data-off=true], .panel:not([data-more=true]) :is(.master, .channel), .panel[data-more=true] .pads,
+  .panel .play + button { display: none }
+  /* One button here: it keeps its place and focus, and says what it does. */
+  .play[aria-pressed=true] span { font-size: 0 }
+  .play[aria-pressed=true] span::after { content: 'Stop'; font-size: 18px }
+  .panel .transport .play[aria-pressed=true] i { clip-path: none; width: 12px; height: 12px }
+  .panel .demo { order: 9; font-size: 14px; padding: 0 }
+  .panel .transport { gap: 8px }
+  .panel .transport > button { min-height: 50px; font-size: 18px; background: var(--red); border-color: var(--red); color: white }
+  .transport div { margin: 0; gap: 0 }
+  .transport div button { width: 50px }
+  .panel .pick { display: grid; grid-template-columns: repeat(4, 1fr) }
+  .panel .pick button { border: none; border-bottom: 2px solid #17100c44; font-weight: 600 }
+  .panel .pick button[aria-pressed=true] { background: none; color: inherit; border-color: var(--red); border-width: 4px }
+  .panel .pick button[data-muted=true] { text-decoration: line-through }
+  .panel .track, .panel .master { border: none; margin: 0; padding: 0 }
+  .panel .master { order: 1 }
+  .panel .more { display: flex; order: 2; border: none; text-decoration: underline; text-underline-offset: 4px }
+  .panel .more[aria-pressed=true] { background: none; color: inherit }
+  .panel .pads { grid-template-columns: repeat(8, 1fr) }
+  .panel .pads button { min-width: 0; min-height: 48px }
+}

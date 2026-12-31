@@ -1,0 +1,44 @@
+{
+ "gear": {
+  "night": {
+   "url": "/studio/light/gear-night.avif",
+   "bytes": 92570,
+   "scale": 4.1834
+  }
+ },
+ "keys": {
+  "night": {
+   "url": "/studio/light/keys-night.avif",
+   "bytes": 33039,
+   "scale": 4.3471
+  }
+ },
+ "chair": {
+  "night": {
+   "url": "/studio/light/chair-night.avif",
+   "bytes": 20181,
+   "scale": 1.363
+  }
+ },
+ "crt": {
+  "night": {
+   "url": "/studio/light/crt-night.avif",
+   "bytes": 18452,
+   "scale": 1.507
+  }
+ },
+ "monitor_l": {
+  "night": {
+   "url": "/studio/light/monitor_l-night.avif",
+   "bytes": 23683,
+   "scale": 0.7344
+  }
+ },
+ "monitor_r": {
+  "night": {
+   "url": "/studio/light/monitor_r-night.avif",
+   "bytes": 20022,
+   "scale": 0.7688
+  }
+ }
+}

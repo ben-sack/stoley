@@ -79,16 +79,48 @@ export function weave(sleeve, side) {
   for (let i = 0; i + 1 < rows; i++) { if (sleeve.s[i] < sleeve.elbow) split = i * around * 6 + around * 6; for (let j = 0; j < around; j++) { const a = i * w + j, b = a + 1, c = a + w, d = c + 1; index.push(...(side === 'left' ? [a, c, b, b, c, d] : [a, b, c, b, d, c])) } }
   return { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), shade: new Float32Array(n), uv, index, split }
 }
+/** A wrist's half widths, metres: across, towards the back of the hand and towards the palm, at the hem and 4 cm up. */
+const WRIST = [[0.0332, 0.0258, 0.0282], [0.0322, 0.0292, 0.0294]]
+/**
+ * What a worn sleeve does and the settled shapes do not hold: the cuff lies down on the back of the wrist and hangs a little below it, and the cloth folds in the crook of the elbow, the
+ * more the further the elbow bends. Gives a function that moves one point `o` of row `i`, in the row's own axes. Only for drape()'s `worn`.
+ */
+function wear(cut, sleeve, pose, f) {
+  const { X, L } = cut, I = [1, 0, 0], F = mul(pose.fore, cut.fore), C = mul(pose.cuff, cut.fore), U = mul(pose.upper, cut.upper), fore = turn(F, I), up = turn(U, I), bend = Math.acos(Math.min(1, Math.max(-1, dot(fore, up)))), much = ss(0.35, 1.9, bend)
+  return f.rows.map(({ q }, i) => {
+    const s = sleeve.s[i], v = sleeve.v[i], back = conj(q), down = turn(back, [0, -1, 0]), dl = Math.hypot(down[1], down[2]) || 1, dy = down[1] / dl, dz = down[2] / dl, lies = v < -0.03 ? 0 : 1 - ss(0.012, 0.095, s), h = ss(0, 0.04, s)
+    // the skin under it: an ellipse that turns with the wrist, not with the cloth
+    const E = turn(back, turn(slerp(C, F, ss(0.02, L * 0.5, s)), [0, 1, 0])), el = Math.hypot(E[1], E[2]) || 1, ey = E[1] / el, ez = E[2] / el, [A, B, D] = WRIST[0].map((w, k) => w + (WRIST[1][k] - w) * h), thick = 0.0006 + 0.0026 * ss(-0.0045, 0.004, v)
+    // the crook: folds run across the inside of the elbow and slant away round the arm; `e` is how close the row is to it, less far down the forearm than up the arm
+    const fold = v > 0.075, d = s - L, e = Math.exp(-((d / (d < 0 ? 0.085 : 0.075)) ** 2)) * much, inside = turn(back, d < 0 ? [0, 1, 2].map((k) => up[k] - fore[k] * dot(up, fore)) : [0, 1, 2].map((k) => -fore[k] + up[k] * dot(up, fore))), il = Math.hypot(inside[1], inside[2]) || 1, iy = inside[1] / il, iz = inside[2] / il, long = ss(0.075, 0.12, s) * (1 - ss(L - 0.03, L + 0.02, s)) * (0.35 + 0.65 * much)
+    return (o) => {
+      let [x, y, z] = o; const r = Math.hypot(y, z) || 1e-6
+      if (fold) {
+        const c = (y * iy + z * iz) / r, t = (z * iy - y * iz) / r, turnAt = Math.atan2(t, c), near_ = ss(-0.35, 0.9, c), w = d * 190 + 1.5 * Math.abs(turnAt) + 0.5 * Math.sin(turnAt * 2 + 0.7), ridge = 1.9 * Math.pow(Math.abs(Math.sin(w / 2)), 0.75) - 1.15 + 0.2 * Math.sin(2.3 * w + t)
+        // pressed together inside, drawn tight outside; then long shallow folds that wind from the crook down to the cuff
+        const push = e * near_ * (0.0092 * ridge - 0.002) - e * 0.003 * ss(0.2, 1, -c) + long * 0.0028 * (Math.sin(2 * turnAt + s * 34 + 0.8) + 0.6 * Math.sin(3 * turnAt - s * 21 + 2.4)) * (0.6 + 0.4 * near_)
+        y += (y / r) * push; z += (z / r) * push; x -= e * near_ * 0.0035 * Math.cos(w)
+      }
+      if (lies > 0) {
+        y += dy * 0.0074 * lies; z += dz * 0.0074 * lies
+        const a = y * ey + z * ez, b = z * ey - y * ez, l = Math.hypot(a, b) || 1e-6, skin = 1 / Math.hypot(a / l / (a > 0 ? D : B), b / l / A) + thick, over = skin - l, keep = lies * ((over + Math.sqrt(over * over + 4e-7)) / 2 - 0.4 * Math.max(0, -over - 0.006))       // never into the arm, and not far below it
+        y += (y / l) * keep; z += (z / l) * keep
+      }
+      o[0] = x; o[1] = y; o[2] = z
+    }
+  })
+}
 /** Lays the cloth on the arm: fills `position` and `normal` of what weave() gave. The folds hang from the arm, so they travel round it when it turns; the cotton itself does not.
- *  So the texture places move against the folds, and print, ribs and knit stay where they are on the arm. */
-export function drape(cut, sleeve, side, bones, objects, out) {
-  const { rows, around } = sleeve, w = around + 1, m = side === 'left' ? -1 : 1, { raised, lowered } = sleeve.sides[side], pose = plain(bones, side), f = frames(cut, pose, sleeve.s, sleeve.hang[side]), P = out.position, N = out.normal, S = out.shade, U = out.uv, k = f.low, near_ = m < 0 ? objects.map(mirrored) : objects
+ *  So the texture places move against the folds, and print, ribs and knit stay where they are on the arm. `worn`: see wear(). */
+export function drape(cut, sleeve, side, bones, objects, out, worn = false) {
+  const { rows, around } = sleeve, w = around + 1, m = side === 'left' ? -1 : 1, { raised, lowered } = sleeve.sides[side], pose = plain(bones, side), f = frames(cut, pose, sleeve.s, sleeve.hang[side]), P = out.position, N = out.normal, S = out.shade, U = out.uv, k = f.low, near_ = m < 0 ? objects.map(mirrored) : objects, moved = worn ? wear(cut, sleeve, pose, f) : null, own = [0, 0, 0]
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < w; j++) U[(i * w + j) * 2] = j / around + f.rows[i].hung / (2 * Math.PI)
     const { p, q } = f.rows[i], [x, y, z, u] = q, A = [1 - 2 * (y * y + z * z), 2 * (x * y - z * u), 2 * (x * z + y * u), 2 * (x * y + z * u), 1 - 2 * (x * x + z * z), 2 * (y * z - x * u), 2 * (x * z - y * u), 2 * (y * z + x * u), 1 - 2 * (x * x + y * y)], walls = []
     for (const o of near_) { const c = o.nearest(p), d = p.map((v, e) => v - c[e]), l = Math.hypot(...d); if (l < 0.115 && l > 1e-4) walls.push({ o, l, c, n: d.map((v) => v / l) }) }
     for (let j = 0; j < around; j++) {
-      const e = (i * around + j) * 3, t = (i * w + j) * 3, a = raised[e] + (lowered[e] - raised[e]) * k, b = raised[e + 1] + (lowered[e + 1] - raised[e + 1]) * k, c = raised[e + 2] + (lowered[e + 2] - raised[e + 2]) * k
+      const e = (i * around + j) * 3, t = (i * w + j) * 3; let a = raised[e] + (lowered[e] - raised[e]) * k, b = raised[e + 1] + (lowered[e + 1] - raised[e + 1]) * k, c = raised[e + 2] + (lowered[e + 2] - raised[e + 2]) * k
+      if (moved) { own[0] = a; own[1] = b; own[2] = c; moved[i](own); [a, b, c] = own }
       const v = [p[0] + A[0] * a + A[1] * b + A[2] * c, p[1] + A[3] * a + A[4] * b + A[5] * c, p[2] + A[6] * a + A[7] * b + A[8] * c]
       for (const { o, l, c: at, n } of walls) {
         const d = (v[0] - at[0]) * n[0] + (v[1] - at[1]) * n[1] + (v[2] - at[2]) * n[2], gap = Math.min(GAP, l * 0.5), h = gap - d; if (h < -0.02) continue

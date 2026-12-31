@@ -4,7 +4,8 @@ import { socials } from './content'
 
 const TO = '/__forms.html' // public/__forms.html: Netlify takes the requests in and mails them on. The address is set there, not in this site
 
-export default function Booking() {
+// fine: the lab's larger render of the same lamp, in the same place
+export default function Booking({ fine = false }: { fine?: boolean }) {
   const [lit, setLit] = useState(true), [state, setState] = useState<'open' | 'sending' | 'sent' | 'failed'>('open'), thanks = useRef<HTMLParagraphElement>(null)
   useEffect(() => { if (state === 'sent') thanks.current?.focus({ preventScroll: true }) }, [state])
   const send = async (e: FormEvent<HTMLFormElement>) => {
@@ -15,7 +16,10 @@ export default function Booking() {
   }
   return (
     <section className="book" id="book" aria-labelledby="book-h" data-lit={lit}>
-      {(['off', 'on'] as const).map((s) => <div key={s} className={`book-lamp ${s}`}><img src={`/site/stills/lamp-wide-${s}.webp`} width={1600} height={1000} alt="" loading="lazy" /></div>)}
+      {(['off', 'on'] as const).map((s) => <div key={s} className={`book-lamp ${s}`}>{fine ? <picture>
+        <source type="image/avif" srcSet={[1600, 2400, 3200, 3840].map((w) => `/studio/lamp/lamp-${s}-${w}.avif ${w}w`).join(', ')} sizes="max(100vw, 1300px)" />
+        <img src={`/studio/lamp/lamp-${s}-2400.webp`} width={3840} height={2400} alt="" loading="lazy" />
+      </picture> : <img src={`/site/stills/lamp-wide-${s}.webp`} width={1600} height={1000} alt="" loading="lazy" />}</div>)}
       <button type="button" className="book-switch" aria-pressed={lit} aria-label="Desk lamp" onClick={() => setLit(!lit)} />
       <h2 id="book-h">Book Stoley</h2>
       {state === 'sent' ? (

@@ -11,4 +11,6 @@ export type HandData = { bones: { name: string; parent: string | null; head: V3 
 export interface Slot { id: string; slotX: number | null }
 export function buildChange(o: { from: Slot | null; to: Slot; needle?: number | null; play?: boolean; aspect?: number }, data?: HandData | null): Change
 export function buildNeedle(o?: { aspect?: number }, data?: HandData | null): Change & { down: number }
+/** The hand takes the needle off again: `up` is when it leaves the record at angle `needle`. */
+export function buildLift(o: { needle: number; aspect?: number }, data?: HandData | null): Change & { up: number }
 export function shelved(slotX: number): NodeState

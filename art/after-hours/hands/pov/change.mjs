@@ -72,3 +72,12 @@ export function buildNeedle({ aspect = 1.6 } = {}, data = null) {
   }
   return { at, duration, down: (lower.start + lower.duration - s.in) / s.rate, beats: [{ name: 'pov-tonearm-on', start: 0, duration }], steps: [{ name: 'tonearm-on', start: -s.in / s.rate, takes: 0, rate: s.rate }] }
 }
+/** The way back: the visitor presses Stop, the hand lifts the needle where it is and puts the arm on its rest. `up` is when it leaves the record. */
+export function buildLift({ needle, aspect = 1.6 }, data = null) {
+  const s = STEPS['tonearm-off'], hands = data && pov.createPov(data, s.track, s.plan, { reverse: true, needle }), duration = (s.out - s.in) / s.rate + 0.05, local = (t) => s.in + t * s.rate, lower = arm.beats.find((b) => b.name === 'pov-arm-lower'), eyes = T.eyesAt({ step: 1 }, 0, aspect, 0, pov.povCamera(aspect))
+  function at(time) {
+    const t = Math.min(duration, Math.max(0, time)), f = hands && t < duration ? hands.at(local(t)) : null, seen = f && f.visible !== false
+    return { time: t, nodes: { arm: t < duration ? T.armAt(arm, arm.duration - local(t), needle) : { x: 0, y: 0 } }, eyes, left: null, right: seen ? f.right ?? null : null, step: 'tonearm-off' }
+  }
+  return { at, duration, up: (arm.duration - lower.start - lower.duration - s.in) / s.rate, beats: [{ name: 'pov-tonearm-off', start: 0, duration }], steps: [{ name: 'tonearm-off', start: -s.in / s.rate, takes: 0, rate: s.rate }] }
+}

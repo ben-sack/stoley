@@ -1,4 +1,4 @@
-import type { Change, ChangeFrame, buildChange, buildNeedle, Eyes, HandData } from '@/art/after-hours/hands/pov/change.mjs'
+import type { Change, ChangeFrame, buildChange, buildLift, buildNeedle, Eyes, HandData } from '@/art/after-hours/hands/pov/change.mjs'
 import { SLEEVE_IDS } from '../../content'
 import type { NodeState, Quat } from '../../timeline'
 import type { PlaybackState } from '../../playback'
@@ -10,11 +10,12 @@ import { povCues } from './sounds'
 export const PACE = 1
 
 /** change.mjs, fetched when somebody comes to the turntable. */
-export interface Builders { buildChange: typeof buildChange; buildNeedle: typeof buildNeedle }
+export interface Builders { buildChange: typeof buildChange; buildNeedle: typeof buildNeedle; buildLift?: typeof buildLift }
 export interface Arm { x: number; y: number }
 type Op = { built: Change; time: number; cues: ReturnType<typeof povCues>; hands: boolean; rebuild: (data: HandData | null) => Change; run: number } & (
   | { kind: 'change'; from: string; to: string; yaw: number; needle: number | null; arm: Arm }
   | { kind: 'needle'; down: number }
+  | { kind: 'lift'; up: number; free: () => void }
   | { kind: 'lower'; down: number })
 
 /** A sound this late is dropped, as in the ritual's player. */
@@ -66,7 +67,7 @@ export class ChangePlayer {
   get eyes(): (Eyes & { run: number }) | null { return this.op && this.op.kind !== 'lower' && this.frame ? { ...this.frame.eyes, run: this.op.run } : null }
   /** The tonearm while it is not the turntable's own. */
   get arm(): Arm | null { return this.op ? this.frame!.nodes.arm : this.resting !== null ? { x: 0, y: this.resting } : null }
-  get needleDown() { return this.resting !== null && !this.op ? true : !!this.op && this.op.kind !== 'change' && this.op.time >= this.op.down }
+  get needleDown() { return this.resting !== null && !this.op ? true : !!this.op && (this.op.kind === 'lift' ? this.op.time < this.op.up : this.op.kind !== 'change' && this.op.time >= this.op.down) }
   /** Records and sleeves over the ritual's resting state. `yaw` is how far the new record's label has turned. */
   nodes(yaw: number): Record<string, NodeState> | null {
     if (this.op?.kind !== 'change') return null
@@ -104,6 +105,7 @@ export class ChangePlayer {
       // nothing but the needle has been touched yet: the old record is still the one to take off
       if (Object.keys(a).every((k) => k === 'arm' || JSON.stringify(a[k]) === JSON.stringify(b[k]))) { from = o.from; yaw = o.yaw; arm = b.arm } else { from = o.to; yaw = now.yaw; arm = { x: 0, y: 0 } }
     }
+    if (this.op?.kind === 'lift') this.op.free()
     this.op = null; this.frame = null
     if (from === to) return this.tell()
     const needle = on(arm.y) ? Math.max(TONEARM.inner, arm.y) : null
@@ -120,6 +122,16 @@ export class ChangePlayer {
       this.put(arm)
     })
   }
+  /** Stop was pressed: a hand lifts the needle. Settles when it has left the record, or at once if there is nothing to lift. */
+  lift(arm: Arm): Promise<void> {
+    if (this.op || !on(arm.y) || !this.build?.buildLift) return Promise.resolve()
+    this.resting = null
+    return new Promise((free) => {
+      const needle = Math.max(TONEARM.inner, arm.y); let up = 0
+      const rebuild = (d: HandData | null) => { const b = this.build!.buildLift!({ needle, aspect: this.aspect }, d); up = b.up; return b }
+      rebuild(null); this.begin({ kind: 'lift', up, free, rebuild } as Parameters<ChangePlayer['begin']>[0])
+    })
+  }
   private put(arm: Arm) {
     if (on(arm.y)) {
       const at = (t: number): ChangeFrame => ({ time: t, nodes: { arm: { x: arm.x * (1 - Math.min(1, t / LOWER)), y: arm.y } } as unknown as ChangeFrame['nodes'], eyes: { position: [0, 0, 0], target: [0, 0, 0], fov: 0 }, left: null, right: null, step: null })
@@ -132,8 +144,9 @@ export class ChangePlayer {
   }
 
   private finish() {
-    const op = this.op!, y = op.kind === 'change' ? null : op.built.at(op.built.duration).nodes.arm.y
+    const op = this.op!, y = op.kind === 'change' || op.kind === 'lift' ? null : op.built.at(op.built.duration).nodes.arm.y
     this.op = null; this.frame = null; this.held = false
+    if (op.kind === 'lift') op.free()
     if (y !== null) { this.resting = y; this.release() }
   }
   /** Straight to the resting state. If Play was pressed, the needle is down and the music may start. */
@@ -168,7 +181,7 @@ export class ChangePlayer {
     if (this.data && !op.hands && op.built.steps.some((s) => s.takes > from && s.takes <= to)) { op.built = op.rebuild(this.data); op.hands = true }
     op.time = Math.min(op.built.duration, to); this.show()
     for (const c of op.cues) if (c.at >= from && c.at < to && to - c.at < STALE * Math.max(1, this.pace)) this.onCue?.({ id: c.id, gain: c.gain })
-    if (op.kind !== 'change' && op.time >= op.down) this.release() // the hand may still be on its way out
+    if (op.kind === 'lift') { if (op.time >= op.up) op.free() } else if (op.kind !== 'change' && op.time >= op.down) this.release() // the hand may still be on its way out
     if (to < op.built.duration) return
     this.finish()
     if (this.waiting.length) this.put({ x: 0, y: 0 })

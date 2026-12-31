@@ -100,3 +100,16 @@ test('records, sleeves, arm and eyes are the same with hands, without them, and 
   }
   assert.ok(seen > 200, `${seen} frames with two hands`); assert.ok(joined > 5 && joined < 9, `late hands joined at ${joined}`)
 })
+
+test('Stop lifts the needle from where it is: the music may go on until then, and the arm ends on its rest', async () => {
+  const { p } = setup(); let free = false, frames = 0, last = -0.8
+  void p.lift({ x: 0, y: -0.8 }).then(() => { free = true })
+  assert.equal(p.kind, 'lift'); assert.ok(p.needleDown); assert.ok(Math.abs(p.arm!.y + 0.8) < 1e-6 && Math.abs(p.arm!.x) < 1e-6)
+  while (p.active && frames++ < 400) { run(p, 1 / 60); await tick(); if (p.needleDown) assert.equal(free, false); const y = p.arm?.y ?? 0; assert.ok(Math.abs(y - last) < 0.05, `the arm jumps from ${last} to ${y}`); last = y }
+  assert.ok(free); assert.equal(p.arm, null); assert.ok(!p.needleDown); assert.ok(Math.abs(last) < 1e-6)
+  // on its rest there is nothing to lift; skip, or another record, lets go at once; and Play afterwards puts it down again
+  await p.lift(HOME); assert.equal(p.kind, null)
+  free = false; void p.lift({ x: 0, y: -0.6 }).then(() => { free = true }); p.skip(); await tick(); assert.ok(free); assert.equal(p.arm, null)
+  free = false; void p.lift({ x: 0, y: -0.6 }).then(() => { free = true }); p.start('annie', { from: 'yesu', yaw: 0, arm: p.arm! }); await tick(); assert.ok(free); assert.equal(p.kind, 'change'); p.skip()
+  let down = false; void p.lift({ x: 0, y: -0.6 }); void p.needle(HOME).then(() => { down = true }); run(p, p.duration + 0.02); assert.equal(p.kind, 'needle'); run(p, 2); await tick(); assert.ok(down && p.needleDown)
+})
