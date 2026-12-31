@@ -6,6 +6,7 @@ import { vinyl } from '@/components/after-hours/zones/materials'
 import { SLEEVE_IDS } from '@/lib/after-hours/content'
 import type { Session } from '@/lib/studio/session'
 import { lighting } from './lighting'
+import { weather } from './weather'
 import pages from '@/lib/studio/pages.json'
 
 // The tall opening clip has its stage near the top; studio.css crops the same.
@@ -167,7 +168,7 @@ export function loadStudio({ scene, video, progress }: Session) {
   const loaded = Promise.all([ready, lighting(scene, video, track, files), ink]).then(([root, light, writing]) => {
     if (!closed) light.apply(root)
     if (writing) root.getObjectByName('file_gear')?.add(writing)
-    return { root, env: light.reflection, glowMaps: light.glowMaps }
+    return { root, env: light.reflection, glowMaps: light.glowMaps, weather: weather(root, track) }
   })
   return { loaded, dispose() {
     closed = true

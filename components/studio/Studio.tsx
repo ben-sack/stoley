@@ -159,6 +159,7 @@ function Rig({ session, groove, keys, active, loaded, calm }: StageProps & { loa
       if (frame !== undefined) video.cancelVideoFrameCallback(frame)
     }
   }, [active, session, invalidate])
+  useEffect(() => active ? loaded.weather.run(() => { if (session.path.pull) invalidate() }, calm) : undefined, [active, calm, loaded, session, invalidate])
   useEffect(() => {
     canvas.addEventListener('webglcontextlost', session.fail)
     return () => canvas.removeEventListener('webglcontextlost', session.fail)
