@@ -108,11 +108,9 @@ export default function Sessions({ audio }: { audio: boolean }) {
     const plays = (codecs: string) => v.canPlayType(`video/mp4; codecs="${codecs}"`) === 'probably'
     const kind = plays('av01.0.12M.10') ? 'av1' : plays('hvc1.2.4.L150.B0') ? 'hevc' : 'h264'
     v.src = `/studio/open/name-${shape}-${kind}.mp4`
-    // One swipe, one scene. Phones have it from the start, ?scroll=snap tries
-    // it on a computer and ?scroll=free turns it off.
-    const scroll = new URLSearchParams(location.search).get('scroll')
-    const paged = scroll === 'snap' || scroll !== 'free' && matchMedia('(max-width: 899px)').matches
-    const unpage = paged ? pages(el, () => el.dataset.busy === 'true') : undefined
+    // One swipe or one push of the wheel, one scene. ?scroll=free turns it off.
+    const free = new URLSearchParams(location.search).get('scroll') === 'free'
+    const unpage = !free ? pages(el, () => el.dataset.busy === 'true') : undefined
     let off: (() => void) | undefined
     manifest(controller.signal).then(scene => {
       if (controller.signal.aborted) return
